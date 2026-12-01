@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>CCU 路线编辑器</title>
+  <link rel="stylesheet" href="planner.css">
+  <script src="prices.js" defer></script>
+  <script src="planner.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div><h1>CCU 路线编辑器</h1><p>星际公民 · 个人机库</p></div>
+    </div>
+    <div class="header-actions">
+      <span id="source-label" class="source-label">演示机库</span>
+      <input type="file" id="import-file" accept=".json,application/json" hidden>
+      <button type="button" id="import-button" class="primary">导入机库 JSON</button>
+    </div>
+  </header>
+  <main class="workspace">
+    <aside class="sidebar" aria-label="机库库存">
+      <section class="fleet-section" aria-labelledby="fleet-heading">
+        <div class="section-heading"><h2 id="fleet-heading">可用舰船</h2><span id="fleet-count" class="count"></span></div>
+        <div id="fleet" class="fleet-list"></div>
+      </section>
+      <section class="ccu-section" aria-labelledby="ccu-heading">
+        <div class="section-heading"><h2 id="ccu-heading">CCU 库存</h2><span id="ccu-count" class="count"></span></div>
+        <input id="search" type="search" aria-label="搜索升级" placeholder="搜索起始船或目标船" autocomplete="off">
+        <div id="inventory" class="inventory"></div>
+      </section>
+    </aside>
+    <section class="editor" aria-labelledby="editor-heading">
+      <div class="editor-header">
+        <div><h2 id="editor-heading">路线画布</h2><p>整船参考价从左到右递增，同价纵排。拖动空白处可平移。</p></div>
+        <dl class="totals">
+          <div><dt>已放置</dt><dd id="edge-count">0</dd></div>
+          <div title="已放置的 CCU 导出金额合计"><dt>CCU 花费</dt><dd id="total-cost">$0.00</dd></div>
+        </dl>
+      </div>
+      <div class="viewport" id="viewport" aria-label="路线画布">
+        <div class="world" id="world">
+          <canvas id="wires" aria-hidden="true"></canvas>
+          <div id="nodes"></div>
+          <div id="edge-labels"></div>
+        </div>
+        <div class="empty" id="empty" hidden><h3>拖入第一张 CCU</h3><p>也可以点库存卡片上的「加入」。</p></div>
+        <div class="canvas-tools" aria-label="画布操作">
+          <button id="zoom-out" type="button" aria-label="缩小">−</button>
+          <output id="zoom-value" aria-label="缩放比例">100%</output>
+          <button id="zoom-in" type="button" aria-label="放大">+</button>
+          <button id="fit" type="button">适应画布</button>
+        </div>
+        <div class="board-actions">
+          <button id="arrange" type="button">排布全部 CCU</button>
+          <button id="clear" type="button">清空画布</button>
+        </div>
+        <aside id="inspector" class="inspector" aria-label="选中项目" hidden></aside>
+      </div>
+      <footer class="editor-footer">
+        <span id="status" role="status">点击连线可移除一份升级。</span>
+        <span>参考船价 <a href="https://app.openhangar.space/data" target="_blank" rel="noopener noreferrer">Open Hangar</a> · <span id="price-date"></span> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></span>
+      </footer>
+    </section>
+  </main>
+</body>
+</html>
