@@ -14,7 +14,7 @@
   const SIZES = [1, 2, 4, 8, 16, 32];
   const SYSTEMS = { stanton: "斯坦顿", pyro: "派罗", nyx: "尼克斯" };
   const STORAGE_KEY = "xinghang-freight-planner-v1";
-  const COMMODITIES = Array.isArray(DATA.commodities) ? DATA.commodities : [];
+  const COMMODITIES = (DATA.commodities || []).slice().sort((a, b) => a.zh.localeCompare(b.zh, "zh-CN"));
   const PICK_LOCATIONS = DATA.locations.filter((location) => !location.jump);
   const LOCATION_BY_ID = new Map(PICK_LOCATIONS.map((location) => [location.id, location]));
   const NAME_INDEX = new Map();
@@ -85,6 +85,7 @@
   const COMMON_ID_SET = new Set(COMMON_IDS);
   let toastTimer = 0;
   let history = [];
+  let routeComparison = null;
 
   function uid() {
     if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
@@ -153,6 +154,7 @@
       currentId: "",
       capacity: 640,
       mode: "interleaved",
+      allowRepeatStops: false,
       contracts: [newContract()],
       plan: null,
       planStale: false,
@@ -185,9 +187,15 @@
         currentId: LOCATION_BY_ID.has(saved.currentId) ? saved.currentId : "",
         capacity: Number(saved.capacity) > 0 ? Number(saved.capacity) : 640,
         mode: saved.mode === "all" ? "all" : "interleaved",
+        allowRepeatStops: saved.allowRepeatStops === true,
         contracts,
         plan: canRestorePlan && saved.plan?.ok ? saved.plan : null,
-        planStale: canRestorePlan && Boolean(saved.planStale),
+        planStale: canRestorePlan && (
+          Boolean(saved.planStale) ||
+          Boolean(saved.allowRepeatStops !== true && saved.plan?.steps?.some((step, index, steps) =>
+            steps.slice(0, index).some((previous) => previous.locationId === step.locationId)
+          ))
+        ),
         done: canRestorePlan && saved.done && typeof saved.done === "object" ? saved.done : {},
         pickupBoxes: canRestorePlan && saved.pickupBoxes && typeof saved.pickupBoxes === "object" ? saved.pickupBoxes : {},
       };
@@ -304,6 +312,18 @@
     return contract.name.trim() || `合同 ${String(index + 1).padStart(2, "0")}`;
   }
 
+  function contractSummaryText(contract, index) {
+    const commodities = [...new Set(
+      (usesContractTotal(contract) ? [contract.commodity] : contract.cargo.map((cargo) => cargo.commodity))
+        .map((name) => String(name || "").trim())
+        .filter(Boolean),
+    )];
+    const commodityText = commodities.length > 2
+      ? `${commodities.slice(0, 2).join("、")}等${commodities.length}种`
+      : commodities.join("、") || "未填货物";
+    return `${contractLabel(contract, index)} · ${CONTRACT_KINDS[contract.kind].label} · ${commodityText} · ${contractTotalText(contract)}`;
+  }
+
   function findContract(id) {
     return state.contracts.find((contract) => contract.id === id);
   }
@@ -320,9 +340,21 @@
         ? `data-location-scope="contract" data-contract-id="${escape(target.contractId)}" data-side="${escape(target.side)}"`
         : `data-location-scope="cargo" data-contract-id="${escape(target.contractId)}" data-cargo-id="${escape(target.cargoId)}" data-side="${escape(target.side)}"`;
     return `<div class="freight-location" ${attributes}>
-      <div class="location-control"><input class="location-input" type="text" value="${escape(locationLabel(location))}" placeholder="搜索中文或 English" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"></div>
+      <div class="location-control"><input class="location-input" type="text" value="${escape(locationLabel(location))}" placeholder="搜索中文或 English" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"><svg class="freight-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"/></svg></div>
       <input type="hidden" data-location-id value="${escape(selectedId || "")}">
       <div class="location-results" role="listbox" hidden></div>
+    </div>`;
+  }
+
+  function commodityFieldHtml(scope, id, value) {
+    const inputId = escape(`freight-commodity-${scope}-${id}`);
+    return `<div class="commodity-field">
+      <label for="${inputId}">货物中文名 / 类别</label>
+      <div class="location-control commodity-control">
+        <input id="${inputId}" type="text" data-${scope}-commodity autocomplete="off" value="${escape(value)}" placeholder="搜索货物中文名" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${inputId}-options">
+        <button class="commodity-toggle" type="button" aria-label="货物列表" aria-expanded="false" aria-controls="${inputId}-options"><svg class="freight-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"/></svg></button>
+      </div>
+      <div id="${inputId}-options" class="location-results commodity-results" role="listbox" aria-label="货物建议" hidden></div>
     </div>`;
   }
 
@@ -348,7 +380,7 @@
       <div class="cargo-card-head"><strong>${totalOnly ? "取货点" : "货物"} ${String(index + 1).padStart(2, "0")}</strong><div>${totalOnly ? "" : '<button class="mini-action" type="button" data-action="duplicate-cargo">复制</button>'}<button class="mini-action" type="button" data-action="remove-cargo">移除</button></div></div>
       ${route}
       ${totalOnly ? "" : `<div class="cargo-meta">
-        <label>货物中文名 / 类别<input type="text" data-cargo-commodity list="freightCommodityOptions" autocomplete="off" value="${escape(cargo.commodity)}" placeholder="例如：钨、艾格瑞金属"></label>
+        ${commodityFieldHtml("cargo", cargo.id, cargo.commodity)}
         <label>总货量 SCU<input type="number" min="1" step="1" inputmode="numeric" data-cargo-scu value="${cargo.scu ?? ""}" placeholder="13"></label>
       </div>
       <details class="box-editor"${boxesOpen}><summary>箱型明细<span class="box-summary">${boxText || "未记录"}</span></summary>
@@ -385,7 +417,7 @@
   function contractCardHtml(contract, index) {
     return `<article class="contract-card" data-contract-id="${escape(contract.id)}">
       <details data-contract-editor ${contract.collapsed ? "" : "open"}>
-      <summary class="contract-disclosure"><strong data-contract-summary>${escape(contractLabel(contract, index))} · ${contractTotalText(contract)}</strong><span class="disclosure-label" aria-hidden="true"></span></summary>
+      <summary class="contract-disclosure"><strong data-contract-summary>${escape(contractSummaryText(contract, index))}</strong><span class="disclosure-label" aria-hidden="true"></span></summary>
       <div class="contract-editor-body">
       <header class="contract-card-head">
         <span class="contract-number">合同 ${String(index + 1).padStart(2, "0")}</span>
@@ -398,7 +430,7 @@
       </label>` : ""}
       ${contractRouteHtml(contract)}
       ${usesContractTotal(contract) ? `<div class="cargo-meta contract-total-fields">
-        <label>货物中文名 / 类别<input type="text" data-contract-commodity list="freightCommodityOptions" value="${escape(contract.commodity)}" placeholder="例如：铜"></label>
+        ${commodityFieldHtml("contract", contract.id, contract.commodity)}
         <label>合同总量 SCU<input type="number" min="1" step="1" inputmode="numeric" data-contract-scu value="${contract.totalScu || ""}"></label>
       </div>` : ""}
       <div class="cargo-list">${contract.cargo.length ? contract.cargo.map((cargo, cargoIndex) => cargoCardHtml(contract, cargo, cargoIndex)).join("") : '<p class="cargo-empty">这份合同还没有货物。点击下方按钮添加一段。</p>'}</div>
@@ -434,6 +466,7 @@
     $("#freightCapacity").value = state.capacity;
     const modeInput = $(`input[name="freightMode"][value="${state.mode}"]`);
     if (modeInput) modeInput.checked = true;
+    $("#allowRepeatStops").checked = state.allowRepeatStops;
     renderCurrent();
     renderSetupSummary();
     renderContracts();
@@ -444,14 +477,12 @@
       plannerInputs.dataset.initialized = "true";
     }
     $("#freightDataNote").textContent = `坐标来自 Star Citizen Wiki 的公开地点位置接口（${DATA.positions_version}）；中文名优先使用 Citizens’ Hub 同名数据，并以本地 global.ini 的地点键校验。当前地点表 ${PICK_LOCATIONS.length} 个，其中 ${PICK_LOCATIONS.filter((location) => location.name_zh).length} 个有中文名。货物名称取自 global.ini 的 ${COMMODITIES.length} 条中文货物条目，输入框支持中文自动补全。距离单位：1 Mm = 1,000 km，1 Gm = 1,000 Mm。路线按星系内直线距离估算；跨星系时累加至跳点的距离，跳点之间的路程不计。`;
-    $("#freightCommodityOptions").innerHTML = COMMODITIES
-      .slice()
-      .sort((a, b) => a.zh.localeCompare(b.zh, "zh-CN"))
-      .map((commodity) => `<option value="${escape(commodity.zh)}">${escape(commodity.en)}</option>`)
-      .join("");
   }
 
   function markStale() {
+    routeComparison = null;
+    $("#routeComparison").hidden = true;
+    $("#routeComparison").innerHTML = "";
     const message = $("#plannerMessage");
     message.textContent = "";
     if (!hasCompleteCargo(state.contracts)) {
@@ -498,6 +529,51 @@
     input.setAttribute("aria-expanded", "false");
   }
 
+  function setCommodityResults(field, open) {
+    $(".commodity-results", field).hidden = !open;
+    const input = $("input", field);
+    input.removeAttribute("aria-activedescendant");
+    input.setAttribute("aria-expanded", String(open));
+    $(".commodity-toggle", field).setAttribute("aria-expanded", String(open));
+  }
+
+  function closeCommodityResults(except) {
+    $$('.commodity-field:has(.commodity-results:not([hidden]))').forEach((field) => {
+      if (field !== except) setCommodityResults(field, false);
+    });
+  }
+
+  function openCommodityResults(input, query = input.value) {
+    const field = input.closest(".commodity-field");
+    closeCommodityResults(field);
+    closeLocationResults();
+    const key = normalize(query);
+    const matches = COMMODITIES.filter((commodity) => normalize(commodity.zh).includes(key) || normalize(commodity.en).includes(key));
+    $(".commodity-results", field).innerHTML = matches.length
+      ? matches.map((commodity, index) => `<div id="${escape(input.id)}-option-${index}" class="location-option" role="option" aria-selected="false" data-commodity-name="${escape(commodity.zh)}"><strong>${escape(commodity.zh)}</strong><small>${escape(commodity.en)}</small></div>`).join("")
+      : '<div class="location-empty">没有匹配的货物，可以保留输入的名称。</div>';
+    setCommodityResults(field, true);
+  }
+
+  function saveCommodity(input) {
+    const contractCard = input.closest(".contract-card");
+    const contract = findContract(contractCard?.dataset.contractId);
+    const cargoCard = input.closest(".cargo-card");
+    const item = cargoCard ? findCargo(contract?.id, cargoCard.dataset.cargoId) : contract;
+    if (item) {
+      item.commodity = canonicalCommodity(input.value);
+      contractFooterTotal(contractCard, contract);
+      markStale();
+    }
+  }
+
+  function pickCommodity(field, option) {
+    const input = $("input", field);
+    input.value = option.dataset.commodityName;
+    saveCommodity(input);
+    setCommodityResults(field, false);
+  }
+
   function bindLocationPick(field, locationId) {
     const location = locationById(locationId);
     if (!location) return;
@@ -533,7 +609,7 @@
     const summary = card.querySelector("[data-contract-summary]");
     const index = state.contracts.indexOf(contract);
     foot.textContent = contractTotalText(contract);
-    summary.textContent = `${contractLabel(contract, index)} · ${contractTotalText(contract)}`;
+    summary.textContent = contractSummaryText(contract, index);
   }
 
   function contractTotalText(contract) {
@@ -552,11 +628,14 @@
   }
 
   function addContract() {
+    state.contracts.forEach((contract) => { contract.collapsed = true; });
     state.contracts.push(newContract());
     renderContracts();
     markStale();
     const cards = $$(".contract-card");
-    cards[cards.length - 1]?.querySelector(".location-input")?.focus();
+    const summary = cards.at(-1).querySelector("summary");
+    summary.focus({ preventScroll: true });
+    summary.scrollIntoView({ block: "start" });
   }
 
   function addCargo(contract) {
@@ -655,26 +734,53 @@
     return { errors, shipments };
   }
 
-  function planRoute(skipConfirm = false) {
-    const { errors, shipments } = validateAndBuildShipments();
+  function showValidationError(errors) {
     const message = $("#plannerMessage");
+    message.className = "planner-message error";
+    message.textContent = `${errors[0]}${errors.length > 1 ? ` 另有 ${errors.length - 1} 项待修正。` : ""}`;
+  }
+
+  function compareRoutes() {
+    const { errors, shipments } = validateAndBuildShipments();
     if (errors.length) {
-      message.className = "planner-message error";
-      message.textContent = `${errors[0]}${errors.length > 1 ? ` 另有 ${errors.length - 1} 项待修正。` : ""}`;
+      showValidationError(errors);
       return;
     }
-    if (!skipConfirm && Object.keys(state.done).length && !confirm("重新规划会清空当前的打勾进度，继续吗？")) return;
-    const result = CORE.plan({
+    const options = {
       currentId: state.currentId,
       capacity: Number(state.capacity),
-      mode: state.mode,
+      allowRepeatStops: state.allowRepeatStops,
       shipments,
-    });
-    if (!result.ok) {
-      message.className = "planner-message error";
-      message.textContent = result.error;
-      return;
-    }
+    };
+    routeComparison = {
+      all: CORE.plan({ ...options, mode: "all" }),
+      interleaved: CORE.plan({ ...options, mode: "interleaved" }),
+    };
+    const feasible = Object.values(routeComparison).filter((route) => route.ok);
+    const shortest = feasible.length ? Math.min(...feasible.map((route) => route.totalMeters)) : null;
+    const container = $("#routeComparison");
+    container.innerHTML = `<p class="route-comparison-note">按当前合同、载货量和当前位置估算；选择后生成装卸清单。</p>${[
+      ["all", "先取齐再送"], ["interleaved", "边取边送"],
+    ].map(([mode, label]) => {
+      const route = routeComparison[mode];
+      const recommended = route.ok && route.totalMeters === shortest;
+      const detail = route.ok
+        ? `${escape(formatDistance(route.totalMeters))} · ${route.steps.length} 个停靠点${recommended ? ' · <span class="recommended">距离最短</span>' : ""}`
+        : `无法规划：${escape(route.error)}`;
+      return `<div class="route-comparison-option"><div><strong>${label}</strong><small>${detail}</small></div>${route.ok ? `<button class="secondary-button" type="button" data-use-route="${mode}">使用路线</button>` : ""}</div>`;
+    }).join("")}`;
+    container.hidden = false;
+    $("#plannerMessage").textContent = "";
+  }
+
+  function applyRoute(result, skipConfirm = false) {
+    if (!skipConfirm && Object.keys(state.done).length && !confirm("重新规划会清空当前的打勾进度，继续吗？")) return;
+    const message = $("#plannerMessage");
+    state.mode = result.mode;
+    $(`input[name="freightMode"][value="${result.mode}"]`).checked = true;
+    routeComparison = null;
+    $("#routeComparison").hidden = true;
+    $("#routeComparison").innerHTML = "";
     state.plan = result;
     state.planStale = false;
     state.done = {};
@@ -689,6 +795,28 @@
     renderRoute();
     $("#plannerInputs").open = false;
     $("#routePanel").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function planRoute(skipConfirm = false) {
+    const { errors, shipments } = validateAndBuildShipments();
+    if (errors.length) {
+      showValidationError(errors);
+      return;
+    }
+    const result = CORE.plan({
+      currentId: state.currentId,
+      capacity: Number(state.capacity),
+      mode: state.mode,
+      allowRepeatStops: state.allowRepeatStops,
+      shipments,
+    });
+    if (!result.ok) {
+      const message = $("#plannerMessage");
+      message.className = "planner-message error";
+      message.textContent = result.error;
+      return;
+    }
+    applyRoute(result, skipConfirm);
   }
 
   function formatDistance(meters) {
@@ -826,6 +954,7 @@
       currentId: tressler.id,
       capacity: 640,
       mode: "interleaved",
+      allowRepeatStops: false,
       contracts: [
         contract("Covalex 循环 1", tressler, everus, "钨", 180, { 16: 11, 4: 1 }),
         contract("Covalex 循环 2", everus, seraphim, "艾格瑞金属", 96, { 16: 6 }),
@@ -837,6 +966,9 @@
       pickupBoxes: {},
     };
     history = [];
+    routeComparison = null;
+    $("#routeComparison").hidden = true;
+    $("#routeComparison").innerHTML = "";
     renderAll();
     save();
     planRoute(true);
@@ -844,7 +976,13 @@
 
   $("#addFreightContract").addEventListener("click", addContract);
   $("#loadFreightExample").addEventListener("click", loadExample);
+  $("#compareFreightRoutes").addEventListener("click", compareRoutes);
   $("#planFreightRoute").addEventListener("click", () => planRoute());
+  $("#routeComparison").addEventListener("click", (event) => {
+    const mode = event.target.closest("[data-use-route]")?.dataset.useRoute;
+    const result = routeComparison?.[mode];
+    if (result?.ok) applyRoute(result);
+  });
   $("#confirmTripSetup").addEventListener("click", () => {
     const message = $("#tripSetupMessage");
     if (!locationById(state.currentId) || !Number.isInteger(state.capacity) || state.capacity <= 0) {
@@ -868,6 +1006,10 @@
     state.mode = input.value;
     markStale();
   }));
+  $("#allowRepeatStops").addEventListener("change", (event) => {
+    state.allowRepeatStops = event.target.checked;
+    markStale();
+  });
 
   $("#contractList").addEventListener("click", (event) => {
     const button = event.target.closest("[data-action]");
@@ -900,6 +1042,11 @@
   }, true);
 
   $("#contractList").addEventListener("input", (event) => {
+    if (event.target.matches(".commodity-field input")) {
+      saveCommodity(event.target);
+      if (!event.isComposing) openCommodityResults(event.target);
+      return;
+    }
     const contractCard = event.target.closest(".contract-card");
     const cargoCard = event.target.closest(".cargo-card");
     const contract = findContract(contractCard?.dataset.contractId);
@@ -910,21 +1057,15 @@
       markStale();
       return;
     }
-    if (event.target.matches("[data-contract-scu], [data-contract-commodity]")) {
-      if (event.target.matches("[data-contract-scu]")) contract.totalScu = Number(event.target.value);
-      else contract.commodity = canonicalCommodity(event.target.value);
+    if (event.target.matches("[data-contract-scu]")) {
+      contract.totalScu = Number(event.target.value);
       contractFooterTotal(contractCard, contract);
       markStale();
       return;
     }
     const cargo = cargoCard ? findCargo(contract.id, cargoCard.dataset.cargoId) : null;
     if (!cargo) return;
-    if (event.target.matches("[data-cargo-commodity]")) {
-      const canonical = canonicalCommodity(event.target.value);
-      cargo.commodity = canonical;
-      if (canonical !== event.target.value) event.target.value = canonical;
-    }
-    else if (event.target.matches("[data-cargo-scu]")) cargo.scu = event.target.value === "" ? null : Number(event.target.value);
+    if (event.target.matches("[data-cargo-scu]")) cargo.scu = event.target.value === "" ? null : Number(event.target.value);
     else if (event.target.matches("[data-box-size]")) {
       cargo.boxes[event.target.dataset.boxSize] = Math.max(0, Math.trunc(Number(event.target.value) || 0));
     }
@@ -942,23 +1083,66 @@
       $$(".contract-card")[state.contracts.indexOf(contract)]?.querySelector("[data-quantity-mode]")?.focus();
       return;
     }
-    if (event.target.matches("[data-contract-commodity]")) {
+    if (event.target.matches(".commodity-field input")) {
       event.target.value = canonicalCommodity(event.target.value);
-      return;
     }
-    if (!event.target.matches("[data-cargo-commodity]")) return;
-    const contractCard = event.target.closest(".contract-card");
-    const cargoCard = event.target.closest(".cargo-card");
-    const contract = findContract(contractCard?.dataset.contractId);
-    const cargo = cargoCard ? findCargo(contract?.id, cargoCard.dataset.cargoId) : null;
-    if (!cargo) return;
-    const canonical = canonicalCommodity(event.target.value);
-    cargo.commodity = canonical;
-    event.target.value = canonical;
-    markStale();
+  });
+
+  $("#contractList").addEventListener("compositionend", (event) => {
+    if (event.target.matches(".commodity-field input")) {
+      saveCommodity(event.target);
+      openCommodityResults(event.target);
+    }
+  });
+
+  $("#contractList").addEventListener("keydown", (event) => {
+    const input = event.target;
+    const field = input.closest(".commodity-field");
+    if (!field || event.isComposing || event.keyCode === 229) return;
+    const results = $(".commodity-results", field);
+    if (event.key === "Escape" && !results.hidden) {
+      event.preventDefault();
+      setCommodityResults(field, false);
+    } else if (input.matches("input") && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+      event.preventDefault();
+      if (results.hidden) openCommodityResults(input);
+      const options = $$("[data-commodity-name]", results);
+      if (!options.length) return;
+      const current = options.findIndex((option) => option.getAttribute("aria-selected") === "true");
+      const next = event.key === "ArrowDown"
+        ? Math.min(current + 1, options.length - 1)
+        : current < 0 ? options.length - 1 : Math.max(current - 1, 0);
+      options[current]?.setAttribute("aria-selected", "false");
+      options[next].setAttribute("aria-selected", "true");
+      input.setAttribute("aria-activedescendant", options[next].id);
+      options[next].scrollIntoView({ block: "nearest" });
+    } else if (input.matches("input") && event.key === "Enter" && !results.hidden) {
+      event.preventDefault();
+      const option = $('[aria-selected="true"]', results);
+      if (option) pickCommodity(field, option);
+      else {
+        input.value = canonicalCommodity(input.value);
+        setCommodityResults(field, false);
+      }
+    }
+  });
+
+  $("#contractList").addEventListener("mousedown", (event) => {
+    if (event.target.closest("[data-commodity-name]")) event.preventDefault();
+  });
+
+  $("#contractList").addEventListener("focusout", (event) => {
+    if (!event.target.matches(".commodity-field input")) return;
+    const field = event.target.closest(".commodity-field");
+    setTimeout(() => {
+      if (!field.contains(document.activeElement)) setCommodityResults(field, false);
+    }, 0);
   });
 
   document.addEventListener("focusin", (event) => {
+    const commodityField = event.target.closest(".commodity-field");
+    closeCommodityResults(commodityField);
+    if (commodityField && event.target.matches("input")) openCommodityResults(event.target);
     if (!event.target.matches(".location-input")) return;
     const field = event.target.closest(".freight-location");
     const selectedId = field.querySelector("[data-location-id]").value;
@@ -1012,6 +1196,17 @@
   });
 
   document.addEventListener("click", (event) => {
+    const commodityField = event.target.closest(".commodity-field");
+    if (commodityField) {
+      const input = $("input", commodityField);
+      const results = $(".commodity-results", commodityField);
+      const choice = event.target.closest("[data-commodity-name]");
+      if (choice) pickCommodity(commodityField, choice);
+      else if (event.target.closest(".commodity-toggle")) {
+        if (results.hidden) openCommodityResults(input, "");
+        else setCommodityResults(commodityField, false);
+      } else if (event.target === input && results.hidden) openCommodityResults(input);
+    } else closeCommodityResults();
     const option = event.target.closest("[data-pick-location]");
     if (option) {
       const field = option.closest(".freight-location");
@@ -1118,6 +1313,16 @@
     renderRoute();
     $("#freightToast").hidden = true;
   });
+
+  const viewport = window.visualViewport;
+  if (viewport) {
+    const updateKeyboardVisibility = () => {
+      const obscuredHeight = document.documentElement.clientHeight - viewport.height * viewport.scale;
+      document.body.toggleAttribute("data-keyboard-open", obscuredHeight > 120);
+    };
+    viewport.addEventListener("resize", updateKeyboardVisibility);
+    updateKeyboardVisibility();
+  }
 
   renderAll();
 })();

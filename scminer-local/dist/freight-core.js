@@ -120,6 +120,7 @@
 
     function plan(options) {
       const { currentId, capacity, mode, shipments } = options;
+      const allowRepeatStops = options.allowRepeatStops === true;
       if (!byId.has(currentId)) return fail("请先选择当前位置。");
       if (!Number.isFinite(capacity) || capacity <= 0) return fail("载货量必须是大于 0 的 SCU 数字。");
       if (!shipments.length) return fail("至少需要一段完整货物。");
@@ -129,8 +130,8 @@
         return fail(`先取齐再送需要一次装下 ${totalScu} SCU，超过当前载货量 ${capacity} SCU。`);
       }
       return mode === "all"
-        ? solvePickupFirst({ currentId, capacity, shipments })
-        : solveInterleaved({ currentId, capacity, shipments });
+        ? solvePickupFirst({ currentId, capacity, shipments, allowRepeatStops })
+        : solveInterleaved({ currentId, capacity, shipments, allowRepeatStops });
     }
 
     function shipmentAt(shipments, field, locationId) {
@@ -197,24 +198,39 @@
       };
     }
 
-    function solvePickupFirst({ currentId, capacity, shipments }) {
+    function solvePickupFirst({ currentId, capacity, shipments, allowRepeatStops }) {
       const pickupLocations = [...new Set(shipments.map((shipment) => shipment.from))];
       const dropoffLocations = [...new Set(shipments.map((shipment) => shipment.to))];
       const pickupCount = pickupLocations.length;
-      const nodes = [
-        ...pickupLocations.map((locId) => ({
-          locId,
-          kind: "pickup",
-          load: shipmentAt(shipments, "from", locId),
-          unload: [],
-        })),
-        ...dropoffLocations.map((locId) => ({
-          locId,
-          kind: "dropoff",
-          load: [],
-          unload: shipmentAt(shipments, "to", locId),
-        })),
-      ];
+      const nodes = allowRepeatStops
+        ? [
+            ...pickupLocations.map((locId) => ({
+              locId,
+              kind: "pickup",
+              load: shipmentAt(shipments, "from", locId),
+              unload: [],
+            })),
+            ...dropoffLocations.map((locId) => ({
+              locId,
+              kind: "dropoff",
+              load: [],
+              unload: shipmentAt(shipments, "to", locId),
+            })),
+          ]
+        : [
+            ...pickupLocations.map((locId) => ({
+              locId,
+              kind: dropoffLocations.includes(locId) ? "combined" : "pickup",
+              load: shipmentAt(shipments, "from", locId),
+              unload: shipmentAt(shipments, "to", locId),
+            })),
+            ...dropoffLocations.filter((locId) => !pickupLocations.includes(locId)).map((locId) => ({
+              locId,
+              kind: "dropoff",
+              load: [],
+              unload: shipmentAt(shipments, "to", locId),
+            })),
+          ];
       const count = nodes.length;
       if (count > MAX_TASK_NODES) return fail(`停靠任务点过多（${count} 个），初版最多支持 ${MAX_TASK_NODES} 个。`);
       const size = 1 << count;
@@ -223,6 +239,7 @@
       costs.fill(Infinity);
       parents.fill(-2);
       for (let index = 0; index < pickupCount; index += 1) {
+        if (!allowRepeatStops && nodes[index].unload.length && pickupCount > 1) continue;
         const offset = (1 << index) * count + index;
         costs[offset] = distanceInfo(currentId, nodes[index].locId).meters;
         parents[offset] = -1;
@@ -236,6 +253,8 @@
           for (let next = 0; next < count; next += 1) {
             if (mask & (1 << next)) continue;
             if (next >= pickupCount && (mask & allPickups) !== allPickups) continue;
+            const pickupMaskAfterVisit = mask | (next < pickupCount ? 1 << next : 0);
+            if (nodes[next].unload.length && (pickupMaskAfterVisit & allPickups) !== allPickups) continue;
             const nextMask = mask | (1 << next);
             const nextCost = cost + distanceInfo(nodes[last].locId, nodes[next].locId).meters;
             const nextOffset = nextMask * count + next;
@@ -255,7 +274,11 @@
           last = index;
         }
       }
-      if (!Number.isFinite(best) || last < 0) return fail("没有找到满足取送顺序的路线。");
+      if (!Number.isFinite(best) || last < 0) {
+        return fail(allowRepeatStops
+          ? "没有找到满足取送顺序的路线。"
+          : "没有找到可行路线。默认不允许重复停靠；若取送顺序需要回访同一地点，请开启“允许重复停靠同一地点”后重试。");
+      }
       const order = [];
       let mask = size - 1;
       while (last >= 0) {
@@ -272,9 +295,11 @@
         const node = nodes[nodeIndex];
         const loadScu = node.load.reduce((sum, shipment) => sum + shipment.scu, 0);
         const unloadScu = node.unload.reduce((sum, shipment) => sum + shipment.scu, 0);
-        onboard = onboard - unloadScu + loadScu;
-        if (onboard > capacity) return fail(`在 ${byId.get(node.locId)?.name || node.locId} 装货后达到 ${onboard} SCU，超过载货量。`);
-        steps.push(buildStep(previousId, node, onboard, node.kind === "pickup" ? "pickup" : "dropoff"));
+        if (onboard + loadScu > capacity) {
+          return fail(`在 ${byId.get(node.locId)?.name || node.locId} 装货后达到 ${onboard + loadScu} SCU，超过载货量。`);
+        }
+        onboard = onboard + loadScu - unloadScu;
+        steps.push(buildStep(previousId, node, onboard, node.kind));
         previousId = node.locId;
       }
       const finalized = finalizeSteps(steps, "all");
@@ -297,7 +322,7 @@
       return total;
     }
 
-    function solveInterleaved({ currentId, capacity, shipments }) {
+    function solveInterleaved({ currentId, capacity, shipments, allowRepeatStops }) {
       if (shipments.length > MAX_SHIPMENTS) return fail(`初版最多支持 ${MAX_SHIPMENTS} 段货物。`);
       const stopIds = [...new Set(shipments.flatMap((shipment) => [shipment.from, shipment.to]))];
       if (stopIds.length > MAX_STOPS) return fail(`停靠地点过多（${stopIds.length} 个），初版最多支持 ${MAX_STOPS} 个。`);
@@ -310,7 +335,6 @@
         });
         return { locId, originMask, destinationMask };
       });
-      const stopIndex = new Map(stops.map((stop, index) => [stop.locId, index]));
       const full = (1 << shipments.length) - 1;
       const groups = new Map();
       shipments.forEach((shipment, index) => {
@@ -353,21 +377,20 @@
       }
       const startScu = reservedScu(loaded);
       if (startScu > capacity) return fail(`当前位置一次装货需要 ${startScu} SCU，超过载货量 ${capacity} SCU。`);
-      let visited = 0;
-      if (startStop) {
-        const futureDrop = (startStop.destinationMask & ~delivered) !== 0;
-        if (!futureDrop) visited |= 1 << stopIndex.get(currentId);
-      }
       const memo = new Map();
-      function search(visitedMask, loadedMask, deliveredMask, currentNode) {
+      function search(loadedMask, deliveredMask, currentNode) {
         if (deliveredMask === full) return { cost: 0, steps: [] };
-        const key = `${visitedMask}|${loadedMask}|${deliveredMask}|${currentNode}`;
+        const key = `${loadedMask}|${deliveredMask}|${currentNode}`;
         if (memo.has(key)) return memo.get(key);
         let best = null;
         const currentLoc = currentNode < 0 ? currentId : stops[currentNode].locId;
         for (let index = 0; index < stops.length; index += 1) {
-          if (visitedMask & (1 << index)) continue;
           const stop = stops[index];
+          if (!allowRepeatStops) {
+            const alreadyVisited = (stop.originMask & (loadedMask | deliveredMask)) ||
+              (stop.destinationMask & deliveredMask);
+            if (alreadyVisited) continue;
+          }
           const unloadMask = unloadable(stop.destinationMask & loadedMask, loadedMask);
           const loadMask = stop.originMask & ~(loadedMask | deliveredMask);
           if (!unloadMask && !loadMask) continue;
@@ -379,7 +402,6 @@
           const info = distanceInfo(currentLoc, stop.locId);
           if (!Number.isFinite(info.meters)) continue;
           const tail = search(
-            visitedMask | (1 << index),
             nextLoaded,
             nextDelivered,
             index,
@@ -411,8 +433,12 @@
         memo.set(key, best);
         return best;
       }
-      const result = search(visited, loaded, delivered, -1);
-      if (!result) return fail("在载货量和取送顺序约束下没有可行路线。可尝试降低同时装货量，或改用“边取边送”。");
+      const result = search(loaded, delivered, -1);
+      if (!result) {
+        return fail(allowRepeatStops
+          ? "在载货量和取送顺序约束下没有可行路线。请检查载货量，或把同一地点的取送任务拆成更小的合同。"
+          : "没有找到可行路线。默认不允许重复停靠；若任务需要回访同一地点，请开启“允许重复停靠同一地点”后重试。");
+      }
       const steps = result.steps;
       if (startLoad.length || startUnload.length) {
         const startStep = {

@@ -6,7 +6,7 @@
 <meta name="description" content="星际公民多合同货运路线规划与装卸执行清单">
 <title>货运规划 · 星航助手</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon.svg?v=xinghang-2">
-<link rel="stylesheet" href="styles.css?v=f187db5470cf"><link rel="stylesheet" href="freight.css?v=3bc028e01623">
+<link rel="stylesheet" href="styles.css?v=f187db5470cf"><link rel="stylesheet" href="freight.css?v=c86ff6696fbc">
 <script src="site-config.js?v=4972743ebf52"></script><script src="theme.js?v=7c30c0eee6dd"></script>
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=xinghang-2"><meta name="apple-mobile-web-app-title" content="星航助手">
 </head>
@@ -19,8 +19,8 @@
 <a class="mode-button" href="index.html"><svg class="mode-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m10 3 7 7-7 7-7-7Z"/></svg><span>找矿</span></a>
 <a class="mode-button" href="index.html?mode=scan"><svg class="mode-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 1v18M1 10h18"/></svg><span>扫描</span></a>
 <a class="mode-button" href="index.html?mode=blueprints"><svg class="mode-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="3" width="12" height="14" rx="1"/><path d="M7 7h6M7 10h6"/></svg><span>蓝图</span></a>
-<a class="mode-button" href="missions.html"><svg class="mode-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h10v14H5zM8 7h4M8 10h4M8 13h2"/></svg><span>任务</span></a>
 <a class="mode-button active" href="freight.html" aria-current="page"><svg class="mode-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7h10v8H2zM12 10h3l3 3v2h-6zM5 17a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM15 17a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></svg><span>货运</span></a>
+<a class="mode-button" href="missions.html"><svg class="mode-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h10v14H5zM8 7h4M8 10h4M8 13h2"/></svg><span>任务</span></a>
 </nav></div>
 </section>
 
@@ -61,7 +61,7 @@
 <button id="addFreightContract" class="secondary-button compact-button contract-add" type="button">＋ 添加合同</button>
 <section class="route-actions panel" aria-labelledby="routeActionsTitle">
 <div class="route-actions-head">
-<div><p class="eyebrow">ROUTE REQUEST</p><h2 id="routeActionsTitle">路线计算</h2><p>合同录完后选装卸方式，再生成停靠顺序。</p></div>
+<div><p class="eyebrow">ROUTE REQUEST</p><h2 id="routeActionsTitle">路线计算</h2><p>可先比较两种方式，再选择路线；也可直接生成所选方式。</p></div>
 </div>
 <div class="route-actions-grid">
 <fieldset class="route-mode-field"><legend>装卸方式</legend>
@@ -69,12 +69,18 @@
 <label><input type="radio" name="freightMode" value="all" checked><span><strong>先取齐再送</strong><small>所有取货完成后开始送货</small></span></label>
 <label><input type="radio" name="freightMode" value="interleaved"><span><strong>边取边送</strong><small>卸货后可以继续装下一单</small></span></label>
 </div>
+<label class="repeat-stops-option">
+<input id="allowRepeatStops" type="checkbox">
+<span><strong>允许重复停靠同一地点</strong><small>关闭时每个地点最多停靠一次；路线需要回访时再开启</small></span>
+</label>
 </fieldset>
 <div class="route-actions-submit">
+<button id="compareFreightRoutes" class="secondary-button" type="button">比较两种路线</button>
 <button id="planFreightRoute" class="primary-button" type="button">生成最短路线</button>
 <p id="plannerMessage" class="planner-message" role="status" aria-live="polite"></p>
 </div>
 </div>
+<div id="routeComparison" class="route-comparison" aria-live="polite" hidden></div>
 </section>
 </section>
 </details>
@@ -94,6 +100,5 @@
 </details>
 </main></div>
 <div id="freightToast" class="freight-toast" role="status" aria-live="polite" hidden></div>
-<datalist id="freightCommodityOptions"></datalist>
-<script src="freight-data.js?v=f2d17e73aa9e"></script><script src="freight-core.js?v=e7cbf08dc4a5"></script><script src="freight.js?v=82f8ba67a124"></script><script>if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));</script>
+<script src="freight-data.js?v=f2d17e73aa9e"></script><script src="freight-core.js?v=6ef44e9ff997"></script><script src="freight.js?v=0a0117cd2e2a"></script><script>if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));</script>
 </body></html>
