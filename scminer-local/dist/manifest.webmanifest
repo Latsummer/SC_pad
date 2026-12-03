@@ -2,7 +2,7 @@
   "id": "./",
   "name": "星航助手 · 星际公民随身助手",
   "short_name": "星航助手",
-  "description": "星际公民随身助手：找资源、查蓝图、选任务",
+  "description": "星际公民随身助手：找资源、查蓝图、选任务、规划货运",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",

@@ -1,9 +1,10 @@
-const CACHE_NAME = "xinghang-assistant-9a9f7f24c637b9fc";
+const CACHE_NAME = "xinghang-assistant-bf0c01f083208143";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./blueprints.html",
   "./missions.html",
+  "./freight.html",
   "./manifest.webmanifest",
   "./icons/icon.svg?v=xinghang-2",
   "./icons/icon-192.png",
@@ -24,7 +25,11 @@ const APP_SHELL = [
   "./blueprint-locale.js?v=803777efdb68",
   "./blueprint-quality-model.js?v=5d610ec7d7c0",
   "./blueprint-quality.js?v=ce7e6394a32a",
-  "./blueprints.js?v=b0d582f21906"
+  "./blueprints.js?v=b0d582f21906",
+  "./freight-data.js?v=f2d17e73aa9e",
+  "./freight-core.js?v=e7cbf08dc4a5",
+  "./freight.js?v=82f8ba67a124",
+  "./freight.css?v=3bc028e01623"
 ];
 
 self.addEventListener("install", (event) => {
@@ -49,7 +54,7 @@ self.addEventListener("fetch", (event) => {
   const scope=new URL(self.registration.scope);
   if(!url.pathname.startsWith(scope.pathname)) return;
   const relative=url.pathname.slice(scope.pathname.length);
-  const page=request.mode==='navigate' && ['', 'index.html','blueprints.html','missions.html'].includes(relative);
+  const page=request.mode==='navigate' && ['', 'index.html','blueprints.html','missions.html','freight.html'].includes(relative);
   const immutable=/^[a-f0-9]{12}$/.test(url.searchParams.get('v') || '') || /details-[a-f0-9]+-[a-f0-9]+\.json$/.test(relative);
   const key=page?new URL(relative || 'index.html',scope).href:request;
   event.respondWith((async()=>{

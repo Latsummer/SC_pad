@@ -14,6 +14,8 @@
 - `build_blueprint_site_data.py`：检查槽位翻译，生成蓝图数据、索引和 locale。
 - `scmdb_locale.py`：版本校验、双向精确名称匹配和有类型/尺寸条件的人工译名覆盖。
 - `build_mission_site_data.py`：只读本地公开任务快照，生成规范任务、翻译报告、保守差异报告及列表／32 个详情分片。源游戏版本未知时保持 null，缺失数值不设为零，任务原始标识保留空格；`test_mission_site_data.py` 验证完整性、归档和生成一致性。
+- `build_freight_site_data.py`：只读本地星图与地点坐标快照，生成货运地点表及浏览器数据；可用 `--global-ini` 补充精确地点译名。`test_freight_planner.cjs` 验证循环、一带多、多带一、跨星系和容量约束。
+- `build_freight_commodities.py`：从用户提供的 `global.ini` 提取 `items_commodities_*` 中文货物名，排除描述键、类别键和未翻译条目；不要手写或猜测缺失货物译名。
 - `test_scmdb_locale.py`：英文、中文、歧义、回退和版本不匹配回归验证，加入 PR 检查。
 - `generate_neumorphic.py`：固件图形相关工具，和网站数据更新无关。
 

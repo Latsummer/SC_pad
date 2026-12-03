@@ -10,7 +10,10 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory scminer-local/dist
 
 - `dist/index.html`、`app.js`、`styles.css`：页面、矿物/扫描逻辑和响应式布局。
 - `dist/blueprints.js`：制造蓝图筛选及材料反查。
-- `dist/missions.html`、`missions.js`、`missions.css`：任务查询，手机底部四入口导航、筛选弹窗和全屏详情。
+- `dist/missions.html`、`missions.js`、`missions.css`：任务查询，手机底部导航、筛选弹窗和全屏详情。
+- `dist/freight.html`、`freight.js`、`freight-core.js`、`freight.css`：多合同货运路线规划和逐项装卸清单；地点数据由 `tools/build_freight_site_data.py` 生成。
+- `data/freight-locations.json`、`dist/freight-data.js`：货运地点、系统跳点和中英文名称，执行根目录 `make freight-build`；`imports/freight/` 保留坐标与星图原始快照。
+- `data/freight-commodities.json`：从用户提供的 `global.ini` 提取的 270 条中文货物名，供输入框自动补全；旧记录中的英文名会在载入时映射为中文。
 - `data/scmdb-missions.json` 和 `dist/missions/*.json` 是生成文件，执行根目录 `make missions-build`。原始压缩快照在 `imports/scmdb/missions/`；保留任务标识尾部空格。不得用翻译版本替代未知的任务源版本。
 - `data/scminer-data.json`：矿物规范数据；`names.zh-CN.json`：中英文名称和别名。
 - `data/scmdb-blueprints.json`：从本地用户导出的公开卡片生成的配方数据。
@@ -39,6 +42,30 @@ python3 tools/build_scminer_site_data.py --dataset scminer-local/data/scminer-da
 ```
 
 右上角版本来源是 `game_data_version`，格式在 `dist/app.js` 的 `versionLabel` 赋值处。不要为显示版本而伪造来源版本。
+
+## 更新货运地点
+
+坐标来自 `imports/freight/locations-positions-*.json`，系统跳点和中文名辅助来自 `imports/freight/StarSystem-*.json`。重新生成地点表并运行求解器检查：
+
+```sh
+make freight-build
+```
+
+需要补充用户提供的游戏内地点译文时：
+
+```sh
+python3 tools/build_freight_site_data.py --global-ini /path/to/global.ini
+node tools/test_freight_planner.cjs
+```
+
+更新游戏汉化后重新提取货物名称：
+
+```sh
+python3 tools/build_freight_commodities.py /path/to/global.ini
+make freight-build
+```
+
+页面按合同隔离货物，合同先按一对一、一对多、多对一选择结构，共用地点只填写一次；载货量只检查 SCU 数值。距离是星系内直线距离估算，跨星系只计算至跳点的航程。不要把估算距离描述成精确量子航程。初版每个停靠地点只访问一次，同一地点一次装载超过容量时会提示无解。合同或货物删空后必须清除旧路线，不能只显示“输入已修改”。
 
 ## 更新蓝图与中文
 

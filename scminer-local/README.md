@@ -13,6 +13,7 @@
   `index.html?mode=blueprints&material=<mineral-id>`。
 - 矿物名称以“中文（英文）”展示；制造槽位只显示中文，英文原名仍作为稳定数据键保留。
 - 任务档案：1734 个已采集任务的中英文名称搜索，星系／类型／发布方筛选、蓝图奖励／共享／合法快捷筛选、报酬与声望排序；查看描述、接取条件、战斗资料和单人声望次数估算。手机使用底部导航、筛选弹窗和全屏详情。
+- 货运规划：当前位置与载货量可折叠成顶部摘要；合同按一对一、一对多、多对一选择录入结构，共用地点只填一次。合同录完后在下方选择先取齐再送或边取边送并生成路线，支持每段货的 SCU 与箱型 `1/2/4/8/16/32` 明细。按停靠点生成可打勾的装卸清单，并自动保存本机进度；删空合同或货物后旧路线会立即清除。地点显示中文和英文原名，货物名使用游戏汉化的中文名称并支持自动补全。
 
 ## 制造成品与品质
 
@@ -27,13 +28,19 @@
 | `dist/index.html` | 主页面，三个模式：矿物与分布、扫描值反查、制造蓝图。 |
 | `dist/app.js` | 矿物、地点和扫描查询逻辑。 |
 | `dist/blueprints.js` | 制造蓝图筛选与材料反查逻辑。 |
+| `dist/freight.html` | 多合同货运路线规划与执行清单。 |
+| `dist/freight-core.js` | 货运路线求解器，可独立在 Node 中测试。 |
+| `dist/freight-data.js` | 浏览器使用的货运地点、系统与跳点数据。由构建脚本生成。 |
 | `dist/app-data.js` | 浏览器使用的矿物数据与中英文名称。 |
 | `dist/blueprints-data.js` | 浏览器使用的蓝图配方数据。由构建脚本生成。 |
 | `data/scminer-data.json` | SCMINER 矿物数据的规范来源。 |
 | `data/names.zh-CN.json` | 可维护的矿物与地点双语名称表。 |
 | `data/scmdb-blueprints.json` | 从用户导出的 SCMDB 公开页面卡片解析出的蓝图数据。 |
 | `data/blueprint-slots.zh-CN.json` | 制造槽位英文到中文的对照表。新增槽位必须在此补译。 |
+| `data/freight-locations.json` | 货运地点规范数据，含坐标、系统、跳点和中英文名称。 |
+| `data/freight-commodities.json` | 从 `global.ini` 提取的中文货物名目录。 |
 | `imports/scmdb/` | 用户从 SCMDB 公开页面导出的原始快照。 |
+| `imports/freight/` | Star Citizen Wiki 星图与地点坐标快照，用于离线重建货运地点表。 |
 | `capture-tools/` | 蓝图与任务采集书签安装页，本机使用，不随网站部署。 |
 | `tools/` | 数据同步、导入和浏览器数据构建脚本。 |
 
@@ -148,13 +155,33 @@ python3 tools/test_scmdb_locale.py
 - `data/scmdb-missions.json`：规范任务目录，保留原始标识（含尾部空格），缺失数值为 null。
 - `data/scmdb-missions.translation-report.json`：名称缺译／歧义报告。只选唯一匹配；若译名会丢失已经展开的地点／等级，保留英文。描述按去标签、统一换行后的最长精确匹配翻译，保留匹配键。
 - `dist/missions/index.json`：轻量列表和搜索数据；`details-桶号-内容摘要.json`：32 个按需详情分片。任务页首次不加载全部详情，已有矿物页也不加载任务目录。
-- `dist/missions.html`、`missions.js`、`missions.css`：任务页，复用现有主题及底部四入口导航。URL 的 `id` 支持直接打开任务，奖励蓝图可按同名查询本地配方。
+- `dist/missions.html`、`missions.js`、`missions.css`：任务页，复用现有主题及底部导航。URL 的 `id` 支持直接打开任务，奖励蓝图可按同名查询本地配方。
 
 当前任务采集版本为 `4.10.3-live.13165946`；蓝图采集也已更新至同 build；矿物仍保留独立的旧版来源。任务与蓝图翻译使用同 build 的 SCMDB_LANG 模板与用户提供的新版 `global.ini`（本次上传临时名为 `1global.ini`）本地生成。新快照未确认版本时保留未知；不拿翻译版本自动代填。
 模板变量、采集不到的折叠内容及蓝图跨版本差异不猜补。声望规划只按基础 XP 估算单人次数，不模拟未知的共享或特殊阵营分配规则。
 任务列表加入离线壳缓存；详情首次打开时下载并缓存，未访问过的分片离线时不保证可用，页面提供重试。
 
 验证：`python3 tools/test_mission_site_data.py`、`python3 tools/check_scminer_site.py`，发布资源变化后更新 Service Worker 缓存名。
+
+## 货运规划数据
+
+执行 `make freight-build` 从本地快照重建地点表并运行求解器回归检查。需要叠加用户提供的游戏内汉化时可指定 `global.ini`：
+
+```sh
+python3 tools/build_freight_site_data.py --global-ini /path/to/global.ini
+node tools/test_freight_planner.cjs
+```
+
+游戏汉化更新后，先重新提取货物中文名：
+
+```sh
+python3 tools/build_freight_commodities.py /path/to/global.ini
+make freight-build
+```
+
+当前坐标快照覆盖斯坦顿、派罗和尼克斯三个星系，不包含太阳系／地球。地点名优先取 Citizens’ Hub 星图中文名，并用 `global.ini` 的精确地点键补充；找不到唯一译文时保留英文原名。距离按星系内直线距离估算，跨星系只累计到跳点的航程，跳点之间的路程未计入，不能视为精确量子航线。
+
+同地点的多段货会合并为一次停靠，但每段仍归属原合同，不会串货。初版为避免状态爆炸，每个地点只安排一次停靠；同一地点一次需要装走的货物超过容量时会提示无解。
 
 PR checks 会把中文报告显示在 Actions 运行的 Summary（摘要）中，并上传
 `blueprint-translation-report-运行编号-重试编号` 附件，保存 30 天。
@@ -185,7 +212,7 @@ make missions-build
 
 任务与主页面仍是独立 HTML。Service Worker 对当前版本已缓存的页面、带内容摘要的脚本／样式／列表和详情分片直接返回缓存，避免标签切换等待网络；未缓存内容联网加载。页面查询参数保留给页面处理，缓存只合并同一页面的 HTML，不混用不同版本数据。新发布通过更新 Service Worker 和缓存名切换整套预缓存资源。
 
-修改任务列表数据或页面资源后运行 `make site-cache`，同时刷新三个页面及任务索引消费脚本的内容版本；运行 `node tools/test_scminer_navigation_cache.cjs` 检查慢网／离线缓存路径。首次更新后需等新 Service Worker 激活，再刷新或重新进入页面验证。
+修改任务列表数据或页面资源后运行 `make site-cache`，同时刷新四个页面及任务索引消费脚本的内容版本；运行 `node tools/test_scminer_navigation_cache.cjs` 检查慢网／离线缓存路径。首次更新后需等新 Service Worker 激活，再刷新或重新进入页面验证。
 
 ## 共用显示版本
 
