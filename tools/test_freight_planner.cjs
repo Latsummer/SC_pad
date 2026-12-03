@@ -23,6 +23,10 @@ const everus = id("Everus Harbor");
 const seraphim = id("Seraphim Station");
 const checkmate = id("Checkmate");
 const levski = id("Levski");
+const starlight = id("Starlight Service Station");
+const dudley = id("Dudley & Daughters");
+const patchCity = id("Patch City");
+const ruin = id("Ruin Station");
 
 const cycle = [
   { id: "s1", from: tressler, to: everus, scu: 180 },
@@ -30,19 +34,25 @@ const cycle = [
   { id: "s3", from: seraphim, to: tressler, scu: 64 },
 ];
 
-const all = planner.plan({ currentId: tressler, capacity: 640, mode: "all", shipments: cycle });
+const all = planner.plan({
+  currentId: tressler, capacity: 640, mode: "all", allowRepeatStops: true, shipments: cycle,
+});
 assert.equal(all.ok, true);
 assert.equal(all.steps.length, 5);
 assert.deepEqual(all.steps[2].actions.map((action) => action.id), ["load:s3", "unload:s2"]);
 assert.equal(all.steps.at(-1).departScu, 0);
 
-const interleaved = planner.plan({ currentId: tressler, capacity: 200, mode: "interleaved", shipments: cycle });
+const interleaved = planner.plan({
+  currentId: tressler, capacity: 200, mode: "interleaved", allowRepeatStops: true, shipments: cycle,
+});
 assert.equal(interleaved.ok, true);
 assert.equal(interleaved.steps.length, 4);
 assert.ok(interleaved.totalMeters < all.totalMeters);
 assert.deepEqual(interleaved.steps[1].actions.map((action) => action.id), ["unload:s1", "load:s2"]);
 
-const tooSmall = planner.plan({ currentId: tressler, capacity: 150, mode: "interleaved", shipments: cycle });
+const tooSmall = planner.plan({
+  currentId: tressler, capacity: 150, mode: "interleaved", allowRepeatStops: true, shipments: cycle,
+});
 assert.equal(tooSmall.ok, false);
 assert.match(tooSmall.error, /载货量/);
 
@@ -74,6 +84,35 @@ assert.equal(manyToOne.ok, true);
 assert.equal(manyToOne.steps.at(-1).unload.length, 3);
 assert.equal(manyToOne.steps.at(-1).departScu, 0);
 assert.equal(manyToOne.crossSystem, true);
+
+const loopContracts = [
+  { id: "c1a", pickupGroup: "c1", from: starlight, to: checkmate, scu: 176 },
+  { id: "c1b", pickupGroup: "c1", from: dudley, to: checkmate, scu: 0 },
+  { id: "c2a", pickupGroup: "c2", from: ruin, to: starlight, scu: 100 },
+  { id: "c2b", pickupGroup: "c2", from: patchCity, to: starlight, scu: 0 },
+  { id: "c3a", pickupGroup: "c3", from: checkmate, to: ruin, scu: 200 },
+  { id: "c3b", pickupGroup: "c3", from: starlight, to: ruin, scu: 0 },
+];
+const loopRoute = planner.plan({
+  currentId: checkmate,
+  capacity: 376,
+  mode: "interleaved",
+  allowRepeatStops: true,
+  shipments: loopContracts,
+});
+assert.equal(loopRoute.ok, true);
+assert.ok(loopRoute.steps.filter((step) => step.locationId === checkmate).length >= 2);
+assert.ok(loopRoute.steps.filter((step) => step.locationId === starlight).length >= 2);
+assert.ok(Math.max(...loopRoute.steps.map((step) => step.departScu)) <= 376);
+assert.equal(loopRoute.steps.at(-1).locationId, starlight);
+assert.deepEqual(loopRoute.steps.at(-1).actions.map((action) => action.id), ["unload:c2a"]);
+assert.equal(loopRoute.steps.at(-1).departScu, 0);
+assert.equal(
+  planner.plan({
+    currentId: checkmate, capacity: 375, mode: "interleaved", allowRepeatStops: true, shipments: loopContracts,
+  }).ok,
+  false,
+);
 
 const unknownPickups = [
   { id: "pickup-a", from: tressler, to: seraphim, scu: 80, pickupGroup: "contract" },
