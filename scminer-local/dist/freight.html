@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="field-workbench">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17191c"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="星际公民多合同货运路线规划与装卸执行清单">
+<title>货运规划 · 星航助手</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon.svg?v=xinghang-2">
+<link rel="stylesheet" href="styles.css?v=f187db5470cf"><link rel="stylesheet" href="freight.css?v=3bc028e01623">
+<script src="site-config.js?v=4972743ebf52"></script><script src="theme.js?v=7c30c0eee6dd"></script>
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=xinghang-2"><meta name="apple-mobile-web-app-title" content="星航助手">
+</head>
+<body data-mode="freight"><div class="app-shell">
+<header class="topbar"><a class="brand" href="index.html"><img class="brand-mark brand-icon" src="icons/icon.svg?v=xinghang-2" alt="" aria-hidden="true"><span><strong>星航助手</strong><small>星际公民随身助手</small></span></a><div class="topbar-actions"><div class="dataset-meta"><span class="status-dot" aria-hidden="true"></span><span id="freightVersion">地点数据载入中</span></div></div></header>
+<main>
+<section class="command-deck freight-command-deck">
+<div class="deck-heading"><div><p class="eyebrow">MULTI-CONTRACT HAULING ROUTE</p><h1>这一趟，按什么顺序跑？</h1><p class="freight-lead">录入多份合同的实际取送点，按载货量算出停靠顺序和逐项装卸清单。</p></div>
+<nav class="mode-switch" aria-label="查询模式">
+<a class="mode-button" href="index.html"><svg class="mode-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m10 3 7 7-7 7-7-7Z"/></svg><span>找矿</span></a>
+<a class="mode-button" href="index.html?mode=scan"><svg class="mode-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 1v18M1 10h18"/></svg><span>扫描</span></a>
+<a class="mode-button" href="index.html?mode=blueprints"><svg class="mode-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="3" width="12" height="14" rx="1"/><path d="M7 7h6M7 10h6"/></svg><span>蓝图</span></a>
+<a class="mode-button" href="missions.html"><svg class="mode-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h10v14H5zM8 7h4M8 10h4M8 13h2"/></svg><span>任务</span></a>
+<a class="mode-button active" href="freight.html" aria-current="page"><svg class="mode-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7h10v8H2zM12 10h3l3 3v2h-6zM5 17a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM15 17a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></svg><span>货运</span></a>
+</nav></div>
+</section>
+
+<div class="freight-layout">
+<details id="plannerInputs" class="planner-inputs" open>
+<summary class="planner-inputs-summary panel">
+<span><strong>行程与合同</strong><small>查看或修改行程条件、合同与路线计算</small></span>
+<span class="disclosure-label" aria-hidden="true"></span>
+</summary>
+<details id="tripSetup" class="planner-setup trip-setup panel" aria-labelledby="plannerSetupTitle" open>
+<summary class="trip-setup-summary">
+<span class="trip-setup-heading"><span id="plannerSetupTitle" class="trip-setup-title">行程条件</span><strong id="tripSetupSummary">当前位置与载货量</strong></span>
+<span class="disclosure-label" aria-hidden="true"></span>
+</summary>
+<div class="trip-setup-body">
+<div class="setup-title-row"><p>载货量只按 SCU 数字检查，不考虑货舱布局。</p><button id="loadFreightExample" class="text-button" type="button">载入示例</button></div>
+<div class="setup-grid trip-setup-grid">
+<div class="setup-location">
+<label>当前位置</label>
+<div id="currentLocationField"></div>
+</div>
+<label class="setup-capacity">可用载货量
+<span class="capacity-input"><input id="freightCapacity" type="number" min="1" step="1" inputmode="numeric" value="640" aria-describedby="capacityHint"><b>SCU</b></span>
+<small id="capacityHint">例如锐论 640，铁甲突袭 2200。</small>
+</label>
+</div>
+<div class="trip-setup-footer">
+<p id="tripSetupMessage" class="planner-message error" role="status"></p>
+<button id="confirmTripSetup" class="secondary-button compact-button" type="button">确认行程条件</button>
+</div>
+</div>
+</details>
+
+<section class="contracts-column" aria-labelledby="contractsTitle">
+<div class="section-heading"><p class="eyebrow">CONTRACT MANIFEST</p><h2 id="contractsTitle">合同与货物</h2></div>
+<p class="section-note">先选合同是几对几，再填写共用地点和每段货物。相同取货点或送货点会合并为一次停靠，但每段货始终属于原合同。</p>
+<div id="contractList" class="contract-list"></div>
+<button id="addFreightContract" class="secondary-button compact-button contract-add" type="button">＋ 添加合同</button>
+<section class="route-actions panel" aria-labelledby="routeActionsTitle">
+<div class="route-actions-head">
+<div><p class="eyebrow">ROUTE REQUEST</p><h2 id="routeActionsTitle">路线计算</h2><p>合同录完后选装卸方式，再生成停靠顺序。</p></div>
+</div>
+<div class="route-actions-grid">
+<fieldset class="route-mode-field"><legend>装卸方式</legend>
+<div class="route-mode-switch" role="radiogroup" aria-label="装卸方式">
+<label><input type="radio" name="freightMode" value="all" checked><span><strong>先取齐再送</strong><small>所有取货完成后开始送货</small></span></label>
+<label><input type="radio" name="freightMode" value="interleaved"><span><strong>边取边送</strong><small>卸货后可以继续装下一单</small></span></label>
+</div>
+</fieldset>
+<div class="route-actions-submit">
+<button id="planFreightRoute" class="primary-button" type="button">生成最短路线</button>
+<p id="plannerMessage" class="planner-message" role="status" aria-live="polite"></p>
+</div>
+</div>
+</section>
+</section>
+</details>
+
+<aside id="routePanel" class="route-column panel" aria-labelledby="routeTitle">
+<div class="route-empty">
+<span class="route-empty-mark" aria-hidden="true">⌁</span>
+<h2 id="routeTitle">等待规划</h2>
+<p>填写当前位置和至少一段完整货物后，生成停靠顺序与执行清单。</p>
+</div>
+</aside>
+</div>
+
+<details class="freight-data-note"><summary>地点、货物与距离说明</summary>
+<p id="freightDataNote">坐标来自 Star Citizen Wiki 的公开地点位置接口；中文名优先使用 Citizens’ Hub 同名数据，并以本地 <code>global.ini</code> 的地点键校验。货物名称来自本地 <code>global.ini</code> 的中文货物条目。路线按星系内直线距离估算，跨星系时累加至跳点的距离，跳点之间的路程不计。</p>
+<p>这里的“最短”是当前合同集合、装卸方式和载货量约束下的估算结果，不包含量子燃料、天体遮挡、进出大气层、货运电梯等待或游戏服务器状态。实际停靠点以合同管理器和游戏内标记为准。</p>
+</details>
+</main></div>
+<div id="freightToast" class="freight-toast" role="status" aria-live="polite" hidden></div>
+<datalist id="freightCommodityOptions"></datalist>
+<script src="freight-data.js?v=f2d17e73aa9e"></script><script src="freight-core.js?v=e7cbf08dc4a5"></script><script src="freight.js?v=82f8ba67a124"></script><script>if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));</script>
+</body></html>

@@ -1,0 +1,1361 @@
+{
+  "schema_version": 1,
+  "source": {
+    "name": "global.ini",
+    "sha256": "8c123299c2d0f400c93fb9894db0b29f4e0f1af4d039a3ba9ea203daea1942f8",
+    "key_count": 98380,
+    "commodity_count": 270
+  },
+  "commodities": [
+    {
+      "key": "items_commodities_heartofthewoods",
+      "zh": "\"森林之心\"",
+      "en": "Heartofthewoods"
+    },
+    {
+      "key": "items_commodities_CK13GIDSeeds",
+      "zh": "CK13-GID 混合种子",
+      "en": "CK13 GID Seeds"
+    },
+    {
+      "key": "items_commodities_evaFuel",
+      "zh": "EVA 燃料",
+      "en": "Eva Fuel"
+    },
+    {
+      "key": "items_commodities_HLX99Hyperprocessors",
+      "zh": "HLX99 疯牛处理器",
+      "en": "HLX99 Hyperprocessors"
+    },
+    {
+      "key": "items_commodities_RS1OdyseySpacesuits",
+      "zh": "RS1 奥德塞 太空服",
+      "en": "RS1 Odysey Spacesuits"
+    },
+    {
+      "key": "items_commodities_zetaprolanide",
+      "zh": "Z-普罗兰化合物",
+      "en": "Zetaprolanide"
+    },
+    {
+      "key": "items_commodities_mobyGlass",
+      "zh": "mobyGlass 个人电脑",
+      "en": "Moby Glass"
+    },
+    {
+      "key": "items_commodities_slam",
+      "zh": "“冠军”",
+      "en": "Slam"
+    },
+    {
+      "key": "items_commodities_zip",
+      "zh": "“滋滋”",
+      "en": "Zip"
+    },
+    {
+      "key": "items_commodities_thrust",
+      "zh": "“猛冲”",
+      "en": "Thrust"
+    },
+    {
+      "key": "items_commodities_maze",
+      "zh": "“迷宫”",
+      "en": "Maze"
+    },
+    {
+      "key": "items_commodities_neon",
+      "zh": "“霓虹”",
+      "en": "Neon"
+    },
+    {
+      "key": "items_commodities_widow",
+      "zh": "“黑寡妇”",
+      "en": "Widow"
+    },
+    {
+      "key": "items_commodities_quasigrazeregg_jungle",
+      "zh": "丛林故夕食草兽蛋",
+      "en": "Quasigrazeregg jungle"
+    },
+    {
+      "key": "items_commodities_acryliplex",
+      "zh": "亚克力络合物复合材料",
+      "en": "Acryliplex"
+    },
+    {
+      "key": "items_commodities_cadmiumallinide",
+      "zh": "亚胺镉",
+      "en": "Cadmiumallinide"
+    },
+    {
+      "key": "items_commodities_revenantpod",
+      "zh": "亡魂果荚",
+      "en": "Revenantpod"
+    },
+    {
+      "key": "items_commodities_altruciatoxin_unprocessed",
+      "zh": "亡魂树花粉",
+      "en": "Altruciatoxin unprocessed"
+    },
+    {
+      "key": "items_commodities_HumanFoodBars",
+      "zh": "人类食品棒",
+      "en": "Human Food Bars"
+    },
+    {
+      "key": "items_commodities_altruciatoxin",
+      "zh": "仁木毒",
+      "en": "Altruciatoxin"
+    },
+    {
+      "key": "items_commodities_dymantium",
+      "zh": "代曼合金",
+      "en": "Dymantium"
+    },
+    {
+      "key": "items_commodities_elespo",
+      "zh": "俄列斯泼",
+      "en": "Elespo"
+    },
+    {
+      "key": "items_commodities_special_holidaybox",
+      "zh": "光灯节礼物",
+      "en": "Special holidaybox"
+    },
+    {
+      "key": "items_commodities_glow",
+      "zh": "光热",
+      "en": "Glow"
+    },
+    {
+      "key": "items_commodities_rantadung",
+      "zh": "兰塔有机粪便",
+      "en": "Rantadung"
+    },
+    {
+      "key": "items_commodities_agriculturalGoods",
+      "zh": "农业产品",
+      "en": "Agricultural Goods"
+    },
+    {
+      "key": "items_commodities_agriculturalSupplies",
+      "zh": "农业用品",
+      "en": "Agricultural Supplies"
+    },
+    {
+      "key": "items_commodities_glacosite",
+      "zh": "冰碛棉",
+      "en": "Glacosite"
+    },
+    {
+      "key": "items_commodities_glacosite_raw",
+      "zh": "冰碛棉（粗制）",
+      "en": "Glacosite raw"
+    },
+    {
+      "key": "items_commodities_beradom",
+      "zh": "冰蓝珀",
+      "en": "Beradom"
+    },
+    {
+      "key": "items_commodities_beradom_raw",
+      "zh": "冰蓝珀（粗制）",
+      "en": "Beradom raw"
+    },
+    {
+      "key": "items_commodities_freeze",
+      "zh": "冻滞",
+      "en": "Freeze"
+    },
+    {
+      "key": "items_commodities_corundum",
+      "zh": "刚玉",
+      "en": "Corundum"
+    },
+    {
+      "key": "items_commodities_corundum_raw",
+      "zh": "刚玉（粗制）",
+      "en": "Corundum raw"
+    },
+    {
+      "key": "items_commodities_processedFood",
+      "zh": "加工食品",
+      "en": "Processed Food"
+    },
+    {
+      "key": "items_commodities_janalite",
+      "zh": "加纳石",
+      "en": "Janalite"
+    },
+    {
+      "key": "items_commodities_janalite_raw",
+      "zh": "加纳石（粗制）",
+      "en": "Janalite raw"
+    },
+    {
+      "key": "items_commodities_medGel",
+      "zh": "医疗凝胶",
+      "en": "Med Gel"
+    },
+    {
+      "key": "items_commodities_medicalSupplies",
+      "zh": "医疗用品",
+      "en": "Medical Supplies"
+    },
+    {
+      "key": "items_commodities_medPens",
+      "zh": "医疗笔",
+      "en": "Med Pens"
+    },
+    {
+      "key": "items_commodities_raw_ice",
+      "zh": "原冰",
+      "en": "Raw ice"
+    },
+    {
+      "key": "items_commodities_crudeOil",
+      "zh": "原油",
+      "en": "Crude Oil"
+    },
+    {
+      "key": "items_commodities_raw_silicon",
+      "zh": "原硅",
+      "en": "Raw silicon"
+    },
+    {
+      "key": "items_commodities_antiHydrogen",
+      "zh": "反氢",
+      "en": "Anti Hydrogen"
+    },
+    {
+      "key": "items_commodities_hadanite",
+      "zh": "哈丹水晶",
+      "en": "Hadanite"
+    },
+    {
+      "key": "items_commodities_hadanite_raw",
+      "zh": "哈丹水晶（粗制）",
+      "en": "Hadanite raw"
+    },
+    {
+      "key": "items_commodities_marokgem",
+      "zh": "啼笑鸟胃石",
+      "en": "Marokgem"
+    },
+    {
+      "key": "items_commodities_organs",
+      "zh": "器官",
+      "en": "Organs"
+    },
+    {
+      "key": "items_commodities_waste",
+      "zh": "垃圾",
+      "en": "Waste"
+    },
+    {
+      "key": "items_commodities_taranite",
+      "zh": "塔兰导电石",
+      "en": "Taranite"
+    },
+    {
+      "key": "items_commodities_taranite_raw",
+      "zh": "塔兰导电石（粗制）",
+      "en": "Taranite raw"
+    },
+    {
+      "key": "items_commodities_xapyen",
+      "zh": "夏潘合金",
+      "en": "Xapyen"
+    },
+    {
+      "key": "items_commodities_dopple",
+      "zh": "多普勒",
+      "en": "Dopple"
+    },
+    {
+      "key": "items_commodities_oza",
+      "zh": "奥扎橘",
+      "en": "Oza"
+    },
+    {
+      "key": "items_commodities_OsoianHides",
+      "zh": "奥索安皮革",
+      "en": "Osoian Hides"
+    },
+    {
+      "key": "items_commodities_pingala",
+      "zh": "宾伽罗种子",
+      "en": "Pingala"
+    },
+    {
+      "key": "items_commodities_kopionhorn",
+      "zh": "寇骈犬角",
+      "en": "Kopionhorn"
+    },
+    {
+      "key": "items_commodities_quasigrazeregg_boreal",
+      "zh": "寒带故夕食草兽蛋",
+      "en": "Quasigrazeregg boreal"
+    },
+    {
+      "key": "items_commodities_waste_rock",
+      "zh": "岩石",
+      "en": "Waste rock"
+    },
+    {
+      "key": "items_commodities_atlasium",
+      "zh": "巨神合金",
+      "en": "Atlasium"
+    },
+    {
+      "key": "items_commodities_atlasium_8scu",
+      "zh": "巨神合金（8 SCU）",
+      "en": "Atlasium 8scu"
+    },
+    {
+      "key": "items_commodities_partillium",
+      "zh": "帕缇利气",
+      "en": "Partillium"
+    },
+    {
+      "key": "items_commodities_scrap",
+      "zh": "废料",
+      "en": "Scrap"
+    },
+    {
+      "key": "items_commodities_ConstructionMaterials",
+      "zh": "建筑材料",
+      "en": "Construction Materials"
+    },
+    {
+      "key": "items_commodities_ConstructionMaterialsChunks",
+      "zh": "建筑残骸",
+      "en": "Construction Materials Chunks"
+    },
+    {
+      "key": "items_commodities_ConstructionMaterialsPowder",
+      "zh": "建筑碎料",
+      "en": "Construction Materials Powder"
+    },
+    {
+      "key": "items_commodities_ConstructionMaterialsScraps",
+      "zh": "建筑碎片",
+      "en": "Construction Materials Scraps"
+    },
+    {
+      "key": "items_commodities_ammocrate",
+      "zh": "弹药制造",
+      "en": "Ammocrate"
+    },
+    {
+      "key": "items_commodities_detatrine",
+      "zh": "得他啶",
+      "en": "Detatrine"
+    },
+    {
+      "key": "items_commodities_decaripod",
+      "zh": "德卡利孢囊",
+      "en": "Decaripod"
+    },
+    {
+      "key": "items_commodities_degnousroot",
+      "zh": "德古尼斯藻根",
+      "en": "Degnousroot"
+    },
+    {
+      "key": "items_commodities_inert_materials",
+      "zh": "惰性物质",
+      "en": "Inert materials"
+    },
+    {
+      "key": "items_commodities_riccite",
+      "zh": "愈金",
+      "en": "Riccite"
+    },
+    {
+      "key": "items_commodities_riccite_ore",
+      "zh": "愈金矿石",
+      "en": "Riccite ore"
+    },
+    {
+      "key": "items_commodities_militarySupplies",
+      "zh": "战斗补给",
+      "en": "Military Supplies"
+    },
+    {
+      "key": "items_commodities_torite",
+      "zh": "托瑞特金属",
+      "en": "Torite"
+    },
+    {
+      "key": "items_commodities_torite_ore",
+      "zh": "托瑞特金属矿石",
+      "en": "Torite ore"
+    },
+    {
+      "key": "items_commodities_quasigrazertongue",
+      "zh": "故夕食草兽舌",
+      "en": "Quasigrazertongue"
+    },
+    {
+      "key": "items_commodities_stims",
+      "zh": "斯酊姆烟草",
+      "en": "Stims"
+    },
+    {
+      "key": "items_commodities_neograph",
+      "zh": "新石墨",
+      "en": "Neograph"
+    },
+    {
+      "key": "items_commodities_freshFood",
+      "zh": "新鲜食品",
+      "en": "Fresh Food"
+    },
+    {
+      "key": "items_commodities_sunsetberry",
+      "zh": "日落浆果",
+      "en": "Sunsetberry"
+    },
+    {
+      "key": "items_commodities_prota",
+      "zh": "普罗塔菌",
+      "en": "Prota"
+    },
+    {
+      "key": "items_commodities_dolivine",
+      "zh": "暗橄榄石",
+      "en": "Dolivine"
+    },
+    {
+      "key": "items_commodities_dolivine_raw",
+      "zh": "暗橄榄石（粗制）",
+      "en": "Dolivine raw"
+    },
+    {
+      "key": "items_commodities_spiral",
+      "zh": "月果（螺旋果）",
+      "en": "Spiral"
+    },
+    {
+      "key": "items_commodities_organimass",
+      "zh": "有机物",
+      "en": "Organimass"
+    },
+    {
+      "key": "items_commodities_uncutslam",
+      "zh": "未加工的“冠军”",
+      "en": "Uncutslam"
+    },
+    {
+      "key": "items_commodities_jaclium",
+      "zh": "杰金",
+      "en": "Jaclium"
+    },
+    {
+      "key": "items_commodities_jaclium_ore",
+      "zh": "杰金矿石",
+      "en": "Jaclium ore"
+    },
+    {
+      "key": "items_commodities_lindinium",
+      "zh": "林登金",
+      "en": "Lindinium"
+    },
+    {
+      "key": "items_commodities_lindinium_ore",
+      "zh": "林登金矿石",
+      "en": "Lindinium ore"
+    },
+    {
+      "key": "items_commodities_scr",
+      "zh": "标准商用橡胶",
+      "en": "Scr"
+    },
+    {
+      "key": "items_commodities_ouratite",
+      "zh": "欧拉特烃",
+      "en": "Ouratite"
+    },
+    {
+      "key": "items_commodities_raw_ouratite",
+      "zh": "欧拉特烃原料",
+      "en": "Raw ouratite"
+    },
+    {
+      "key": "items_commodities_xenon",
+      "zh": "氙",
+      "en": "Xenon"
+    },
+    {
+      "key": "items_commodities_tritium",
+      "zh": "氚",
+      "en": "Tritium"
+    },
+    {
+      "key": "items_commodities_fluorine",
+      "zh": "氟",
+      "en": "Fluorine"
+    },
+    {
+      "key": "items_commodities_hydrogen",
+      "zh": "氢",
+      "en": "Hydrogen"
+    },
+    {
+      "key": "items_commodities_helium",
+      "zh": "氦",
+      "en": "Helium"
+    },
+    {
+      "key": "items_commodities_oxygen",
+      "zh": "氧",
+      "en": "Oxygen"
+    },
+    {
+      "key": "items_commodities_oxyPens",
+      "zh": "氧气笔",
+      "en": "Oxy Pens"
+    },
+    {
+      "key": "items_commodities_apoxygenite",
+      "zh": "氧石",
+      "en": "Apoxygenite"
+    },
+    {
+      "key": "items_commodities_ammonia",
+      "zh": "氨",
+      "en": "Ammonia"
+    },
+    {
+      "key": "items_commodities_argon",
+      "zh": "氩气",
+      "en": "Argon"
+    },
+    {
+      "key": "items_commodities_krypton",
+      "zh": "氪",
+      "en": "Krypton"
+    },
+    {
+      "key": "items_commodities_nitrogen",
+      "zh": "氮",
+      "en": "Nitrogen"
+    },
+    {
+      "key": "items_commodities_chlorine",
+      "zh": "氯气",
+      "en": "Chlorine"
+    },
+    {
+      "key": "items_commodities_mercury",
+      "zh": "汞",
+      "en": "Mercury"
+    },
+    {
+      "key": "items_commodities_quasigrazeregg",
+      "zh": "沙漠故夕食草兽蛋",
+      "en": "Quasigrazeregg"
+    },
+    {
+      "key": "items_commodities_sarilus",
+      "zh": "沙鲁斯",
+      "en": "Sarilus"
+    },
+    {
+      "key": "items_commodities_borase",
+      "zh": "波射石",
+      "en": "Borase"
+    },
+    {
+      "key": "items_commodities_borase_ore",
+      "zh": "波射矿石",
+      "en": "Borase ore"
+    },
+    {
+      "key": "items_commodities_kopionhorn_cave",
+      "zh": "洞穴寇骈犬角",
+      "en": "Kopionhorn cave"
+    },
+    {
+      "key": "items_commodities_nereus",
+      "zh": "涅瑞斯",
+      "en": "Nereus"
+    },
+    {
+      "key": "items_commodities_ConsumerGoods",
+      "zh": "消费品",
+      "en": "Consumer Goods"
+    },
+    {
+      "key": "items_commodities_mixedMining",
+      "zh": "混合矿石",
+      "en": "Mixed Mining"
+    },
+    {
+      "key": "items_commodities_flareweedstalk",
+      "zh": "火炬草杆",
+      "en": "Flareweedstalk"
+    },
+    {
+      "key": "items_commodities_hephaestanite",
+      "zh": "火神石",
+      "en": "Hephaestanite"
+    },
+    {
+      "key": "items_commodities_hephaestanite_raw",
+      "zh": "火神石（粗制）",
+      "en": "Hephaestanite raw"
+    },
+    {
+      "key": "items_commodities_fotiascrub",
+      "zh": "炽焰灌木种荚",
+      "en": "Fotiascrub"
+    },
+    {
+      "key": "items_commodities_saldynium",
+      "zh": "烁迪银",
+      "en": "Saldynium"
+    },
+    {
+      "key": "items_commodities_saldynium_ore",
+      "zh": "烁迪银矿石",
+      "en": "Saldynium ore"
+    },
+    {
+      "key": "items_commodities_Fireworks",
+      "zh": "烟花",
+      "en": "Fireworks"
+    },
+    {
+      "key": "items_commodities_thermalfoam",
+      "zh": "热泡沫塑料",
+      "en": "Thermalfoam"
+    },
+    {
+      "key": "items_commodities_Coal",
+      "zh": "煤",
+      "en": "Coal"
+    },
+    {
+      "key": "items_commodities_feynmaline",
+      "zh": "熵瞬晶",
+      "en": "Feynmaline"
+    },
+    {
+      "key": "items_commodities_feynmaline_raw",
+      "zh": "熵瞬晶（粗制）",
+      "en": "Feynmaline raw"
+    },
+    {
+      "key": "items_commodities_wuotanseed",
+      "zh": "狂暴木种子",
+      "en": "Wuotanseed"
+    },
+    {
+      "key": "items_commodities_special_lunar_envelope_1_dog_a",
+      "zh": "狗年红包",
+      "en": "Special lunar envelope 1 dog a"
+    },
+    {
+      "key": "items_commodities_special_lunar_envelope_1_pig_a",
+      "zh": "猪年红包",
+      "en": "Special lunar envelope 1 pig a"
+    },
+    {
+      "key": "items_commodities_special_lunar_envelope_1_monkey_a",
+      "zh": "猴年红包",
+      "en": "Special lunar envelope 1 monkey a"
+    },
+    {
+      "key": "items_commodities_mala",
+      "zh": "玛拉毒素",
+      "en": "Mala"
+    },
+    {
+      "key": "items_commodities_omnapoxy",
+      "zh": "环氧脂",
+      "en": "Omnapoxy"
+    },
+    {
+      "key": "items_commodities_valakkarfang",
+      "zh": "瓦拉卡蠕虫牙",
+      "en": "Valakkarfang"
+    },
+    {
+      "key": "items_commodities_valakkarfang_apex",
+      "zh": "瓦拉卡蠕虫牙（巅峰期）",
+      "en": "Valakkarfang apex"
+    },
+    {
+      "key": "items_commodities_valakkarfang_juvenile",
+      "zh": "瓦拉卡蠕虫牙（幼年）",
+      "en": "Valakkarfang juvenile"
+    },
+    {
+      "key": "items_commodities_valakkarfang_adult",
+      "zh": "瓦拉卡蠕虫牙（成年）",
+      "en": "Valakkarfang adult"
+    },
+    {
+      "key": "items_commodities_bioplastic",
+      "zh": "生物塑料",
+      "en": "Bioplastic"
+    },
+    {
+      "key": "items_commodities_biologicalsamples",
+      "zh": "生物样本",
+      "en": "Biologicalsamples"
+    },
+    {
+      "key": "items_commodities_LifeCureMedSticks",
+      "zh": "生疗医疗棒",
+      "en": "Life Cure Med Sticks"
+    },
+    {
+      "key": "items_commodities_methane",
+      "zh": "甲烷",
+      "en": "Methane"
+    },
+    {
+      "key": "items_commodities_compboard",
+      "zh": "电路板",
+      "en": "Compboard"
+    },
+    {
+      "key": "items_commodities_viruscultures",
+      "zh": "病毒培养物",
+      "en": "Viruscultures"
+    },
+    {
+      "key": "items_commodities_pitambu",
+      "zh": "皮坦布果",
+      "en": "Pitambu"
+    },
+    {
+      "key": "items_commodities_amiantpod",
+      "zh": "石棉荚",
+      "en": "Amiantpod"
+    },
+    {
+      "key": "items_commodities_quartz",
+      "zh": "石英",
+      "en": "Quartz"
+    },
+    {
+      "key": "items_commodities_quartz_raw",
+      "zh": "石英（粗制）",
+      "en": "Quartz raw"
+    },
+    {
+      "key": "items_commodities_stonebugshell",
+      "zh": "石虫壳",
+      "en": "Stonebugshell"
+    },
+    {
+      "key": "items_commodities_laranite",
+      "zh": "砬兰石",
+      "en": "Laranite"
+    },
+    {
+      "key": "items_commodities_laranite_raw",
+      "zh": "砬兰石（粗制）",
+      "en": "Laranite raw"
+    },
+    {
+      "key": "items_commodities_arsenic",
+      "zh": "砷",
+      "en": "Arsenic"
+    },
+    {
+      "key": "items_commodities_Astatine",
+      "zh": "砹",
+      "en": "Astatine"
+    },
+    {
+      "key": "items_commodities_silicon",
+      "zh": "硅",
+      "en": "Silicon"
+    },
+    {
+      "key": "items_commodities_selenium",
+      "zh": "硒",
+      "en": "Selenium"
+    },
+    {
+      "key": "items_commodities_sulfermoss",
+      "zh": "硫黄苔藓",
+      "en": "Sulfermoss"
+    },
+    {
+      "key": "items_commodities_boron",
+      "zh": "硼",
+      "en": "Boron"
+    },
+    {
+      "key": "items_commodities_iodine",
+      "zh": "碘",
+      "en": "Iodine"
+    },
+    {
+      "key": "items_commodities_tellurim",
+      "zh": "碲",
+      "en": "Tellurim"
+    },
+    {
+      "key": "items_commodities_carbon",
+      "zh": "碳",
+      "en": "Carbon"
+    },
+    {
+      "key": "items_commodities_carbonsilk",
+      "zh": "碳绸",
+      "en": "Carbonsilk"
+    },
+    {
+      "key": "items_commodities_phosphorus",
+      "zh": "磷",
+      "en": "Phosphorus"
+    },
+    {
+      "key": "items_commodities_carinite",
+      "zh": "科力晶",
+      "en": "Carinite"
+    },
+    {
+      "key": "items_commodities_carinite_raw",
+      "zh": "科力晶（粗制）",
+      "en": "Carinite raw"
+    },
+    {
+      "key": "items_commodities_carinite_pure",
+      "zh": "科力晶（纯）",
+      "en": "Carinite pure"
+    },
+    {
+      "key": "items_commodities_kopionhorn_savannah",
+      "zh": "稀树草原寇骈犬角",
+      "en": "Kopionhorn savannah"
+    },
+    {
+      "key": "items_commodities_diluthermex",
+      "zh": "稀热树脂",
+      "en": "Diluthermex"
+    },
+    {
+      "key": "items_commodities_stileron",
+      "zh": "稀钛铁",
+      "en": "Stileron"
+    },
+    {
+      "key": "items_commodities_stileron_ore",
+      "zh": "稀钛铁矿石",
+      "en": "Stileron ore"
+    },
+    {
+      "key": "items_commodities_GaspingWeevilEggs",
+      "zh": "窒息象鼻虫卵",
+      "en": "Gasping Weevil Eggs"
+    },
+    {
+      "key": "items_commodities_ventslug",
+      "zh": "管道蛞蝓",
+      "en": "Ventslug"
+    },
+    {
+      "key": "items_commodities_aphorite",
+      "zh": "紫钠水晶",
+      "en": "Aphorite"
+    },
+    {
+      "key": "items_commodities_aphorite_raw",
+      "zh": "紫钠水晶（粗制）",
+      "en": "Aphorite raw"
+    },
+    {
+      "key": "items_commodities_RedfinEnergyModulator",
+      "zh": "红鳍能量调制器",
+      "en": "Redfin Energy Modulator"
+    },
+    {
+      "key": "items_commodities_yormandi_eye",
+      "zh": "约曼迪眼",
+      "en": "Yormandi eye"
+    },
+    {
+      "key": "items_commodities_yormandi_tongue",
+      "zh": "约曼迪舌",
+      "en": "Yormandi tongue"
+    },
+    {
+      "key": "items_commodities_Souvenirs",
+      "zh": "纪念品",
+      "en": "Souvenirs"
+    },
+    {
+      "key": "items_commodities_beryl",
+      "zh": "绿柱石",
+      "en": "Beryl"
+    },
+    {
+      "key": "items_commodities_beryl_raw",
+      "zh": "绿柱石（粗制）",
+      "en": "Beryl raw"
+    },
+    {
+      "key": "items_commodities_special_lunar_envelope_1_ram_a",
+      "zh": "羊年红包",
+      "en": "Special lunar envelope 1 ram a"
+    },
+    {
+      "key": "items_commodities_lastaprene",
+      "zh": "耐用橡胶",
+      "en": "Lastaprene"
+    },
+    {
+      "key": "items_commodities_jahlium",
+      "zh": "耶金",
+      "en": "Jahlium"
+    },
+    {
+      "key": "items_commodities_PartyFavors",
+      "zh": "聚会礼品",
+      "en": "Party Favors"
+    },
+    {
+      "key": "items_commodities_countermeasures_noise",
+      "zh": "舰船噪声场反制措施",
+      "en": "Countermeasures noise"
+    },
+    {
+      "key": "items_commodities_shipammo_size_1",
+      "zh": "舰船弹药 - 尺寸 1",
+      "en": "Shipammo size 1"
+    },
+    {
+      "key": "items_commodities_shipammo_size_2",
+      "zh": "舰船弹药 - 尺寸 2",
+      "en": "Shipammo size 2"
+    },
+    {
+      "key": "items_commodities_shipammo_size_3",
+      "zh": "舰船弹药 - 尺寸 3",
+      "en": "Shipammo size 3"
+    },
+    {
+      "key": "items_commodities_shipammo_size_4",
+      "zh": "舰船弹药 - 尺寸 4",
+      "en": "Shipammo size 4"
+    },
+    {
+      "key": "items_commodities_shipammo_size_5",
+      "zh": "舰船弹药 - 尺寸 5",
+      "en": "Shipammo size 5"
+    },
+    {
+      "key": "items_commodities_shipammo_size_6",
+      "zh": "舰船弹药 - 尺寸 6",
+      "en": "Shipammo size 6"
+    },
+    {
+      "key": "items_commodities_shipammo_size_7",
+      "zh": "舰船弹药 - 尺寸 7",
+      "en": "Shipammo size 7"
+    },
+    {
+      "key": "items_commodities_shipammo_size_8",
+      "zh": "舰船弹药 - 尺寸 8",
+      "en": "Shipammo size 8"
+    },
+    {
+      "key": "items_commodities_shipammo_size_9",
+      "zh": "舰船弹药 - 尺寸 9",
+      "en": "Shipammo size 9"
+    },
+    {
+      "key": "items_commodities_countermeasures_decoy",
+      "zh": "舰船诱饵弹反制措施",
+      "en": "Countermeasures decoy"
+    },
+    {
+      "key": "items_commodities_etam",
+      "zh": "艾坦药草",
+      "en": "Etam"
+    },
+    {
+      "key": "items_commodities_agricium_ore",
+      "zh": "艾格瑞矿石",
+      "en": "Agricium ore"
+    },
+    {
+      "key": "items_commodities_agricium",
+      "zh": "艾格瑞金属",
+      "en": "Agricium"
+    },
+    {
+      "key": "items_commodities_kopionhorn_tundra",
+      "zh": "苔原寇骈犬角",
+      "en": "Kopionhorn tundra"
+    },
+    {
+      "key": "items_commodities_quasigrazeregg_tundra",
+      "zh": "苔原故夕食草兽蛋",
+      "en": "Quasigrazeregg tundra"
+    },
+    {
+      "key": "items_commodities_quasigrazeregg_grassland",
+      "zh": "草地故夕食草兽蛋",
+      "en": "Quasigrazeregg grassland"
+    },
+    {
+      "key": "items_commodities_VentFilters",
+      "zh": "莫利纳通风过滤器",
+      "en": "Vent Filters"
+    },
+    {
+      "key": "items_commodities_MoldSamples",
+      "zh": "莫利纳霉菌样本",
+      "en": "Mold Samples"
+    },
+    {
+      "key": "items_commodities_MoldTreatment",
+      "zh": "莫利纳霉菌治疗用品",
+      "en": "Mold Treatment"
+    },
+    {
+      "key": "items_commodities_lycara",
+      "zh": "莱护材料",
+      "en": "Lycara"
+    },
+    {
+      "key": "items_commodities_savrilium",
+      "zh": "萨维里金属",
+      "en": "Savrilium"
+    },
+    {
+      "key": "items_commodities_savrilium_ore",
+      "zh": "萨维里金属矿石",
+      "en": "Savrilium ore"
+    },
+    {
+      "key": "items_commodities_sadaryx",
+      "zh": "萨达瑞晶",
+      "en": "Sadaryx"
+    },
+    {
+      "key": "items_commodities_sadaryx_raw",
+      "zh": "萨达瑞晶（粗制）",
+      "en": "Sadaryx raw"
+    },
+    {
+      "key": "items_commodities_distilledSpirits",
+      "zh": "蒸馏酒精",
+      "en": "Distilled Spirits"
+    },
+    {
+      "key": "items_commodities_bluebilva",
+      "zh": "蓝木橘",
+      "en": "Bluebilva"
+    },
+    {
+      "key": "items_commodities_kopionhorn_irradiated",
+      "zh": "被辐射的寇骈犬角",
+      "en": "Kopionhorn irradiated"
+    },
+    {
+      "key": "items_commodities_valakkarfang_apex_irradiated",
+      "zh": "被辐射的瓦拉卡蠕虫牙（巅峰期）",
+      "en": "Valakkarfang apex irradiated"
+    },
+    {
+      "key": "items_commodities_valakkarfang_juvenile_irradiated",
+      "zh": "被辐射的瓦拉卡蠕虫牙（幼年）",
+      "en": "Valakkarfang juvenile irradiated"
+    },
+    {
+      "key": "items_commodities_valakkarfang_adult_irradiated",
+      "zh": "被辐射的瓦拉卡蠕虫牙（成年）",
+      "en": "Valakkarfang adult irradiated"
+    },
+    {
+      "key": "items_commodities_valakkarpearl_apex_irradiated",
+      "zh": "被辐射的瓦拉卡蠕虫珍珠",
+      "en": "Valakkarpearl apex irradiated"
+    },
+    {
+      "key": "items_commodities_valakkarpearl_apex_irradiated_tier1",
+      "zh": "被辐射的瓦拉卡蠕虫珍珠（AAA级）",
+      "en": "Valakkarpearl apex irradiated tier1"
+    },
+    {
+      "key": "items_commodities_valakkarpearl_apex_irradiated_tier2",
+      "zh": "被辐射的瓦拉卡蠕虫珍珠（AA级）",
+      "en": "Valakkarpearl apex irradiated tier2"
+    },
+    {
+      "key": "items_commodities_valakkarpearl_apex_irradiated_tier3",
+      "zh": "被辐射的瓦拉卡蠕虫珍珠（A级）",
+      "en": "Valakkarpearl apex irradiated tier3"
+    },
+    {
+      "key": "items_commodities_valakkarpearl_apex_irradiated_tier4",
+      "zh": "被辐射的瓦拉卡蠕虫珍珠（B级）",
+      "en": "Valakkarpearl apex irradiated tier4"
+    },
+    {
+      "key": "items_commodities_valakkarpearl_apex_irradiated_tier5",
+      "zh": "被辐射的瓦拉卡蠕虫珍珠（C级）",
+      "en": "Valakkarpearl apex irradiated tier5"
+    },
+    {
+      "key": "items_commodities_valakkarhide_irradiated",
+      "zh": "被辐射的瓦拉卡蠕虫皮",
+      "en": "Valakkarhide irradiated"
+    },
+    {
+      "key": "items_commodities_valakkaregg_irradiated",
+      "zh": "被辐射的瓦拉卡蠕虫蛋",
+      "en": "Valakkaregg irradiated"
+    },
+    {
+      "key": "items_commodities_AudioVisualEquipment",
+      "zh": "视听设备",
+      "en": "Audio Visual Equipment"
+    },
+    {
+      "key": "items_commodities_bexalite",
+      "zh": "贝沙电气石",
+      "en": "Bexalite"
+    },
+    {
+      "key": "items_commodities_bexalite_raw",
+      "zh": "贝沙电气石（粗制）",
+      "en": "Bexalite raw"
+    },
+    {
+      "key": "items_commodities_jumpinglimes",
+      "zh": "跳跳橙",
+      "en": "Jumpinglimes"
+    },
+    {
+      "key": "items_commodities_quantainium",
+      "zh": "量子矿",
+      "en": "Quantainium"
+    },
+    {
+      "key": "items_commodities_quantainium_raw",
+      "zh": "量子矿（粗制）",
+      "en": "Quantainium raw"
+    },
+    {
+      "key": "items_commodities_gold",
+      "zh": "金",
+      "en": "Gold"
+    },
+    {
+      "key": "items_commodities_gold_ore",
+      "zh": "金矿石",
+      "en": "Gold ore"
+    },
+    {
+      "key": "items_commodities_polonium",
+      "zh": "钋",
+      "en": "Polonium"
+    },
+    {
+      "key": "items_commodities_thorium",
+      "zh": "钍",
+      "en": "Thorium"
+    },
+    {
+      "key": "items_commodities_neodymium",
+      "zh": "钕",
+      "en": "Neodymium"
+    },
+    {
+      "key": "items_commodities_titanium",
+      "zh": "钛",
+      "en": "Titanium"
+    },
+    {
+      "key": "items_commodities_titanium_ore",
+      "zh": "钛矿石",
+      "en": "Titanium ore"
+    },
+    {
+      "key": "items_commodities_sodium",
+      "zh": "钠",
+      "en": "Sodium"
+    },
+    {
+      "key": "items_commodities_steel",
+      "zh": "钢铁",
+      "en": "Steel"
+    },
+    {
+      "key": "items_commodities_tungsten",
+      "zh": "钨",
+      "en": "Tungsten"
+    },
+    {
+      "key": "items_commodities_tungsten_ore",
+      "zh": "钨矿石",
+      "en": "Tungsten ore"
+    },
+    {
+      "key": "items_commodities_cobalt",
+      "zh": "钴",
+      "en": "Cobalt"
+    },
+    {
+      "key": "items_commodities_diamond",
+      "zh": "钻石",
+      "en": "Diamond"
+    },
+    {
+      "key": "items_commodities_diamondlaminate",
+      "zh": "钻石层压板",
+      "en": "Diamondlaminate"
+    },
+    {
+      "key": "items_commodities_diamond_raw",
+      "zh": "钻石（粗制）",
+      "en": "Diamond raw"
+    },
+    {
+      "key": "items_commodities_potassium",
+      "zh": "钾",
+      "en": "Potassium"
+    },
+    {
+      "key": "items_commodities_uranium",
+      "zh": "铀",
+      "en": "Uranium"
+    },
+    {
+      "key": "items_commodities_iron",
+      "zh": "铁",
+      "en": "Iron"
+    },
+    {
+      "key": "items_commodities_iron_ore",
+      "zh": "铁矿石",
+      "en": "Iron ore"
+    },
+    {
+      "key": "items_commodities_eriesium",
+      "zh": "铍",
+      "en": "Eriesium"
+    },
+    {
+      "key": "items_commodities_europium",
+      "zh": "铕",
+      "en": "Europium"
+    },
+    {
+      "key": "items_commodities_copper",
+      "zh": "铜",
+      "en": "Copper"
+    },
+    {
+      "key": "items_commodities_copper_ore",
+      "zh": "铜矿石",
+      "en": "Copper ore"
+    },
+    {
+      "key": "items_commodities_aluminum",
+      "zh": "铝",
+      "en": "Aluminum"
+    },
+    {
+      "key": "items_commodities_aluminum_ore",
+      "zh": "铝矿石",
+      "en": "Aluminum ore"
+    },
+    {
+      "key": "items_commodities_rubidium",
+      "zh": "铷",
+      "en": "Rubidium"
+    },
+    {
+      "key": "items_commodities_lithium",
+      "zh": "锂",
+      "en": "Lithium"
+    },
+    {
+      "key": "items_commodities_tin",
+      "zh": "锡",
+      "en": "Tin"
+    },
+    {
+      "key": "items_commodities_tin_ore",
+      "zh": "锡矿石",
+      "en": "Tin ore"
+    },
+    {
+      "key": "items_commodities_magnesium",
+      "zh": "镁",
+      "en": "Magnesium"
+    },
+    {
+      "key": "items_commodities_praseodymium",
+      "zh": "镨",
+      "en": "Praseodymium"
+    },
+    {
+      "key": "items_commodities_aslarite",
+      "zh": "阿斯莱晶体",
+      "en": "Aslarite"
+    },
+    {
+      "key": "items_commodities_aslarite_raw",
+      "zh": "阿斯莱晶体（粗制）",
+      "en": "Aslarite raw"
+    },
+    {
+      "key": "items_commodities_amioshiplague",
+      "zh": "阿米什瘟疫",
+      "en": "Amioshiplague"
+    },
+    {
+      "key": "items_commodities_special_lunar_envelope",
+      "zh": "马年红包",
+      "en": "Special lunar envelope"
+    },
+    {
+      "key": "items_commodities_pressurized_ice",
+      "zh": "高压冰",
+      "en": "Pressurized ice"
+    },
+    {
+      "key": "items_commodities_silnex",
+      "zh": "高级航空陶瓷",
+      "en": "Silnex"
+    },
+    {
+      "key": "items_commodities_dynaflex",
+      "zh": "高韧材料",
+      "en": "Dynaflex"
+    },
+    {
+      "key": "items_commodities_special_lunar_envelope_1_rooster_a",
+      "zh": "鸡年红包",
+      "en": "Special lunar envelope 1 rooster a"
+    },
+    {
+      "key": "items_commodities_goldenmedmon",
+      "zh": "黄金麦德蒙果",
+      "en": "Goldenmedmon"
+    },
+    {
+      "key": "items_commodities_special_lunar_envelope_1_rat_a",
+      "zh": "鼠年红包",
+      "en": "Special lunar envelope 1 rat a"
+    },
+    {
+      "key": "items_commodities_genmodseeds",
+      "zh": "龙胆种子",
+      "en": "Genmodseeds"
+    }
+  ]
+}

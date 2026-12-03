@@ -1,5 +1,5 @@
 # 以下命令在仓库根目录执行；网站部署命令见 scminer-local/Makefile。
-.PHONY: sync scmdb-capture scmdb-missions-capture scmdb-serve scmdb-import blueprints-build missions-build blueprint-quality-build site-cache
+.PHONY: sync scmdb-capture scmdb-missions-capture scmdb-serve scmdb-import blueprints-build missions-build blueprint-quality-build freight-build site-cache
 
 # 本机安装页服务端口，可用 make scmdb-serve SCMDB_PORT=8767 修改。
 SCMDB_PORT ?= 8766
@@ -45,6 +45,12 @@ blueprint-quality-build:
 	python3 tools/build_blueprint_quality_data.py
 	python3 tools/build_blueprint_site_data.py
 	python3 tools/refresh_scminer_assets.py
+
+# 从本地星图与地点坐标快照生成货运地点表，并运行求解器回归检查。
+# 不联网、不部署；需要更新中文名时可用 tools/build_freight_site_data.py 的 --global-ini。
+freight-build:
+	python3 tools/build_freight_site_data.py
+	node tools/test_freight_planner.cjs
 
 # 更新蓝图与共用页面资源的内容版本 URL 以及 PWA 缓存名，供页面／样式修改后使用。
 # 本地操作，不联网、不部署。

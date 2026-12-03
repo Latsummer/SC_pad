@@ -1,0 +1,493 @@
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.FreightCore = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  const MAX_TASK_NODES = 18;
+  const MAX_STOPS = 16;
+  const MAX_SHIPMENTS = 24;
+
+  function createPlanner(data) {
+    const locations = data.locations || [];
+    const byId = new Map(locations.map((location) => [location.id, location]));
+    const distanceCache = new Map();
+    const systemGraph = buildSystemGraph(data.connections || [], byId);
+    const systemPathCache = new Map();
+
+    function buildSystemGraph(connections, locationById) {
+      const graph = new Map();
+      function add(fromSystem, toSystem, entryId, exitId) {
+        if (!fromSystem || !toSystem || !locationById.has(entryId) || !locationById.has(exitId)) return;
+        if (!graph.has(fromSystem)) graph.set(fromSystem, []);
+        graph.get(fromSystem).push({ to: toSystem, entryId, exitId });
+      }
+      for (const connection of connections) {
+        add(connection.from_system, connection.to_system, connection.from, connection.to);
+        add(connection.to_system, connection.from_system, connection.to, connection.from);
+      }
+      return graph;
+    }
+
+    function euclidean(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+    }
+
+    function findSystemPaths(fromSystem, toSystem) {
+      const key = `${fromSystem}>${toSystem}`;
+      if (systemPathCache.has(key)) return systemPathCache.get(key);
+      const paths = [];
+      const seen = new Set();
+      function walk(system, path) {
+        if (paths.length >= 8) return;
+        if (system === toSystem) {
+          paths.push(path);
+          return;
+        }
+        if (path.length > 4) return;
+        for (const edge of systemGraph.get(system) || []) {
+          if (seen.has(edge.to)) continue;
+          seen.add(edge.to);
+          walk(edge.to, path.concat(edge.to));
+          seen.delete(edge.to);
+        }
+      }
+      seen.add(fromSystem);
+      walk(fromSystem, [fromSystem]);
+      systemPathCache.set(key, paths);
+      return paths;
+    }
+
+    function crossSystemDistance(a, b) {
+      if (a.system === b.system) return { meters: euclidean(a, b), systems: [a.system], cross: false };
+      let best = Infinity;
+      let bestSystems = null;
+      for (const systems of findSystemPaths(a.system, b.system)) {
+        const transitions = [];
+        let valid = true;
+        for (let index = 0; index < systems.length - 1; index += 1) {
+          const options = (systemGraph.get(systems[index]) || []).filter((edge) => edge.to === systems[index + 1]);
+          if (!options.length) {
+            valid = false;
+            break;
+          }
+          transitions.push(options);
+        }
+        if (!valid) continue;
+        let states = transitions[0].map((edge) => ({
+          cost: euclidean(a, byId.get(edge.entryId)),
+          exit: edge.exitId,
+        }));
+        for (let index = 1; index < transitions.length; index += 1) {
+          const next = [];
+          for (const state of states) {
+            const exit = byId.get(state.exit);
+            for (const edge of transitions[index]) {
+              next.push({
+                cost: state.cost + euclidean(exit, byId.get(edge.entryId)),
+                exit: edge.exitId,
+              });
+            }
+          }
+          states = next;
+        }
+        for (const state of states) {
+          const total = state.cost + euclidean(byId.get(state.exit), b);
+          if (total < best) {
+            best = total;
+            bestSystems = systems;
+          }
+        }
+      }
+      return { meters: best, systems: bestSystems || [], cross: true };
+    }
+
+    function distanceInfo(aId, bId) {
+      if (aId === bId) return { meters: 0, systems: [], cross: false };
+      const key = aId < bId ? `${aId}|${bId}` : `${bId}|${aId}`;
+      if (distanceCache.has(key)) return distanceCache.get(key);
+      const a = byId.get(aId);
+      const b = byId.get(bId);
+      if (!a || !b) return { meters: Infinity, systems: [], cross: false };
+      const result = crossSystemDistance(a, b);
+      distanceCache.set(key, result);
+      return result;
+    }
+
+    function fail(message) {
+      return { ok: false, error: message };
+    }
+
+    function plan(options) {
+      const { currentId, capacity, mode, shipments } = options;
+      if (!byId.has(currentId)) return fail("请先选择当前位置。");
+      if (!Number.isFinite(capacity) || capacity <= 0) return fail("载货量必须是大于 0 的 SCU 数字。");
+      if (!shipments.length) return fail("至少需要一段完整货物。");
+      if (shipments.length > MAX_SHIPMENTS) return fail(`初版最多支持 ${MAX_SHIPMENTS} 段货物。`);
+      const totalScu = shipments.reduce((sum, shipment) => sum + shipment.scu, 0);
+      if (mode === "all" && totalScu > capacity) {
+        return fail(`先取齐再送需要一次装下 ${totalScu} SCU，超过当前载货量 ${capacity} SCU。`);
+      }
+      return mode === "all"
+        ? solvePickupFirst({ currentId, capacity, shipments })
+        : solveInterleaved({ currentId, capacity, shipments });
+    }
+
+    function shipmentAt(shipments, field, locationId) {
+      return shipments.filter((shipment) => shipment[field] === locationId);
+    }
+
+    function actionsForStep(step, mode) {
+      const actions = [];
+      const ordered = mode === "all"
+        ? [["load", step.load], ["unload", step.unload]]
+        : [["unload", step.unload], ["load", step.load]];
+      for (const [kind, shipments] of ordered) {
+        for (const shipment of shipments) {
+          if (kind === "unload" && shipment.pickupGroup && !shipment.scu) continue;
+          actions.push({ id: `${kind}:${shipment.id}`, kind, shipment });
+        }
+      }
+      return actions;
+    }
+
+    function finalizeSteps(steps, mode) {
+      const merged = [];
+      for (const step of steps) {
+        const previous = merged[merged.length - 1];
+        if (previous && previous.locationId === step.locationId) {
+          previous.unload = previous.unload.concat(step.unload);
+          previous.load = previous.load.concat(step.load);
+          previous.departScu = step.departScu;
+          previous.phase = previous.phase === step.phase ? previous.phase : "combined";
+          continue;
+        }
+        merged.push({
+          locationId: step.locationId,
+          phase: step.phase || "combined",
+          distance: step.distance,
+          distanceInfo: step.distanceInfo,
+          unload: step.unload.slice(),
+          load: step.load.slice(),
+          departScu: step.departScu,
+        });
+      }
+      let totalMeters = 0;
+      let crossSystem = false;
+      for (const step of merged) {
+        const info = step.distanceInfo || { cross: false, systems: [] };
+        totalMeters += step.distance;
+        if (info.cross) crossSystem = true;
+        step.actions = actionsForStep(step, mode);
+        delete step.distanceInfo;
+      }
+      return { merged, totalMeters, crossSystem };
+    }
+
+    function buildStep(previousId, node, departure, phase) {
+      const info = distanceInfo(previousId, node.locId);
+      return {
+        locationId: node.locId,
+        phase,
+        distance: info.meters,
+        distanceInfo: { cross: info.cross, systems: info.systems },
+        unload: node.unload || [],
+        load: node.load || [],
+        departScu: departure,
+      };
+    }
+
+    function solvePickupFirst({ currentId, capacity, shipments }) {
+      const pickupLocations = [...new Set(shipments.map((shipment) => shipment.from))];
+      const dropoffLocations = [...new Set(shipments.map((shipment) => shipment.to))];
+      const pickupCount = pickupLocations.length;
+      const nodes = [
+        ...pickupLocations.map((locId) => ({
+          locId,
+          kind: "pickup",
+          load: shipmentAt(shipments, "from", locId),
+          unload: [],
+        })),
+        ...dropoffLocations.map((locId) => ({
+          locId,
+          kind: "dropoff",
+          load: [],
+          unload: shipmentAt(shipments, "to", locId),
+        })),
+      ];
+      const count = nodes.length;
+      if (count > MAX_TASK_NODES) return fail(`停靠任务点过多（${count} 个），初版最多支持 ${MAX_TASK_NODES} 个。`);
+      const size = 1 << count;
+      const costs = new Float64Array(size * count);
+      const parents = new Int32Array(size * count);
+      costs.fill(Infinity);
+      parents.fill(-2);
+      for (let index = 0; index < pickupCount; index += 1) {
+        const offset = (1 << index) * count + index;
+        costs[offset] = distanceInfo(currentId, nodes[index].locId).meters;
+        parents[offset] = -1;
+      }
+      const allPickups = (1 << pickupCount) - 1;
+      for (let mask = 1; mask < size; mask += 1) {
+        for (let last = 0; last < count; last += 1) {
+          const offset = mask * count + last;
+          const cost = costs[offset];
+          if (!Number.isFinite(cost)) continue;
+          for (let next = 0; next < count; next += 1) {
+            if (mask & (1 << next)) continue;
+            if (next >= pickupCount && (mask & allPickups) !== allPickups) continue;
+            const nextMask = mask | (1 << next);
+            const nextCost = cost + distanceInfo(nodes[last].locId, nodes[next].locId).meters;
+            const nextOffset = nextMask * count + next;
+            if (nextCost < costs[nextOffset]) {
+              costs[nextOffset] = nextCost;
+              parents[nextOffset] = last;
+            }
+          }
+        }
+      }
+      let last = -1;
+      let best = Infinity;
+      for (let index = 0; index < count; index += 1) {
+        const cost = costs[(size - 1) * count + index];
+        if (cost < best) {
+          best = cost;
+          last = index;
+        }
+      }
+      if (!Number.isFinite(best) || last < 0) return fail("没有找到满足取送顺序的路线。");
+      const order = [];
+      let mask = size - 1;
+      while (last >= 0) {
+        order.push(last);
+        const previous = parents[mask * count + last];
+        mask ^= 1 << last;
+        last = previous;
+      }
+      order.reverse();
+      const steps = [];
+      let previousId = currentId;
+      let onboard = 0;
+      for (const nodeIndex of order) {
+        const node = nodes[nodeIndex];
+        const loadScu = node.load.reduce((sum, shipment) => sum + shipment.scu, 0);
+        const unloadScu = node.unload.reduce((sum, shipment) => sum + shipment.scu, 0);
+        onboard = onboard - unloadScu + loadScu;
+        if (onboard > capacity) return fail(`在 ${byId.get(node.locId)?.name || node.locId} 装货后达到 ${onboard} SCU，超过载货量。`);
+        steps.push(buildStep(previousId, node, onboard, node.kind === "pickup" ? "pickup" : "dropoff"));
+        previousId = node.locId;
+      }
+      const finalized = finalizeSteps(steps, "all");
+      return {
+        ok: true,
+        mode: "all",
+        steps: finalized.merged,
+        actions: finalized.merged.flatMap((step) => step.actions),
+        totalMeters: finalized.totalMeters,
+        totalScu: shipments.reduce((sum, shipment) => sum + shipment.scu, 0),
+        crossSystem: finalized.crossSystem,
+      };
+    }
+
+    function sumMask(mask, shipments) {
+      let total = 0;
+      for (let index = 0; index < shipments.length; index += 1) {
+        if (mask & (1 << index)) total += shipments[index].scu;
+      }
+      return total;
+    }
+
+    function solveInterleaved({ currentId, capacity, shipments }) {
+      if (shipments.length > MAX_SHIPMENTS) return fail(`初版最多支持 ${MAX_SHIPMENTS} 段货物。`);
+      const stopIds = [...new Set(shipments.flatMap((shipment) => [shipment.from, shipment.to]))];
+      if (stopIds.length > MAX_STOPS) return fail(`停靠地点过多（${stopIds.length} 个），初版最多支持 ${MAX_STOPS} 个。`);
+      const stops = stopIds.map((locId) => {
+        let originMask = 0;
+        let destinationMask = 0;
+        shipments.forEach((shipment, index) => {
+          if (shipment.from === locId) originMask |= 1 << index;
+          if (shipment.to === locId) destinationMask |= 1 << index;
+        });
+        return { locId, originMask, destinationMask };
+      });
+      const stopIndex = new Map(stops.map((stop, index) => [stop.locId, index]));
+      const full = (1 << shipments.length) - 1;
+      const groups = new Map();
+      shipments.forEach((shipment, index) => {
+        if (!shipment.pickupGroup) return;
+        const group = groups.get(shipment.pickupGroup) || { mask: 0, scu: 0 };
+        group.mask |= 1 << index;
+        group.scu += shipment.scu;
+        groups.set(shipment.pickupGroup, group);
+      });
+      function unloadable(mask, collected) {
+        for (const group of groups.values()) {
+          if ((collected & group.mask) !== group.mask) mask &= ~group.mask;
+        }
+        return mask;
+      }
+      function reservedScu(mask) {
+        let total = sumMask(mask, shipments);
+        for (const group of groups.values()) {
+          if (mask & group.mask) total += group.scu - sumMask(mask & group.mask, shipments);
+        }
+        return total;
+      }
+      const startStop = stops.find((stop) => stop.locId === currentId);
+      let loaded = 0;
+      let delivered = 0;
+      const startLoad = [];
+      const startUnload = [];
+      if (startStop) {
+        const initialUnloadMask = startStop.destinationMask & loaded;
+        const loadMask = startStop.originMask & ~(loaded | delivered);
+        const sameStopUnloadMask = unloadable(loadMask & startStop.destinationMask, loadMask);
+        loaded = (loaded & ~initialUnloadMask) | loadMask;
+        delivered |= initialUnloadMask | sameStopUnloadMask;
+        loaded &= ~sameStopUnloadMask;
+        shipments.forEach((shipment, index) => {
+          if (initialUnloadMask & (1 << index)) startUnload.push(shipment);
+          if (loadMask & (1 << index)) startLoad.push(shipment);
+          if (sameStopUnloadMask & (1 << index)) startUnload.push(shipment);
+        });
+      }
+      const startScu = reservedScu(loaded);
+      if (startScu > capacity) return fail(`当前位置一次装货需要 ${startScu} SCU，超过载货量 ${capacity} SCU。`);
+      let visited = 0;
+      if (startStop) {
+        const futureDrop = (startStop.destinationMask & ~delivered) !== 0;
+        if (!futureDrop) visited |= 1 << stopIndex.get(currentId);
+      }
+      const memo = new Map();
+      function search(visitedMask, loadedMask, deliveredMask, currentNode) {
+        if (deliveredMask === full) return { cost: 0, steps: [] };
+        const key = `${visitedMask}|${loadedMask}|${deliveredMask}|${currentNode}`;
+        if (memo.has(key)) return memo.get(key);
+        let best = null;
+        const currentLoc = currentNode < 0 ? currentId : stops[currentNode].locId;
+        for (let index = 0; index < stops.length; index += 1) {
+          if (visitedMask & (1 << index)) continue;
+          const stop = stops[index];
+          const unloadMask = unloadable(stop.destinationMask & loadedMask, loadedMask);
+          const loadMask = stop.originMask & ~(loadedMask | deliveredMask);
+          if (!unloadMask && !loadMask) continue;
+          const sameStopUnloadMask = loadMask & stop.destinationMask;
+          const nextLoaded = ((loadedMask & ~unloadMask) | loadMask) & ~sameStopUnloadMask;
+          const nextDelivered = deliveredMask | unloadMask | sameStopUnloadMask;
+          const nextScu = reservedScu(nextLoaded);
+          if (nextScu > capacity) continue;
+          const info = distanceInfo(currentLoc, stop.locId);
+          if (!Number.isFinite(info.meters)) continue;
+          const tail = search(
+            visitedMask | (1 << index),
+            nextLoaded,
+            nextDelivered,
+            index,
+          );
+          if (!tail) continue;
+          const cost = info.meters + tail.cost;
+          if (!best || cost < best.cost) {
+            const unload = [];
+            const load = [];
+            shipments.forEach((shipment, shipmentIndex) => {
+              if (unloadMask & (1 << shipmentIndex)) unload.push(shipment);
+              if (loadMask & (1 << shipmentIndex)) load.push(shipment);
+              if (sameStopUnloadMask & (1 << shipmentIndex)) unload.push(shipment);
+            });
+            best = {
+              cost,
+              steps: [{
+                locationId: stop.locId,
+                distance: info.meters,
+                distanceInfo: { cross: info.cross, systems: info.systems },
+                unload,
+                load,
+                departScu: nextScu,
+                phase: "combined",
+              }].concat(tail.steps),
+            };
+          }
+        }
+        memo.set(key, best);
+        return best;
+      }
+      const result = search(visited, loaded, delivered, -1);
+      if (!result) return fail("在载货量和取送顺序约束下没有可行路线。可尝试降低同时装货量，或改用“边取边送”。");
+      const steps = result.steps;
+      if (startLoad.length || startUnload.length) {
+        const startStep = {
+          locationId: currentId,
+          distance: 0,
+          distanceInfo: { cross: false, systems: [] },
+          unload: startUnload,
+          load: startLoad,
+          departScu: startScu,
+          phase: "combined",
+        };
+        steps.unshift(startStep);
+      }
+      const finalized = finalizeSteps(steps, "interleaved");
+      return {
+        ok: true,
+        mode: "interleaved",
+        steps: finalized.merged,
+        actions: finalized.merged.flatMap((step) => step.actions),
+        totalMeters: finalized.totalMeters,
+        totalScu: shipments.reduce((sum, shipment) => sum + shipment.scu, 0),
+        crossSystem: finalized.crossSystem,
+      };
+    }
+
+    function updatePickupProgress(plan, done, pickupBoxes, currentId) {
+      const groups = new Map();
+      for (const action of plan.actions) {
+        const groupId = action.shipment.pickupGroup;
+        if (!groupId) continue;
+        const group = groups.get(groupId) || { collected: 0, total: 0, pending: 0, name: action.shipment.contractName };
+        if (action.kind === "unload") group.total = action.shipment.scu;
+        else if (done[action.id] && pickupBoxes[action.id]) {
+          for (const size of [1, 2, 4, 8, 16, 32]) group.collected += size * (pickupBoxes[action.id][size] || 0);
+        } else group.pending += 1;
+        groups.set(groupId, group);
+      }
+      const skipped = (action) => {
+        const group = groups.get(action.shipment.pickupGroup);
+        return group && action.kind === "load" && !done[action.id] && group.collected >= group.total;
+      };
+      const skippedActions = plan.actions.filter(skipped);
+      const skippedStops = [];
+      let previous = currentId;
+      let totalMeters = 0;
+      const steps = plan.steps.flatMap((step) => {
+        const actions = step.actions.filter((action) => !skipped(action));
+        if (!actions.length) {
+          skippedStops.push(step.locationId);
+          return [];
+        }
+        const info = skippedActions.length ? distanceInfo(previous, step.locationId) : null;
+        previous = step.locationId;
+        const distance = info?.meters ?? step.distance;
+        totalMeters += distance;
+        return [{ ...step, actions, distance, distanceInfo: info || step.distanceInfo }];
+      });
+      return {
+        ...plan,
+        steps,
+        actions: steps.flatMap((step) => step.actions),
+        totalMeters,
+        groups,
+        skippedActions,
+        skippedStops,
+      };
+    }
+
+    return {
+      byId,
+      distanceInfo,
+      plan,
+      updatePickupProgress,
+    };
+  }
+
+  return { createPlanner };
+});
