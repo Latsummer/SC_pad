@@ -11,7 +11,8 @@
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   }[char]));
   const normalize = (value) => String(value ?? "").normalize("NFKC").toLowerCase().replace(/[\s·・.,，。:：'"`()（）\[\]【】/\\_\-]+/g, "");
-  const SIZES = [1, 2, 4, 8, 16, 32];
+  const SIZES = window.FreightCore.BOX_SIZES;
+  const pickupChoices = new WeakMap();
   const SYSTEMS = { stanton: "斯坦顿", pyro: "派罗", nyx: "尼克斯" };
   const STORAGE_KEY = "xinghang-freight-planner-v1";
   const COMMODITIES = (DATA.commodities || []).slice().sort((a, b) => a.zh.localeCompare(b.zh, "zh-CN"));
@@ -864,22 +865,34 @@
     const total = recorded ? cargoBoxScu({ boxes }) : 0;
     const locked = groupDelivered(action.shipment.pickupGroup);
     return `<form class="pickup-form" data-pickup-form="${escape(action.id)}">
-      <p>${escape(actionDescription(action).title)} · 已取 ${group.collected}/${group.total} SCU</p>
-      <fieldset ${locked ? "disabled" : ""}><legend>本站箱数</legend>
-        <div class="box-grid">${SIZES.map((size) => `<label><span>${size} SCU</span><input type="number" min="0" step="1" inputmode="numeric" name="${size}" value="${boxes?.[size] || ""}" placeholder="0"></label>`).join("")}</div>
-        <div class="pickup-footer"><output>本站合计 ${total} SCU</output>
-        <button class="mini-action" type="submit" value="save">${recorded ? "更新记录" : "记录取货"}</button>
+      <fieldset ${locked ? "disabled" : ""}>
+        <div class="pickup-heading">
+          <p>${escape(actionDescription(action).title)} <small>已取 ${group.collected}/${group.total} SCU</small></p>
+          <select class="pickup-method" aria-label="录入方式" data-pickup-method><option value="total">推算箱型</option><option value="manual" ${recorded ? "selected" : ""}>手动填箱数</option></select>
+        </div>
+        <fieldset data-total-entry ${recorded ? "hidden disabled" : ""}>
+          <div class="pickup-criteria">
+            <label>本站 SCU<input data-pickup-total type="number" inputmode="numeric" min="1" step="1" max="${group.total - group.collected + total}" placeholder="总量"></label>
+            ${SIZES.map((size, index) => `<div class="pickup-group" ${index ? "hidden" : ""}><label>${"ABCDEF"[index]} 组箱数<input data-pickup-count type="number" inputmode="numeric" min="1" step="1" ${index ? "disabled" : ""}></label>${index ? `<button class="mini-action pickup-remove" type="button" data-remove-pickup-group aria-label="移除 ${"ABCDEF"[index]} 组">×</button>` : ""}</div>`).join("")}
+            <button class="mini-action" type="button" data-add-pickup-group>＋ 加一组</button>
+          </div>
+          <p class="pickup-hint">同样大小的箱子算一组</p>
+          <div data-combinations aria-live="polite"></div>
+        </fieldset>
+        <fieldset data-manual-entry ${recorded ? "" : "hidden disabled"}><legend>本站箱数</legend><div class="box-grid">${SIZES.map((size) => `<label><span>${size} SCU</span><input type="number" min="0" step="1" inputmode="numeric" name="${size}" value="${boxes?.[size] || ""}" placeholder="0"></label>`).join("")}</div></fieldset>
+        <div class="pickup-footer"><output>${total ? `${total} SCU` : ""}</output>
         <button class="mini-action" type="submit" value="empty">本站无货</button>
+        <button class="mini-action pickup-save" type="submit" value="save">${recorded ? "更新记录" : "记录取货"}</button>
         ${state.done[action.id] ? '<button class="mini-action" type="submit" value="undo" formnovalidate>撤销本站</button>' : ""}</div>
       </fieldset>
-      <p class="planner-message error" role="status"></p>
+      <p class="planner-message error" data-pickup-message role="status"></p>
     </form>`;
   }
 
   function renderRoute() {
     const panel = $("#routePanel");
     if (!state.plan?.ok) {
-      panel.innerHTML = `<div class="route-empty"><span class="route-empty-mark" aria-hidden="true">⌁</span><h2 id="routeTitle">等待规划</h2><p>填写当前位置和至少一段完整货物后，生成停靠顺序与执行清单。</p></div>`;
+      panel.innerHTML = '<div class="route-empty"><h2 id="routeTitle">等待规划</h2><p>填写当前位置和至少一段货物，即可生成装卸清单。</p></div>';
       return;
     }
     if (state.planStale) {
@@ -898,7 +911,7 @@
       <div class="route-head-top"><div><h2 id="routeTitle">${plan.mode === "all" ? "先取齐再送" : "边取边送"}路线</h2><p>${allDone ? "全部装卸已完成。" : nextAction ? `下一步：${escape(actionDescription(nextAction).title)}` : "等待执行。"}</p></div><button class="route-next" type="button" data-route-next ${allDone ? "disabled" : ""}>下一步</button></div>
       <div class="route-stats"><div><small>估算距离</small><strong title="${Math.round(plan.totalMeters / 1000).toLocaleString("zh-CN")} km">${escape(formatDistance(plan.totalMeters))}</strong></div><div><small>停靠点</small><strong>${plan.steps.length}</strong></div><div><small>合同货物</small><strong>${plan.totalScu} SCU</strong></div></div>
       <div class="route-progress"><div class="route-progress-track"><span style="width:${progress}%"></span></div><b>${doneCount}/${allActions.length} · ${progress}%</b></div>
-      ${hasUnknownPickups ? '<p class="route-notice">各取货点的数量未知。从该合同首个取货点起，按合同总量预留舱位，集齐后整单交付。</p>' : ""}
+      ${hasUnknownPickups ? '<p class="route-notice">分站货量待确认，按合同总量预留舱位。取齐后整单交付。</p>' : ""}
       ${plan.skippedActions.length ? `<p class="route-notice" role="status">已取齐，跳过 ${plan.skippedActions.length} 项取货动作。${plan.skippedStops.length ? `已略过停靠：${escape(plan.skippedStops.map((id) => locationLabel(locationById(id))).join("、"))}。` : ""}同站有其他任务时仍会停靠。</p>` : ""}
       ${[...plan.groups.values()].filter((group) => !group.pending && group.collected < group.total).map((group) =>
         `<p class="route-stale" role="status">${escape(group.name)}还差 ${group.total - group.collected} SCU。请核对各取货站的箱数或游戏合同，核实前无法在清单上确认交付。</p>`).join("")}
@@ -1217,14 +1230,48 @@
   });
 
   function readPickupBoxes(form) {
+    if (form.querySelector('[data-pickup-method]').value === 'total') {
+      const choices = pickupChoices.get(form);
+      const selected = form.querySelector('[name="combination"]:checked');
+      return newBoxes(selected && choices ? choices[Number(selected.value)] : {});
+    }
     return newBoxes(Object.fromEntries(new FormData(form)));
+  }
+
+  function renderBoxChoices(form) {
+    const container = form.querySelector('[data-combinations]');
+    const input = form.querySelector('[data-pickup-total]');
+    const groups = $$('[data-pickup-count]:enabled', form);
+    pickupChoices.delete(form);
+    container.replaceChildren();
+    if (!input.value || !input.validity.valid || groups.some(group => !group.validity.valid)) return;
+    const counts = groups.filter(group => group.value).map(group => group.valueAsNumber);
+    if (!counts.length) return;
+    const choices = window.FreightCore.boxCombinations(input.valueAsNumber, counts);
+    pickupChoices.set(form, choices);
+    if (!choices.length) {
+      container.innerHTML = '<p class="planner-message error">没有匹配的箱型，请核对总 SCU 和各组箱数。</p>';
+      return;
+    }
+    container.innerHTML = `<fieldset class="pickup-options"><legend>${choices.length === 1 ? "推算结果" : "选择实际箱型组合"}</legend>${choices.map((boxes, index) =>
+      `<label><input type="radio" name="combination" value="${index}" ${choices.length === 1 ? "checked" : ""}><span>${cargoBoxText({ boxes })}</span></label>`).join('')}</fieldset>`;
+  }
+
+  function updatePickupSubtotal(form) {
+    const total = cargoBoxScu({ boxes: readPickupBoxes(form) });
+    form.querySelector('output').textContent = total ? `${total} SCU` : '';
+    form.querySelector('[data-pickup-message]').textContent = '';
   }
 
   $("#routePanel").addEventListener("input", (event) => {
     const form = event.target.closest("[data-pickup-form]");
     if (!form) return;
-    form.querySelector("output").textContent = `本站合计 ${cargoBoxScu({ boxes: readPickupBoxes(form) })} SCU`;
-    form.querySelector(".planner-message").textContent = "";
+    if (event.target.matches('[data-pickup-total], [data-pickup-count]')) renderBoxChoices(form);
+    updatePickupSubtotal(form);
+    const input = form.querySelector('[data-pickup-total]');
+    if (event.target === input && !input.validity.valid) {
+      form.querySelector('[data-pickup-message]').textContent = `请输入 1 至 ${input.max} 之间的整数 SCU。`;
+    }
   });
 
   $("#routePanel").addEventListener("submit", (event) => {
@@ -1237,7 +1284,7 @@
     if (!action || state.planStale || groupDelivered(action.shipment.pickupGroup)) return;
     const group = progress.groups.get(action.shipment.pickupGroup);
     const command = event.submitter?.value || "save";
-    const message = form.querySelector(".planner-message");
+    const message = form.querySelector('[data-pickup-message]');
     if (command === "undo") {
       delete state.done[actionId];
       delete state.pickupBoxes[actionId];
@@ -1245,12 +1292,13 @@
       const boxes = readPickupBoxes(form);
       const total = cargoBoxScu({ boxes });
       const previous = state.done[actionId] ? cargoBoxScu({ boxes: state.pickupBoxes[actionId] }) : 0;
-      if (command === "empty" && total > 0) {
-        message.textContent = "请清空箱数后再标记本站无货。";
+      const byTotal = form.querySelector('[data-pickup-method]').value === 'total';
+      if (command === "empty" && (total > 0 || (byTotal && form.querySelector('[data-pickup-total]').value))) {
+        message.textContent = "请清空本站录入后再标记无货。";
         return;
       }
       if (command === "save" && total === 0) {
-        message.textContent = "请填写箱数。没有取到货时可点“本站无货”。";
+        message.textContent = byTotal ? "请输入本站总量和各组箱数，再确认箱型组合。" : "请填写箱数。没有取到货时可点“本站无货”。";
         return;
       }
       if (total > group.total - group.collected + previous) {
@@ -1265,6 +1313,16 @@
   });
 
   $("#routePanel").addEventListener("change", (event) => {
+    const form = event.target.closest('[data-pickup-form]');
+    if (form && event.target.matches('[data-pickup-method]')) {
+      const manual = form.querySelector('[data-pickup-method]').value === 'manual';
+      const totalEntry = form.querySelector('[data-total-entry]');
+      const manualEntry = form.querySelector('[data-manual-entry]');
+      totalEntry.hidden = totalEntry.disabled = manual;
+      manualEntry.hidden = manualEntry.disabled = !manual;
+      updatePickupSubtotal(form);
+      return;
+    }
     const input = event.target.closest("[data-action-id]");
     if (!input) return;
     const actionId = input.dataset.actionId;
@@ -1281,6 +1339,34 @@
   });
 
   $("#routePanel").addEventListener("click", (event) => {
+    const removeGroup = event.target.closest('[data-remove-pickup-group]');
+    if (removeGroup) {
+      const form = removeGroup.closest('form');
+      const group = removeGroup.closest('.pickup-group').querySelector('[data-pickup-count]');
+      const inputs = $$('[data-pickup-count]:enabled', form);
+      for (let index = inputs.indexOf(group); index < inputs.length - 1; index++) {
+        inputs[index].value = inputs[index + 1].value;
+      }
+      const last = inputs.at(-1);
+      last.value = '';
+      last.closest('.pickup-group').hidden = last.disabled = true;
+      const addGroup = form.querySelector('[data-add-pickup-group]');
+      addGroup.hidden = false;
+      renderBoxChoices(form);
+      updatePickupSubtotal(form);
+      (group.disabled ? addGroup : group).focus({ preventScroll: true });
+      return;
+    }
+    const addGroup = event.target.closest('[data-add-pickup-group]');
+    if (addGroup) {
+      const form = addGroup.closest('form');
+      const group = form.querySelector('[data-pickup-count][disabled]');
+      if (!group) return;
+      group.closest('.pickup-group').hidden = group.disabled = false;
+      addGroup.hidden = !form.querySelector('[data-pickup-count][disabled]');
+      group.focus({ preventScroll: true });
+      return;
+    }
     if (event.target.closest("[data-route-next]")) {
       const next = routeProgress().actions.find((action) => !state.done[action.id]);
       if (!next) return;
@@ -1290,7 +1376,7 @@
       const details = action.closest(".route-stop");
       if (details) details.open = true;
       (action.closest(".stop-action") || action).scrollIntoView({ behavior: "smooth", block: "center" });
-      const focusTarget = action.querySelector("input") || action;
+      const focusTarget = action.querySelector("input:enabled, select:enabled") || action;
       setTimeout(() => (focusTarget.disabled ? details?.querySelector("summary") : focusTarget)?.focus({ preventScroll: true }), 180);
       return;
     }

@@ -1,4 +1,4 @@
-const CACHE_NAME = "xinghang-assistant-481da0787014a828";
+const CACHE_NAME = "xinghang-assistant-04a37c953ce89938";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -27,13 +27,16 @@ const APP_SHELL = [
   "./blueprint-quality.js?v=ce7e6394a32a",
   "./blueprints.js?v=b0d582f21906",
   "./freight-data.js?v=f2d17e73aa9e",
-  "./freight-core.js?v=6ef44e9ff997",
-  "./freight.js?v=0a0117cd2e2a",
-  "./freight.css?v=c86ff6696fbc"
+  "./freight-core.js?v=be5613365baf",
+  "./freight.js?v=88b71e00ad98",
+  "./freight.css?v=278d15627baf"
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
+  const requests = APP_SHELL.map((path) =>
+    new Request(new URL(path, self.registration.scope), { cache: "reload" })
+  );
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(requests)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {

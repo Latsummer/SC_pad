@@ -7,6 +7,30 @@
   const MAX_TASK_NODES = 18;
   const MAX_STOPS = 16;
   const MAX_SHIPMENTS = 24;
+  const BOX_SIZES = Object.freeze([1, 2, 4, 8, 16, 32]);
+
+  function boxCombinations(total, counts) {
+    if (!Number.isSafeInteger(total) || total <= 0 || !counts.length ||
+        counts.length > BOX_SIZES.length || counts.some(count => !Number.isSafeInteger(count) || count <= 0)) return [];
+    const groups = [...counts].sort((left, right) => right - left);
+    const matches = [];
+    const boxes = {};
+    function assign(remaining, index, previousSize) {
+      if (index === groups.length) {
+        if (remaining === 0) matches.push({ ...boxes });
+        return;
+      }
+      const count = groups[index];
+      for (const size of BOX_SIZES) {
+        if (boxes[size] || count > remaining / size || (count === groups[index - 1] && size < previousSize)) continue;
+        boxes[size] = count;
+        assign(remaining - count * size, index + 1, size);
+        delete boxes[size];
+      }
+    }
+    assign(total, 0, 0);
+    return matches;
+  }
 
   function createPlanner(data) {
     const locations = data.locations || [];
@@ -472,7 +496,7 @@
         const group = groups.get(groupId) || { collected: 0, total: 0, pending: 0, name: action.shipment.contractName };
         if (action.kind === "unload") group.total = action.shipment.scu;
         else if (done[action.id] && pickupBoxes[action.id]) {
-          for (const size of [1, 2, 4, 8, 16, 32]) group.collected += size * (pickupBoxes[action.id][size] || 0);
+          for (const size of BOX_SIZES) group.collected += size * (pickupBoxes[action.id][size] || 0);
         } else group.pending += 1;
         groups.set(groupId, group);
       }
@@ -515,5 +539,5 @@
     };
   }
 
-  return { createPlanner };
+  return { createPlanner, BOX_SIZES, boxCombinations };
 });

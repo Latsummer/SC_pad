@@ -1,11 +1,11 @@
 /* Cached tab navigation must not be blocked by a slow or offline network. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const listeners={},store=new Map(),network=[];
+const listeners={},store=new Map(),network=[],precache=[];
 const origin='http://localhost:8000',scope=origin+'/';
 const key=r=>typeof r==='string'?r:r.url;
-const cache={match:async r=>store.get(key(r)),put:async(r,v)=>store.set(key(r),v),addAll:async()=>{}};
+const cache={match:async r=>store.get(key(r)),put:async(r,v)=>store.set(key(r),v),addAll:async requests=>{precache.push(...requests);}};
 let fetchMode='slow';
-const ctx={URL,Response,caches:{open:async()=>cache,keys:async()=>[],delete:async()=>true},self:{location:{origin},registration:{scope},addEventListener:(name,fn)=>listeners[name]=fn},fetch:r=>{network.push(r.url);return fetchMode==='slow'?new Promise(()=>{}):fetchMode==='offline'?Promise.reject(Error('offline')):Promise.resolve(new Response('new'));}};
+const ctx={URL,Request,Response,caches:{open:async()=>cache,keys:async()=>[],delete:async()=>true},self:{location:{origin},registration:{scope},skipWaiting:async()=>{},addEventListener:(name,fn)=>listeners[name]=fn},fetch:r=>{network.push(r.url);return fetchMode==='slow'?new Promise(()=>{}):fetchMode==='offline'?Promise.reject(Error('offline')):Promise.resolve(new Response('new'));}};
 vm.runInNewContext(fs.readFileSync('scminer-local/dist/sw.js','utf8'),ctx);
 function request(path,mode='cors'){
  let result;const jobs=[];
@@ -13,6 +13,11 @@ function request(path,mode='cors'){
  return result;
 }
 (async()=>{
+ let installed;
+ listeners.install({waitUntil:promise=>{installed=promise;}});
+ await installed;
+ assert.ok(precache.some(request=>request.url===scope+'freight.html'));
+ assert.ok(precache.every(request=>request.cache==='reload'),'installation must bypass old HTTP cache entries');
  store.set(scope+'missions.html',new Response('mission shell'));
  assert.equal(await (await request('/missions.html?id=abc','navigate')).text(),'mission shell');
  store.set(scope+'index.html',new Response('home shell'));

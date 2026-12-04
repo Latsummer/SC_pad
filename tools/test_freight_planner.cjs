@@ -4,7 +4,14 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { createPlanner } = require("../scminer-local/dist/freight-core.js");
+const { createPlanner, boxCombinations } = require("../scminer-local/dist/freight-core.js");
+
+assert.deepEqual(boxCombinations(13, [3, 1]), [{ 4: 3, 1: 1 }]);
+assert.deepEqual(boxCombinations(80, [4, 2]), [{ 4: 4, 32: 2 }, { 16: 4, 8: 2 }]);
+assert.deepEqual(boxCombinations(10, [2, 2]), [{ 1: 2, 4: 2 }]);
+assert.deepEqual(boxCombinations(80, [5]), [{ 16: 5 }]);
+assert.deepEqual(boxCombinations(10, [6, 4]), []);
+assert.deepEqual(boxCombinations(13, [3.5]), []);
 
 const root = path.resolve(__dirname, "..");
 const data = JSON.parse(fs.readFileSync(path.join(root, "scminer-local/data/freight-locations.json"), "utf8"));
