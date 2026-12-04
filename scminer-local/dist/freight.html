@@ -6,7 +6,7 @@
 <meta name="description" content="星际公民多合同货运路线规划与装卸执行清单">
 <title>货运规划 · 星航助手</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon.svg?v=xinghang-2">
-<link rel="stylesheet" href="styles.css?v=f187db5470cf"><link rel="stylesheet" href="freight.css?v=c86ff6696fbc">
+<link rel="stylesheet" href="styles.css?v=f187db5470cf"><link rel="stylesheet" href="freight.css?v=278d15627baf">
 <script src="site-config.js?v=4972743ebf52"></script><script src="theme.js?v=7c30c0eee6dd"></script>
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=xinghang-2"><meta name="apple-mobile-web-app-title" content="星航助手">
 </head>
@@ -14,7 +14,7 @@
 <header class="topbar"><a class="brand" href="index.html"><img class="brand-mark brand-icon" src="icons/icon.svg?v=xinghang-2" alt="" aria-hidden="true"><span><strong>星航助手</strong><small>星际公民随身助手</small></span></a><div class="topbar-actions"><div class="dataset-meta"><span class="status-dot" aria-hidden="true"></span><span id="freightVersion">地点数据载入中</span></div></div></header>
 <main>
 <section class="command-deck freight-command-deck">
-<div class="deck-heading"><div><p class="eyebrow">MULTI-CONTRACT HAULING ROUTE</p><h1>这一趟，按什么顺序跑？</h1><p class="freight-lead">录入多份合同的实际取送点，按载货量算出停靠顺序和逐项装卸清单。</p></div>
+<div class="deck-heading"><h1>货运规划</h1>
 <nav class="mode-switch" aria-label="查询模式">
 <a class="mode-button" href="index.html"><svg class="mode-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m10 3 7 7-7 7-7-7Z"/></svg><span>找矿</span></a>
 <a class="mode-button" href="index.html?mode=scan"><svg class="mode-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 1v18M1 10h18"/></svg><span>扫描</span></a>
@@ -27,7 +27,7 @@
 <div class="freight-layout">
 <details id="plannerInputs" class="planner-inputs" open>
 <summary class="planner-inputs-summary panel">
-<span><strong>行程与合同</strong><small>查看或修改行程条件、合同与路线计算</small></span>
+<strong>行程与合同</strong>
 <span class="disclosure-label" aria-hidden="true"></span>
 </summary>
 <details id="tripSetup" class="planner-setup trip-setup panel" aria-labelledby="plannerSetupTitle" open>
@@ -44,7 +44,7 @@
 </div>
 <label class="setup-capacity">可用载货量
 <span class="capacity-input"><input id="freightCapacity" type="number" min="1" step="1" inputmode="numeric" value="640" aria-describedby="capacityHint"><b>SCU</b></span>
-<small id="capacityHint">例如锐论 640，铁甲突袭 2200。</small>
+<small id="capacityHint">例如锐论 640，铁甲突袭 2200</small>
 </label>
 </div>
 <div class="trip-setup-footer">
@@ -55,23 +55,22 @@
 </details>
 
 <section class="contracts-column" aria-labelledby="contractsTitle">
-<div class="section-heading"><p class="eyebrow">CONTRACT MANIFEST</p><h2 id="contractsTitle">合同与货物</h2></div>
-<p class="section-note">先选合同是几对几，再填写共用地点和每段货物。相同取货点或送货点会合并为一次停靠，但每段货始终属于原合同。</p>
+<div class="section-heading"><h2 id="contractsTitle">合同与货物</h2></div>
 <div id="contractList" class="contract-list"></div>
 <button id="addFreightContract" class="secondary-button compact-button contract-add" type="button">＋ 添加合同</button>
 <section class="route-actions panel" aria-labelledby="routeActionsTitle">
 <div class="route-actions-head">
-<div><p class="eyebrow">ROUTE REQUEST</p><h2 id="routeActionsTitle">路线计算</h2><p>可先比较两种方式，再选择路线；也可直接生成所选方式。</p></div>
+<h2 id="routeActionsTitle">路线计算</h2>
 </div>
 <div class="route-actions-grid">
 <fieldset class="route-mode-field"><legend>装卸方式</legend>
 <div class="route-mode-switch" role="radiogroup" aria-label="装卸方式">
-<label><input type="radio" name="freightMode" value="all" checked><span><strong>先取齐再送</strong><small>所有取货完成后开始送货</small></span></label>
-<label><input type="radio" name="freightMode" value="interleaved"><span><strong>边取边送</strong><small>卸货后可以继续装下一单</small></span></label>
+<label><input type="radio" name="freightMode" value="all" checked><span><strong>先取齐再送</strong></span></label>
+<label><input type="radio" name="freightMode" value="interleaved"><span><strong>边取边送</strong></span></label>
 </div>
 <label class="repeat-stops-option">
 <input id="allowRepeatStops" type="checkbox">
-<span><strong>允许重复停靠同一地点</strong><small>关闭时每个地点最多停靠一次；路线需要回访时再开启</small></span>
+<span><strong>允许重复停靠同一地点</strong></span>
 </label>
 </fieldset>
 <div class="route-actions-submit">
@@ -87,7 +86,6 @@
 
 <aside id="routePanel" class="route-column panel" aria-labelledby="routeTitle">
 <div class="route-empty">
-<span class="route-empty-mark" aria-hidden="true">⌁</span>
 <h2 id="routeTitle">等待规划</h2>
 <p>填写当前位置和至少一段完整货物后，生成停靠顺序与执行清单。</p>
 </div>
@@ -100,5 +98,5 @@
 </details>
 </main></div>
 <div id="freightToast" class="freight-toast" role="status" aria-live="polite" hidden></div>
-<script src="freight-data.js?v=f2d17e73aa9e"></script><script src="freight-core.js?v=6ef44e9ff997"></script><script src="freight.js?v=0a0117cd2e2a"></script><script>if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));</script>
+<script src="freight-data.js?v=f2d17e73aa9e"></script><script src="freight-core.js?v=be5613365baf"></script><script src="freight.js?v=88b71e00ad98"></script><script>if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));</script>
 </body></html>
