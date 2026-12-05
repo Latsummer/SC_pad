@@ -1026,26 +1026,46 @@
     );
   }
 
-  function renderOnboard() {
+  function onboardCargo() {
     const items = new Map();
     const recorded = recordedActions();
     const done = new Set(recorded.map(action => action.id));
+    const deliveredGroups = new Set(recorded.filter(action => action.kind === "unload").map(action => action.shipment.pickupGroup));
     for (const action of recorded) {
       if (action.kind !== "load") continue;
       const shipment = action.shipment;
-      if (shipment.pickupGroup ? groupDelivered(shipment.pickupGroup) : done.has(`unload:${shipment.id}`)) continue;
+      if (shipment.pickupGroup ? deliveredGroups.has(shipment.pickupGroup) : done.has(`unload:${shipment.id}`)) continue;
       const id = shipment.pickupGroup || shipment.id;
       const scu = shipment.pickupGroup ? cargoBoxScu({ boxes: state.pickupBoxes[action.id] }) : shipment.scu;
       const item = items.get(id) || { shipment, scu: 0 };
       item.scu += scu;
       items.set(id, item);
     }
-    const onboard = [...items.values()].filter(item => item.scu > 0);
+    return [...items.values()].filter(item => item.scu > 0);
+  }
+
+  function cargoPlacementHtml(shipment, onboard) {
+    const commodity = normalize(canonicalCommodity(shipment.commodity));
+    if (!commodity || shipment.commodity === "未命名货物" || !shipment.to) return "";
+    const together = new Set();
+    const separate = new Set();
+    for (const { shipment: loaded } of onboard) {
+      if (loaded === shipment || !loaded.to || normalize(canonicalCommodity(loaded.commodity)) !== commodity) continue;
+      if (loaded.to === shipment.to) together.add(loaded.contractName);
+      else separate.add(`${loaded.contractName}（${locationLabel(locationById(loaded.to))}）`);
+    }
+    return [
+      separate.size ? `<small class="cargo-placement separate">需要区分 · 与 ${escape([...separate].join("、"))} 分开放</small>` : "",
+      together.size ? `<small class="cargo-placement">无需区分 · 可与 ${escape([...together].join("、"))} 放一起</small>` : "",
+    ].join("");
+  }
+
+  function renderOnboard(onboard) {
     const total = onboard.reduce((sum, item) => sum + item.scu, 0);
     $("#freightOnboard").innerHTML = `<p>当前位置 · ${escape(locationLabel(locationById(state.currentId)) || "未设置")}</p>
       <p>船上货物 · <strong>${total} / ${state.capacity} SCU</strong></p>
       ${onboard.length ? `<ul>${onboard.map(({ shipment, scu }) =>
-        `<li>${escape(shipment.contractName)} · ${escape(shipment.commodity)} · ${scu} SCU</li>`).join("")}</ul>` : ""}`;
+        `<li>${escape(shipment.contractName)} · ${escape(shipment.commodity)} · ${scu} SCU · ${escape(locationLabel(locationById(shipment.to)))}${cargoPlacementHtml(shipment, onboard)}</li>`).join("")}</ul>` : ""}`;
   }
 
   function recordStop(actionId) {
@@ -1056,7 +1076,7 @@
     renderSetupSummary();
   }
 
-  function pickupFormHtml(action, group) {
+  function pickupFormHtml(action, group, placement) {
     const boxes = state.pickupBoxes[action.id];
     const recorded = Boolean(state.done[action.id] && boxes);
     const total = recorded ? cargoBoxScu({ boxes }) : 0;
@@ -1067,6 +1087,7 @@
           <p>${escape(actionDescription(action).title)} <small>已取 ${group.collected}/${group.total} SCU</small></p>
           <select class="pickup-method" aria-label="录入方式" data-pickup-method><option value="total">推算箱型</option><option value="manual" ${recorded ? "selected" : ""}>手动填箱数</option></select>
         </div>
+        ${placement}
         <fieldset data-total-entry ${recorded ? "hidden disabled" : ""}>
           <div class="pickup-criteria">
             <label>本站 SCU<input data-pickup-total type="number" inputmode="numeric" min="1" step="1" max="${group.total - group.collected + total}" placeholder="总量"></label>
@@ -1087,7 +1108,8 @@
   }
 
   function renderRoute() {
-    renderOnboard();
+    const onboard = onboardCargo();
+    renderOnboard(onboard);
     const panel = $("#routePanel");
     if (!state.plan?.ok) {
       panel.innerHTML = '<div class="route-empty"><h2 id="routeTitle">等待规划</h2><p>填写当前位置和至少一段货物，即可生成装卸清单。</p></div>';
@@ -1132,14 +1154,16 @@
         <summary><span class="stop-index">${stepDone ? "✓" : stepIndex + 1}</span><span class="stop-main"><strong>${escape(locationLabel(location))}</strong><small>${escape(summary)} · ${escape(locationSystem(location))}</small></span><span class="stop-side">${step.distance ? escape(formatDistance(step.distance)) : "起点"}<b>${step.actions.filter((action) => state.done[action.id]).length}/${step.actions.length}</b></span></summary>
         <div class="stop-actions">${step.actions.map((action) => {
           const group = plan.groups.get(action.shipment.pickupGroup);
-          if (group && action.kind === "load") return pickupFormHtml(action, group);
+          const placement = action.kind === "load" && !state.done[action.id]
+            ? cargoPlacementHtml(action.shipment, onboard) : "";
+          if (group && action.kind === "load") return pickupFormHtml(action, group, placement);
           const description = actionDescription(action);
           const checked = Boolean(state.done[action.id]);
           const blocked = action.kind === "unload" && !checked &&
             (group ? group.collected < group.total : !state.done[`load:${action.shipment.id}`]);
           const lockedLoad = action.kind === "load" && state.done[`unload:${action.shipment.id}`];
           const amount = action.shipment.pickupGroup && action.kind === "load" ? "待确认" : `${action.shipment.scu} SCU`;
-          return `<div class="stop-action${checked ? " done" : ""}"><input type="checkbox" id="freight-action-${escape(action.id)}" data-action-id="${escape(action.id)}" ${checked ? "checked" : ""} ${blocked || lockedLoad ? "disabled" : ""}><label for="freight-action-${escape(action.id)}"><span class="action-kind${action.kind === "unload" ? " drop" : ""}">${action.kind === "load" ? "装" : "卸"}</span><strong>${escape(description.title)}</strong><small>${escape(description.detail)}${blocked ? group ? ` · 还差 ${group.total - group.collected} SCU` : " · 待装货" : ""}</small></label><span class="action-scu">${amount}</span></div>`;
+          return `<div class="stop-action${checked ? " done" : ""}"><input type="checkbox" id="freight-action-${escape(action.id)}" data-action-id="${escape(action.id)}" ${checked ? "checked" : ""} ${blocked || lockedLoad ? "disabled" : ""}><label for="freight-action-${escape(action.id)}"><span class="action-kind${action.kind === "unload" ? " drop" : ""}">${action.kind === "load" ? "装" : "卸"}</span><strong>${escape(description.title)}</strong><small>${escape(description.detail)}${blocked ? group ? ` · 还差 ${group.total - group.collected} SCU` : " · 待装货" : ""}</small>${placement}</label><span class="action-scu">${amount}</span></div>`;
         }).join("")}</div>
       </details>`;
     }).join("")}</div>
