@@ -224,6 +224,8 @@ details[open]>summary>.disclosure-label::before{content:"收起"}
 .stop-action strong{display:block;font-size:11px;font-weight:500;line-height:1.55;overflow-wrap:anywhere}
 .stop-action small{display:block;margin-top:2px;color:var(--muted);font-size:10px;line-height:1.5;overflow-wrap:anywhere}
 .action-scu{color:var(--gold);font:10px var(--mono);white-space:nowrap;padding-top:3px}
+small.cargo-placement{display:block;margin:3px 0;color:var(--green);font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+small.cargo-placement.separate{color:var(--gold)}
 .stop-action.done{opacity:.54}
 .stop-action.done strong{text-decoration:line-through}
 .pickup-form{padding:8px 0 0;border-top:1px solid var(--line);font-size:12px}
