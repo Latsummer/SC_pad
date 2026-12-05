@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { createPlanner, boxCombinations } = require("../scminer-local/dist/freight-core.js");
+const { parse: parsePhotoContract } = require("../scminer-local/dist/freight-ocr.js");
 
 assert.deepEqual(boxCombinations(13, [3, 1]), [{ 4: 3, 1: 1 }]);
 assert.deepEqual(boxCombinations(80, [4, 2]), [{ 4: 4, 32: 2 }, { 16: 4, 8: 2 }]);
@@ -24,6 +25,38 @@ const id = (name) => {
   assert.ok(location, `missing location: ${name}`);
   return location.id;
 };
+
+const photoCatalog = { ...data, commodities: commodityData.commodities };
+const splitPhoto = parsePhotoContract(`
+首 要 目 标
+运送0/2 SCU 的加工食品Processed Food 至派罗 VI 的终陆镇 (Last
+Landings)
+收集来自 恩惠加油站 (Megumi Refueling) 的加工食品
+运送0/7 SCU 的加工食品Processed Food 至派罗 I 上的锈迹镇
+收集来自 恩惠加油站 (Megumi Refueling) 的加工食品`, photoCatalog);
+assert.equal(splitPhoto.kind, "one-to-many");
+assert.deepEqual(splitPhoto.cargo, [
+  { from: id("Megumi Refueling"), to: id("Last Landings"), commodity: "加工食品", scu: 2 },
+  { from: id("Megumi Refueling"), to: id("Rustville"), commodity: "加工食品", scu: 7 },
+]);
+
+const pickupPhoto = parsePhotoContract(`
+首要目标
+运送0/191 SCU 的钾Potassium 至派罗VI上空的废墟空间站
+收集来自恩惠加油站 (Megumi Refueling) 的钾Potassium
+收集来自轨道讣闻站 (Orbituary) 的钾Potassium
+收集来自恩惠加油站 (Megumi Refueling) 的钾Potassium
+收集来自 Location2Address 的钾Potassium`, photoCatalog);
+assert.equal(pickupPhoto.kind, "many-to-one");
+assert.equal(pickupPhoto.totalScu, 191);
+assert.equal(pickupPhoto.commodity, "钾");
+assert.deepEqual(pickupPhoto.cargo, [
+  { from: id("Megumi Refueling"), to: id("Ruin Station") },
+  { from: id("Orbituary"), to: id("Ruin Station") },
+]);
+assert.equal(parsePhotoContract("运送 012 SCU 的钾 至派罗", photoCatalog).cargo[0].scu, null);
+assert.equal(parsePhotoContract("运送 0/2 SCU 的钾 至派罗", photoCatalog).cargo[0].to, "");
+assert.equal(parsePhotoContract("箱子尺寸 8 SCU 或更小", photoCatalog), null);
 
 const tressler = id("Port Tressler");
 const everus = id("Everus Harbor");
@@ -161,6 +194,29 @@ const shortage = planner.updatePickupProgress(
 assert.equal(shortage.groups.get("contract").pending, 0);
 assert.equal(shortage.groups.get("contract").collected, 64);
 assert.deepEqual(shortage.skippedStops, []);
+
+const newLocalCargo = { id: "new-local", from: tressler, to: seraphim, scu: 16 };
+for (const mode of ["all", "interleaved"]) {
+  const resumed = planner.plan({
+    currentId: tressler, capacity: 96, mode,
+    shipments: [{ ...unknownPickups[0], onboard: true }, unknownPickups[1], newLocalCargo],
+  });
+  assert.equal(resumed.ok, true);
+  assert.equal(resumed.steps[0].locationId, tressler);
+  assert.deepEqual(resumed.steps[0].actions.map(action => action.id), ["load:new-local"]);
+  assert.ok(!resumed.actions.some(action => action.id === "load:pickup-a"));
+  assert.equal(resumed.steps.at(-1).departScu, 0);
+  const resumedProgress = planner.updatePickupProgress({
+    ...resumed, recordedActions: threePickups.actions.filter(action => action.id === "load:pickup-a"),
+  }, { "load:pickup-a": true }, boxes, tressler);
+  assert.equal(resumedProgress.groups.get("contract").collected, 32);
+  assert.equal(resumedProgress.groups.get("contract").pending, 1);
+}
+const deliverOnly = planner.plan({
+  currentId: tressler, capacity: 16, mode: "all", shipments: [{ ...newLocalCargo, onboard: true }],
+});
+assert.equal(deliverOnly.ok, true);
+assert.deepEqual(deliverOnly.actions.map(action => action.id), ["unload:new-local"]);
 const sharedStopPlan = planner.plan({
   currentId: everus, capacity: 160, mode: "all",
   shipments: [...unknownPickups, thirdPickup, { id: "shared", from: checkmate, to: seraphim, scu: 4 }],
