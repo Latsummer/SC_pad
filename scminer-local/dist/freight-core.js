@@ -223,7 +223,8 @@
     }
 
     function solvePickupFirst({ currentId, capacity, shipments, allowRepeatStops }) {
-      const pickupLocations = [...new Set(shipments.map((shipment) => shipment.from))];
+      const pending = shipments.filter((shipment) => !shipment.onboard);
+      const pickupLocations = [...new Set(pending.map((shipment) => shipment.from))];
       const dropoffLocations = [...new Set(shipments.map((shipment) => shipment.to))];
       const pickupCount = pickupLocations.length;
       const nodes = allowRepeatStops
@@ -231,7 +232,7 @@
             ...pickupLocations.map((locId) => ({
               locId,
               kind: "pickup",
-              load: shipmentAt(shipments, "from", locId),
+              load: shipmentAt(pending, "from", locId),
               unload: [],
             })),
             ...dropoffLocations.map((locId) => ({
@@ -245,7 +246,7 @@
             ...pickupLocations.map((locId) => ({
               locId,
               kind: dropoffLocations.includes(locId) ? "combined" : "pickup",
-              load: shipmentAt(shipments, "from", locId),
+              load: shipmentAt(pending, "from", locId),
               unload: shipmentAt(shipments, "to", locId),
             })),
             ...dropoffLocations.filter((locId) => !pickupLocations.includes(locId)).map((locId) => ({
@@ -257,12 +258,13 @@
           ];
       const count = nodes.length;
       if (count > MAX_TASK_NODES) return fail(`停靠任务点过多（${count} 个），初版最多支持 ${MAX_TASK_NODES} 个。`);
+      const distances = nodes.map(from => nodes.map(to => distanceInfo(from.locId, to.locId).meters));
       const size = 1 << count;
       const costs = new Float64Array(size * count);
       const parents = new Int32Array(size * count);
       costs.fill(Infinity);
       parents.fill(-2);
-      for (let index = 0; index < pickupCount; index += 1) {
+      for (let index = 0; index < (pickupCount || count); index += 1) {
         if (!allowRepeatStops && nodes[index].unload.length && pickupCount > 1) continue;
         const offset = (1 << index) * count + index;
         costs[offset] = distanceInfo(currentId, nodes[index].locId).meters;
@@ -280,7 +282,7 @@
             const pickupMaskAfterVisit = mask | (next < pickupCount ? 1 << next : 0);
             if (nodes[next].unload.length && (pickupMaskAfterVisit & allPickups) !== allPickups) continue;
             const nextMask = mask | (1 << next);
-            const nextCost = cost + distanceInfo(nodes[last].locId, nodes[next].locId).meters;
+            const nextCost = cost + distances[last][next];
             const nextOffset = nextMask * count + next;
             if (nextCost < costs[nextOffset]) {
               costs[nextOffset] = nextCost;
@@ -314,7 +316,7 @@
       order.reverse();
       const steps = [];
       let previousId = currentId;
-      let onboard = 0;
+      let onboard = shipments.reduce((sum, shipment) => sum + (shipment.onboard ? shipment.scu : 0), 0);
       for (const nodeIndex of order) {
         const node = nodes[nodeIndex];
         const loadScu = node.load.reduce((sum, shipment) => sum + shipment.scu, 0);
@@ -338,28 +340,21 @@
       };
     }
 
-    function sumMask(mask, shipments) {
-      let total = 0;
-      for (let index = 0; index < shipments.length; index += 1) {
-        if (mask & (1 << index)) total += shipments[index].scu;
-      }
-      return total;
-    }
-
     function solveInterleaved({ currentId, capacity, shipments, allowRepeatStops }) {
       if (shipments.length > MAX_SHIPMENTS) return fail(`初版最多支持 ${MAX_SHIPMENTS} 段货物。`);
-      const stopIds = [...new Set(shipments.flatMap((shipment) => [shipment.from, shipment.to]))];
+      const stopIds = [...new Set(shipments.flatMap((shipment) => shipment.onboard ? [shipment.to] : [shipment.from, shipment.to]))];
       if (stopIds.length > MAX_STOPS) return fail(`停靠地点过多（${stopIds.length} 个），初版最多支持 ${MAX_STOPS} 个。`);
       const stops = stopIds.map((locId) => {
         let originMask = 0;
         let destinationMask = 0;
         shipments.forEach((shipment, index) => {
-          if (shipment.from === locId) originMask |= 1 << index;
+          if (!shipment.onboard && shipment.from === locId) originMask |= 1 << index;
           if (shipment.to === locId) destinationMask |= 1 << index;
         });
         return { locId, originMask, destinationMask };
       });
       const full = (1 << shipments.length) - 1;
+      const distances = [...stopIds, currentId].map(from => stopIds.map(to => distanceInfo(from, to).meters));
       const groups = new Map();
       shipments.forEach((shipment, index) => {
         if (!shipment.pickupGroup) return;
@@ -374,22 +369,36 @@
         }
         return mask;
       }
+      const reservations = new Map([[0, 0]]);
       function reservedScu(mask) {
-        let total = sumMask(mask, shipments);
+        const cached = reservations.get(mask);
+        if (cached !== undefined) return cached;
+        let ungrouped = mask;
+        let total = 0;
         for (const group of groups.values()) {
-          if (mask & group.mask) total += group.scu - sumMask(mask & group.mask, shipments);
+          if (mask & group.mask) {
+            total += group.scu;
+            ungrouped &= ~group.mask;
+          }
         }
+        while (ungrouped) {
+          const bit = ungrouped & -ungrouped;
+          total += shipments[31 - Math.clz32(bit)].scu;
+          ungrouped ^= bit;
+        }
+        reservations.set(mask, total);
         return total;
       }
       const startStop = stops.find((stop) => stop.locId === currentId);
-      let loaded = 0;
+      let loaded = shipments.reduce((mask, shipment, index) => shipment.onboard ? mask | (1 << index) : mask, 0);
+      if (reservedScu(loaded) > capacity) return fail("船上货物及已开始合同的预留舱位超过载货量。");
       let delivered = 0;
       const startLoad = [];
       const startUnload = [];
-      if (startStop) {
-        const initialUnloadMask = startStop.destinationMask & loaded;
+      if (startStop && !loaded) {
+        const initialUnloadMask = unloadable(startStop.destinationMask & loaded, loaded);
         const loadMask = startStop.originMask & ~(loaded | delivered);
-        const sameStopUnloadMask = unloadable(loadMask & startStop.destinationMask, loadMask);
+        const sameStopUnloadMask = unloadable(loadMask & startStop.destinationMask, loaded | loadMask);
         loaded = (loaded & ~initialUnloadMask) | loadMask;
         delivered |= initialUnloadMask | sameStopUnloadMask;
         loaded &= ~sameStopUnloadMask;
@@ -402,12 +411,12 @@
       const startScu = reservedScu(loaded);
       if (startScu > capacity) return fail(`当前位置一次装货需要 ${startScu} SCU，超过载货量 ${capacity} SCU。`);
       const memo = new Map();
+      const finished = { cost: 0 };
       function search(loadedMask, deliveredMask, currentNode) {
-        if (deliveredMask === full) return { cost: 0, steps: [] };
-        const key = `${loadedMask}|${deliveredMask}|${currentNode}`;
+        if (deliveredMask === full) return finished;
+        const key = ((full + 1) * loadedMask + deliveredMask) * (stops.length + 1) + currentNode;
         if (memo.has(key)) return memo.get(key);
         let best = null;
-        const currentLoc = currentNode < 0 ? currentId : stops[currentNode].locId;
         for (let index = 0; index < stops.length; index += 1) {
           const stop = stops[index];
           if (!allowRepeatStops) {
@@ -423,47 +432,40 @@
           const nextDelivered = deliveredMask | unloadMask | sameStopUnloadMask;
           const nextScu = reservedScu(nextLoaded);
           if (nextScu > capacity) continue;
-          const info = distanceInfo(currentLoc, stop.locId);
-          if (!Number.isFinite(info.meters)) continue;
+          const distance = distances[currentNode][index];
+          if (!Number.isFinite(distance)) continue;
           const tail = search(
             nextLoaded,
             nextDelivered,
             index,
           );
           if (!tail) continue;
-          const cost = info.meters + tail.cost;
-          if (!best || cost < best.cost) {
-            const unload = [];
-            const load = [];
-            shipments.forEach((shipment, shipmentIndex) => {
-              if (unloadMask & (1 << shipmentIndex)) unload.push(shipment);
-              if (loadMask & (1 << shipmentIndex)) load.push(shipment);
-              if (sameStopUnloadMask & (1 << shipmentIndex)) unload.push(shipment);
-            });
-            best = {
-              cost,
-              steps: [{
-                locationId: stop.locId,
-                distance: info.meters,
-                distanceInfo: { cross: info.cross, systems: info.systems },
-                unload,
-                load,
-                departScu: nextScu,
-                phase: "combined",
-              }].concat(tail.steps),
-            };
-          }
+          const cost = distance + tail.cost;
+          if (!best || cost < best.cost) best = { cost, stop, unloadMask, loadMask, sameStopUnloadMask, nextScu, tail };
         }
         memo.set(key, best);
         return best;
       }
-      const result = search(loaded, delivered, -1);
+      const result = search(loaded, delivered, stops.length);
       if (!result) {
         return fail(allowRepeatStops
           ? "在载货量和取送顺序约束下没有可行路线。请检查载货量，或把同一地点的取送任务拆成更小的合同。"
           : "没有找到可行路线。默认不允许重复停靠；若任务需要回访同一地点，请开启“允许重复停靠同一地点”后重试。");
       }
-      const steps = result.steps;
+      const steps = [];
+      let previousId = currentId;
+      for (let choice = result; choice !== finished; choice = choice.tail) {
+        const load = [];
+        const unload = [];
+        shipments.forEach((shipment, index) => {
+          const bit = 1 << index;
+          if (choice.unloadMask & bit) unload.push(shipment);
+          if (choice.loadMask & bit) load.push(shipment);
+          if (choice.sameStopUnloadMask & bit) unload.push(shipment);
+        });
+        steps.push(buildStep(previousId, { locId: choice.stop.locId, load, unload }, choice.nextScu, "combined"));
+        previousId = choice.stop.locId;
+      }
       if (startLoad.length || startUnload.length) {
         const startStep = {
           locationId: currentId,
@@ -490,7 +492,7 @@
 
     function updatePickupProgress(plan, done, pickupBoxes, currentId) {
       const groups = new Map();
-      for (const action of plan.actions) {
+      for (const action of [...(plan.recordedActions || []), ...plan.actions]) {
         const groupId = action.shipment.pickupGroup;
         if (!groupId) continue;
         const group = groups.get(groupId) || { collected: 0, total: 0, pending: 0, name: action.shipment.contractName };

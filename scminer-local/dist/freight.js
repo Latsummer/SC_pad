@@ -87,6 +87,8 @@
   let toastTimer = 0;
   let history = [];
   let routeComparison = null;
+  const importDrafts = new Map();
+  let photoImportRevision = 0;
 
   function uid() {
     if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
@@ -183,14 +185,19 @@
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
       if (!saved || !Array.isArray(saved.contracts)) return initial;
       const contracts = saved.contracts.map((contract) => newContract(contract));
-      const canRestorePlan = hasCompleteCargo(contracts);
+      const canRestorePlan = hasCompleteCargo(contracts) || Object.keys(saved.done || {}).length > 0;
+      const plan = canRestorePlan && saved.plan?.ok ? saved.plan : null;
+      const lastStop = plan && !plan.originId
+        ? plan.steps.findLast(step => step.actions.some(action => saved.done?.[action.id]))
+        : null;
+      if (plan && !plan.originId) plan.originId = saved.currentId;
       return {
-        currentId: LOCATION_BY_ID.has(saved.currentId) ? saved.currentId : "",
+        currentId: lastStop?.locationId || (LOCATION_BY_ID.has(saved.currentId) ? saved.currentId : ""),
         capacity: Number(saved.capacity) > 0 ? Number(saved.capacity) : 640,
         mode: saved.mode === "all" ? "all" : "interleaved",
         allowRepeatStops: saved.allowRepeatStops === true,
         contracts,
-        plan: canRestorePlan && saved.plan?.ok ? saved.plan : null,
+        plan,
         planStale: canRestorePlan && (
           Boolean(saved.planStale) ||
           Boolean(saved.allowRepeatStops !== true && saved.plan?.steps?.some((step, index, steps) =>
@@ -326,7 +333,7 @@
   }
 
   function findContract(id) {
-    return state.contracts.find((contract) => contract.id === id);
+    return importDrafts.get(id)?.contract || state.contracts.find((contract) => contract.id === id);
   }
 
   function findCargo(contractId, cargoId) {
@@ -341,7 +348,7 @@
         ? `data-location-scope="contract" data-contract-id="${escape(target.contractId)}" data-side="${escape(target.side)}"`
         : `data-location-scope="cargo" data-contract-id="${escape(target.contractId)}" data-cargo-id="${escape(target.cargoId)}" data-side="${escape(target.side)}"`;
     return `<div class="freight-location" ${attributes}>
-      <div class="location-control"><input class="location-input" type="text" value="${escape(locationLabel(location))}" placeholder="搜索中文或 English" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"><svg class="freight-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"/></svg></div>
+      <div class="location-control"><input class="location-input" type="text" value="${escape(locationLabel(location))}" placeholder="搜索中文或 English" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"><button class="field-clear" type="button" aria-label="清空地点">×</button><svg class="freight-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"/></svg></div>
       <input type="hidden" data-location-id value="${escape(selectedId || "")}">
       <div class="location-results" role="listbox" hidden></div>
     </div>`;
@@ -353,6 +360,7 @@
       <label for="${inputId}">货物中文名 / 类别</label>
       <div class="location-control commodity-control">
         <input id="${inputId}" type="text" data-${scope}-commodity autocomplete="off" value="${escape(value)}" placeholder="搜索货物中文名" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${inputId}-options">
+        <button class="field-clear" type="button" aria-label="清空货物">×</button>
         <button class="commodity-toggle" type="button" aria-label="货物列表" aria-expanded="false" aria-controls="${inputId}-options"><svg class="freight-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"/></svg></button>
       </div>
       <div id="${inputId}-options" class="location-results commodity-results" role="listbox" aria-label="货物建议" hidden></div>
@@ -416,10 +424,12 @@
   }
 
   function contractCardHtml(contract, index) {
+    const started = recordedActions().some(action => (action.shipment.pickupGroup || action.shipment.contractId) === contract.id);
     return `<article class="contract-card" data-contract-id="${escape(contract.id)}">
       <details data-contract-editor ${contract.collapsed ? "" : "open"}>
       <summary class="contract-disclosure"><strong data-contract-summary>${escape(contractSummaryText(contract, index))}</strong><span class="disclosure-label" aria-hidden="true"></span></summary>
-      <div class="contract-editor-body">
+      ${started ? '<p class="planner-message">已有装卸记录，合同已锁定</p>' : ""}
+      <div class="contract-editor-body" ${started ? "inert" : ""}>
       <header class="contract-card-head">
         <span class="contract-number">合同 ${String(index + 1).padStart(2, "0")}</span>
         <input class="contract-name" type="text" data-contract-name value="${escape(contract.name)}" placeholder="合同名称（可选）" aria-label="合同 ${index + 1} 名称">
@@ -441,9 +451,25 @@
   }
 
   function renderContracts() {
-    $("#contractList").innerHTML = state.contracts.length
+    const confirmed = state.contracts.length
       ? state.contracts.map(contractCardHtml).join("")
-      : '<div class="contract-empty"><strong>当前没有合同</strong><p>点击“添加合同”录入下一份货运任务。</p></div>';
+      : importDrafts.size ? "" : '<div class="contract-empty"><strong>当前没有合同</strong><p>点击“添加合同”录入下一份货运任务。</p></div>';
+    const drafts = [...importDrafts.values()].map(({ contract }, index) =>
+      contractCardHtml(contract, state.contracts.length + index)).join("");
+    $("#contractList").innerHTML = confirmed + drafts;
+    for (const { contract, source, text, preview } of importDrafts.values()) {
+      const card = $(`[data-contract-id="${CSS.escape(contract.id)}"]`, $("#contractList"));
+      card.insertAdjacentHTML("afterbegin", `<div class="ocr-draft-head"><strong>待确认</strong><small>${escape(source)}</small></div>`);
+      card.insertAdjacentHTML("beforeend", `
+        <details class="ocr-draft-text"><summary>${preview ? "原图与识别文字" : "查看输入原文"}</summary>
+          ${preview ? `<img src="${escape(preview)}" alt="${escape(source)}" loading="lazy">` : ""}
+          <pre>${escape(text || "未识别到文字")}</pre>
+        </details>
+        <div class="ocr-draft-actions">
+          <p class="planner-message error" data-ocr-error role="status"></p>
+          <button class="mini-action" type="button" data-action="confirm-import-contract">确认加入行程</button>
+        </div>`);
+    }
   }
 
   function renderCurrent() {
@@ -480,13 +506,12 @@
     $("#freightDataNote").textContent = `坐标来自 Star Citizen Wiki 的公开地点位置接口（${DATA.positions_version}）；中文名优先使用 Citizens’ Hub 同名数据，并以本地 global.ini 的地点键校验。当前地点表 ${PICK_LOCATIONS.length} 个，其中 ${PICK_LOCATIONS.filter((location) => location.name_zh).length} 个有中文名。货物名称取自 global.ini 的 ${COMMODITIES.length} 条中文货物条目，输入框支持中文自动补全。距离单位：1 Mm = 1,000 km，1 Gm = 1,000 Mm。路线按星系内直线距离估算；跨星系时累加至跳点的距离，跳点之间的路程不计。`;
   }
 
-  function markStale() {
-    routeComparison = null;
-    $("#routeComparison").hidden = true;
-    $("#routeComparison").innerHTML = "";
+  function markStale(contractId) {
+    if (importDrafts.has(contractId)) return;
+    clearRouteComparison();
     const message = $("#plannerMessage");
     message.textContent = "";
-    if (!hasCompleteCargo(state.contracts)) {
+    if (!hasCompleteCargo(state.contracts) && !recordedActions().length) {
       state.plan = null;
       state.planStale = false;
       state.done = {};
@@ -501,7 +526,14 @@
       renderRoute();
     }
     if (state.planStale) message.textContent = "合同或行程条件已修改，请重新生成路线。";
+    renderOnboard();
     save();
+  }
+
+  function clearRouteComparison() {
+    routeComparison = null;
+    $("#routeComparison").hidden = true;
+    $("#routeComparison").innerHTML = "";
   }
 
   function closeLocationResults(except) {
@@ -564,7 +596,7 @@
     if (item) {
       item.commodity = canonicalCommodity(input.value);
       contractFooterTotal(contractCard, contract);
-      markStale();
+      markStale(contract.id);
     }
   }
 
@@ -594,7 +626,7 @@
       if (cargo) cargo[field.dataset.side] = location.id;
     }
     closeField(input);
-    markStale();
+    markStale(field.dataset.contractId);
   }
 
   function updateBoxUi(card, cargo) {
@@ -608,7 +640,7 @@
   function contractFooterTotal(card, contract) {
     const foot = card.querySelector(".cargo-card-foot > span");
     const summary = card.querySelector("[data-contract-summary]");
-    const index = state.contracts.indexOf(contract);
+    const index = $$(".contract-card", $("#contractList")).indexOf(card);
     foot.textContent = contractTotalText(contract);
     summary.textContent = contractSummaryText(contract, index);
   }
@@ -633,26 +665,30 @@
     state.contracts.push(newContract());
     renderContracts();
     markStale();
-    const cards = $$(".contract-card");
-    const summary = cards.at(-1).querySelector("summary");
+    const summary = $$(".contract-card")[state.contracts.length - 1].querySelector("summary");
     summary.focus({ preventScroll: true });
     summary.scrollIntoView({ block: "start" });
   }
 
   function addCargo(contract) {
-    const cargo = newCargo();
+    const previous = contract.kind === "one-to-many" ? contract.cargo.at(-1) : null;
+    const cargo = newCargo(previous ? {
+      commodity: previous.commodity,
+      scu: previous.scu,
+      boxes: previous.boxes,
+    } : {});
     for (const side of CONTRACT_KINDS[contract.kind].shared) {
       cargo[side] = sharedLocationId(contract, side);
     }
     contract.cargo.push(cargo);
     renderContracts();
-    markStale();
+    markStale(contract.id);
   }
 
   function duplicateCargo(contract, cargo) {
     contract.cargo.push(newCargo({ ...cargo, id: uid(), boxes: { ...cargo.boxes } }));
     renderContracts();
-    markStale();
+    markStale(contract.id);
   }
 
   function setContractKind(contract, kind) {
@@ -660,27 +696,34 @@
     contract.kind = kind;
     normalizeContractRoute(contract);
     renderContracts();
-    markStale();
+    markStale(contract.id);
   }
 
   function removeCargo(contract, cargo) {
     contract.cargo = contract.cargo.filter((line) => line.id !== cargo.id);
     renderContracts();
-    markStale();
+    markStale(contract.id);
   }
 
   function removeContract(contract) {
+    const draft = importDrafts.get(contract.id);
+    if (draft) {
+      if (draft.preview) URL.revokeObjectURL(draft.preview);
+      importDrafts.delete(contract.id);
+      renderContracts();
+      return;
+    }
     state.contracts = state.contracts.filter((item) => item.id !== contract.id);
     renderContracts();
     markStale();
   }
 
-  function validateAndBuildShipments() {
+  function validateAndBuildShipments(draft) {
     const errors = [];
-    if (!state.currentId) errors.push("请选择当前位置。");
-    if (!Number.isInteger(state.capacity) || state.capacity <= 0) errors.push("请填写大于 0 的整数载货量。");
+    if (!draft && !state.currentId) errors.push("请选择当前位置。");
+    if (!draft && (!Number.isInteger(state.capacity) || state.capacity <= 0)) errors.push("请填写大于 0 的整数载货量。");
     const shipments = [];
-    state.contracts.forEach((contract, contractIndex) => {
+    (draft ? [draft] : state.contracts).forEach((contract, contractIndex) => {
       const label = contractLabel(contract, contractIndex);
       if (usesContractTotal(contract)) {
         const destination = sharedLocationId(contract, "to");
@@ -732,7 +775,127 @@
       });
     });
     if (!shipments.length && !errors.length) errors.push("至少需要一段完整货物。");
-    return { errors, shipments };
+    if (draft) return { errors, shipments };
+    const recorded = recordedActions();
+    const done = new Set(recorded.map(action => action.id));
+    const deliveredGroups = new Set(recorded.filter(action => action.kind === "unload").map(action => action.shipment.pickupGroup).filter(Boolean));
+    const groups = state.plan ? routeProgress().groups : new Map();
+    const remaining = shipments.filter(shipment => !done.has(`unload:${shipment.id}`) && !deliveredGroups.has(shipment.pickupGroup));
+    for (const shipment of remaining) {
+      const group = groups.get(shipment.pickupGroup);
+      shipment.onboard = done.has(`load:${shipment.id}`) || Boolean(group && group.collected >= group.total);
+    }
+    return { errors, shipments: remaining };
+  }
+
+  async function importPhotos(files) {
+    const button = $("#importFreightPhotos");
+    const status = $("#freightOcrStatus");
+    if (button.disabled || !files.length) return;
+    const revision = photoImportRevision;
+    button.disabled = true;
+    status.className = "planner-message freight-ocr-status loading";
+    status.textContent = "正在准备识别…";
+    let worker;
+    const failures = [];
+    const drafts = [];
+    try {
+      worker = await window.FreightOcr.createWorker();
+      for (const [index, file] of files.entries()) {
+        if (revision !== photoImportRevision) return;
+        status.textContent = `正在识别第 ${index + 1} / ${files.length} 张照片…`;
+        try {
+          const { draft, text, preview } = await window.FreightOcr.recognize(worker, file, DATA);
+          drafts.push({ contract: newContract(draft || {}), filename: file.name, preview, text });
+        } catch (error) {
+          failures.push(`${file.name}：${error.message || "识别失败"}`);
+        }
+      }
+    } catch (error) {
+      failures.push(error.message || "无法启动照片识别，请检查网络后重试。");
+    } finally {
+      button.disabled = false;
+      if (worker) worker.terminate().catch(console.error);
+    }
+    if (revision !== photoImportRevision) return;
+    for (const { contract, filename, preview, text } of drafts) {
+      importDrafts.set(contract.id, { contract, source: filename, text, preview: URL.createObjectURL(preview) });
+    }
+    status.className = `planner-message freight-ocr-status ${failures.length ? "error" : "success"}`;
+    status.textContent = [
+      drafts.length ? `生成 ${drafts.length} 份草稿，请核对后加入行程。` : "",
+      ...failures,
+    ].filter(Boolean).join(" ");
+    if (drafts.length) {
+      renderContracts();
+      const card = $(`[data-contract-id="${CSS.escape(drafts[0].contract.id)}"]`);
+      card.scrollIntoView({ block: "start" });
+    }
+  }
+
+  function importContractText(event) {
+    event.preventDefault();
+    const input = $("#freightContractText");
+    const error = $("#freightTextError");
+    const text = input.value.trim();
+    const draft = window.FreightOcr.parse(text, DATA);
+    if (!draft) {
+      error.textContent = "没找到可解析的货运目标，请粘贴包含货量（例如 0/14 SCU）的完整目标。";
+      return;
+    }
+    const contract = newContract(draft);
+    importDrafts.set(contract.id, { contract, source: "合同文字", text });
+    event.currentTarget.reset();
+    error.textContent = "";
+    event.currentTarget.hidden = true;
+    $("#importFreightText").setAttribute("aria-expanded", "false");
+    const status = $("#freightOcrStatus");
+    if (!$("#importFreightPhotos").disabled) {
+      status.className = "planner-message freight-ocr-status success";
+      status.textContent = "已生成草稿，请核对后加入行程。";
+    }
+    renderContracts();
+    const summary = $(`[data-contract-id="${CSS.escape(contract.id)}"] summary`, $("#contractList"));
+    summary.focus({ preventScroll: true });
+    summary.scrollIntoView({ block: "start" });
+  }
+
+  function confirmImportContract(contract, card) {
+    const { errors, shipments } = validateAndBuildShipments(contract);
+    const issue = errors[0] || (shipments.some(line => line.commodity === "未命名货物") ? "请核对并填写货物名称。" : "");
+    if (issue) {
+      $("[data-ocr-error]", card).textContent = issue;
+      return;
+    }
+    const { preview } = importDrafts.get(contract.id);
+    if (preview) URL.revokeObjectURL(preview);
+    importDrafts.delete(contract.id);
+    contract.collapsed = true;
+    const [existing] = state.contracts;
+    if (state.contracts.length === 1 && !state.plan && !existing.name && !existing.commodity &&
+        !existing.totalScu && existing.kind === "one-to-one" && existing.cargo.length === 1 &&
+        existing.cargo.every(line => !line.from && !line.to && !line.commodity && !line.scu && !cargoBoxScu(line))) {
+      state.contracts = [];
+    }
+    state.contracts.push(contract);
+    renderContracts();
+    markStale();
+    $("#freightOcrStatus").textContent = importDrafts.size
+      ? `合同已加入行程，还有 ${importDrafts.size} 份草稿待确认。`
+      : "合同已加入行程，可以重新计算路线。";
+    $(`[data-contract-id="${CSS.escape(contract.id)}"] summary`, $("#contractList"))?.focus();
+  }
+
+  function recordedActions() {
+    return [...(state.plan?.recordedActions || []), ...(state.plan?.actions || [])]
+      .filter(action => state.done[action.id]);
+  }
+
+  function planRemaining(shipments, mode) {
+    const options = { currentId: state.currentId, capacity: Number(state.capacity), allowRepeatStops: state.allowRepeatStops, mode, shipments };
+    const result = shipments.length ? CORE.plan(options)
+      : { ok: true, mode, steps: [], actions: [], totalMeters: 0, totalScu: 0 };
+    return result.ok ? { ...result, originId: state.currentId, recordedActions: recordedActions() } : result;
   }
 
   function showValidationError(errors) {
@@ -741,21 +904,35 @@
     message.textContent = `${errors[0]}${errors.length > 1 ? ` 另有 ${errors.length - 1} 项待修正。` : ""}`;
   }
 
+  async function calculateRoute(calculate) {
+    const generate = $("#planFreightRoute");
+    const compare = $("#compareFreightRoutes");
+    if (generate.disabled) return;
+    generate.disabled = compare.disabled = true;
+    const message = $("#plannerMessage");
+    message.className = "planner-message loading";
+    message.textContent = "正在计算路线…";
+    try {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      calculate();
+    } catch (error) {
+      console.error(error);
+      showValidationError(["路线计算失败，请重试。"]);
+    } finally {
+      message.classList.remove("loading");
+      generate.disabled = compare.disabled = false;
+    }
+  }
+
   function compareRoutes() {
     const { errors, shipments } = validateAndBuildShipments();
     if (errors.length) {
       showValidationError(errors);
       return;
     }
-    const options = {
-      currentId: state.currentId,
-      capacity: Number(state.capacity),
-      allowRepeatStops: state.allowRepeatStops,
-      shipments,
-    };
     routeComparison = {
-      all: CORE.plan({ ...options, mode: "all" }),
-      interleaved: CORE.plan({ ...options, mode: "interleaved" }),
+      all: planRemaining(shipments, "all"),
+      interleaved: planRemaining(shipments, "interleaved"),
     };
     const feasible = Object.values(routeComparison).filter((route) => route.ok);
     const shortest = feasible.length ? Math.min(...feasible.map((route) => route.totalMeters)) : null;
@@ -774,19 +951,15 @@
     $("#plannerMessage").textContent = "";
   }
 
-  function applyRoute(result, skipConfirm = false) {
-    if (!skipConfirm && Object.keys(state.done).length && !confirm("重新规划会清空当前的打勾进度，继续吗？")) return;
+  function applyRoute(result) {
     const message = $("#plannerMessage");
     state.mode = result.mode;
     $(`input[name="freightMode"][value="${result.mode}"]`).checked = true;
-    routeComparison = null;
-    $("#routeComparison").hidden = true;
-    $("#routeComparison").innerHTML = "";
+    clearRouteComparison();
     state.plan = result;
     state.planStale = false;
-    state.done = {};
-    state.pickupBoxes = {};
     history = [];
+    $("#freightToast").hidden = true;
     $("#tripSetup").open = false;
     state.contracts.forEach((contract) => { contract.collapsed = true; });
     renderContracts();
@@ -795,29 +968,23 @@
     save();
     renderRoute();
     $("#plannerInputs").open = false;
-    $("#routePanel").scrollIntoView({ behavior: "smooth", block: "start" });
+    $("#routePanel").scrollIntoView({ behavior: "instant", block: "start" });
   }
 
-  function planRoute(skipConfirm = false) {
+  function planRoute() {
     const { errors, shipments } = validateAndBuildShipments();
     if (errors.length) {
       showValidationError(errors);
       return;
     }
-    const result = CORE.plan({
-      currentId: state.currentId,
-      capacity: Number(state.capacity),
-      mode: state.mode,
-      allowRepeatStops: state.allowRepeatStops,
-      shipments,
-    });
+    const result = planRemaining(shipments, state.mode);
     if (!result.ok) {
       const message = $("#plannerMessage");
       message.className = "planner-message error";
       message.textContent = result.error;
       return;
     }
-    applyRoute(result, skipConfirm);
+    applyRoute(result);
   }
 
   function formatDistance(meters) {
@@ -850,13 +1017,43 @@
   }
 
   function routeProgress() {
-    return CORE.updatePickupProgress(state.plan, state.done, state.pickupBoxes, state.currentId);
+    return CORE.updatePickupProgress(state.plan, state.done, state.pickupBoxes, state.plan.originId || state.currentId);
   }
 
   function groupDelivered(groupId) {
-    return state.plan.actions.some((action) =>
-      action.shipment.pickupGroup === groupId && action.kind === "unload" && state.done[action.id]
+    return recordedActions().some((action) =>
+      action.shipment.pickupGroup === groupId && action.kind === "unload"
     );
+  }
+
+  function renderOnboard() {
+    const items = new Map();
+    const recorded = recordedActions();
+    const done = new Set(recorded.map(action => action.id));
+    for (const action of recorded) {
+      if (action.kind !== "load") continue;
+      const shipment = action.shipment;
+      if (shipment.pickupGroup ? groupDelivered(shipment.pickupGroup) : done.has(`unload:${shipment.id}`)) continue;
+      const id = shipment.pickupGroup || shipment.id;
+      const scu = shipment.pickupGroup ? cargoBoxScu({ boxes: state.pickupBoxes[action.id] }) : shipment.scu;
+      const item = items.get(id) || { shipment, scu: 0 };
+      item.scu += scu;
+      items.set(id, item);
+    }
+    const onboard = [...items.values()].filter(item => item.scu > 0);
+    const total = onboard.reduce((sum, item) => sum + item.scu, 0);
+    $("#freightOnboard").innerHTML = `<p>当前位置 · ${escape(locationLabel(locationById(state.currentId)) || "未设置")}</p>
+      <p>船上货物 · <strong>${total} / ${state.capacity} SCU</strong></p>
+      ${onboard.length ? `<ul>${onboard.map(({ shipment, scu }) =>
+        `<li>${escape(shipment.contractName)} · ${escape(shipment.commodity)} · ${scu} SCU</li>`).join("")}</ul>` : ""}`;
+  }
+
+  function recordStop(actionId) {
+    const step = state.plan.steps.find(item => item.actions.some(action => action.id === actionId));
+    if (!step) return;
+    state.currentId = step.locationId;
+    renderCurrent();
+    renderSetupSummary();
   }
 
   function pickupFormHtml(action, group) {
@@ -890,27 +1087,30 @@
   }
 
   function renderRoute() {
+    renderOnboard();
     const panel = $("#routePanel");
     if (!state.plan?.ok) {
       panel.innerHTML = '<div class="route-empty"><h2 id="routeTitle">等待规划</h2><p>填写当前位置和至少一段货物，即可生成装卸清单。</p></div>';
       return;
     }
     if (state.planStale) {
-      panel.innerHTML = '<div class="route-empty"><h2 id="routeTitle">路线待重新计算</h2><p>输入已修改。生成新路线后可继续使用装卸清单。</p></div>';
+      panel.innerHTML = '<div class="route-empty"><h2 id="routeTitle">路线待重新计算</h2><p>新路线将从当前位置出发，保留已装卸记录。</p></div>';
       return;
     }
     const plan = routeProgress();
     const allActions = plan.actions;
     const hasUnknownPickups = allActions.some((action) => action.shipment.pickupGroup);
-    const doneCount = allActions.filter((action) => state.done[action.id]).length;
-    const allDone = doneCount === allActions.length;
+    const previousCount = state.plan.recordedActions?.length || 0;
+    const doneCount = previousCount + allActions.filter((action) => state.done[action.id]).length;
+    const actionCount = previousCount + allActions.length;
+    const allDone = doneCount === actionCount;
     const activeStep = plan.steps.findIndex((step) => step.actions.some((action) => !state.done[action.id]));
     const nextAction = allActions.find((action) => !state.done[action.id]);
-    const progress = allActions.length ? Math.round((doneCount / allActions.length) * 100) : 0;
+    const progress = actionCount ? Math.round((doneCount / actionCount) * 100) : 0;
     panel.innerHTML = `<div class="route-head">
       <div class="route-head-top"><div><h2 id="routeTitle">${plan.mode === "all" ? "先取齐再送" : "边取边送"}路线</h2><p>${allDone ? "全部装卸已完成。" : nextAction ? `下一步：${escape(actionDescription(nextAction).title)}` : "等待执行。"}</p></div><button class="route-next" type="button" data-route-next ${allDone ? "disabled" : ""}>下一步</button></div>
       <div class="route-stats"><div><small>估算距离</small><strong title="${Math.round(plan.totalMeters / 1000).toLocaleString("zh-CN")} km">${escape(formatDistance(plan.totalMeters))}</strong></div><div><small>停靠点</small><strong>${plan.steps.length}</strong></div><div><small>合同货物</small><strong>${plan.totalScu} SCU</strong></div></div>
-      <div class="route-progress"><div class="route-progress-track"><span style="width:${progress}%"></span></div><b>${doneCount}/${allActions.length} · ${progress}%</b></div>
+      <div class="route-progress"><div class="route-progress-track"><span style="width:${progress}%"></span></div><b>${doneCount}/${actionCount} · ${progress}%</b></div>
       ${hasUnknownPickups ? '<p class="route-notice">分站货量待确认，按合同总量预留舱位。取齐后整单交付。</p>' : ""}
       ${plan.skippedActions.length ? `<p class="route-notice" role="status">已取齐，跳过 ${plan.skippedActions.length} 项取货动作。${plan.skippedStops.length ? `已略过停靠：${escape(plan.skippedStops.map((id) => locationLabel(locationById(id))).join("、"))}。` : ""}同站有其他任务时仍会停靠。</p>` : ""}
       ${[...plan.groups.values()].filter((group) => !group.pending && group.collected < group.total).map((group) =>
@@ -935,9 +1135,11 @@
           if (group && action.kind === "load") return pickupFormHtml(action, group);
           const description = actionDescription(action);
           const checked = Boolean(state.done[action.id]);
-          const blocked = group && group.collected < group.total && !checked;
+          const blocked = action.kind === "unload" && !checked &&
+            (group ? group.collected < group.total : !state.done[`load:${action.shipment.id}`]);
+          const lockedLoad = action.kind === "load" && state.done[`unload:${action.shipment.id}`];
           const amount = action.shipment.pickupGroup && action.kind === "load" ? "待确认" : `${action.shipment.scu} SCU`;
-          return `<div class="stop-action${checked ? " done" : ""}"><input type="checkbox" id="freight-action-${escape(action.id)}" data-action-id="${escape(action.id)}" ${checked ? "checked" : ""} ${blocked ? "disabled" : ""}><label for="freight-action-${escape(action.id)}"><span class="action-kind${action.kind === "unload" ? " drop" : ""}">${action.kind === "load" ? "装" : "卸"}</span><strong>${escape(description.title)}</strong><small>${escape(description.detail)}${blocked ? ` · 还差 ${group.total - group.collected} SCU` : ""}</small></label><span class="action-scu">${amount}</span></div>`;
+          return `<div class="stop-action${checked ? " done" : ""}"><input type="checkbox" id="freight-action-${escape(action.id)}" data-action-id="${escape(action.id)}" ${checked ? "checked" : ""} ${blocked || lockedLoad ? "disabled" : ""}><label for="freight-action-${escape(action.id)}"><span class="action-kind${action.kind === "unload" ? " drop" : ""}">${action.kind === "load" ? "装" : "卸"}</span><strong>${escape(description.title)}</strong><small>${escape(description.detail)}${blocked ? group ? ` · 还差 ${group.total - group.collected} SCU` : " · 待装货" : ""}</small></label><span class="action-scu">${amount}</span></div>`;
         }).join("")}</div>
       </details>`;
     }).join("")}</div>
@@ -979,18 +1181,55 @@
       pickupBoxes: {},
     };
     history = [];
-    routeComparison = null;
-    $("#routeComparison").hidden = true;
-    $("#routeComparison").innerHTML = "";
+    clearRouteComparison();
     renderAll();
     save();
-    planRoute(true);
+    planRoute();
   }
 
   $("#addFreightContract").addEventListener("click", addContract);
+  $("#importFreightPhotos").addEventListener("click", () => $("#freightPhotos").click());
+  $("#importFreightText").addEventListener("click", (event) => {
+    const form = $("#freightTextForm");
+    form.hidden = !form.hidden;
+    event.currentTarget.setAttribute("aria-expanded", String(!form.hidden));
+    if (!form.hidden) $("#freightContractText").focus();
+  });
+  $("#freightTextForm").addEventListener("submit", importContractText);
+  $("#freightContractText").addEventListener("input", () => {
+    $("#freightTextError").textContent = "";
+  });
+  $("#freightPhotos").addEventListener("change", (event) => {
+    const files = [...event.target.files];
+    event.target.value = "";
+    importPhotos(files);
+  });
+  $("#resetFreight").addEventListener("click", () => {
+    if (!confirm("确认清空全部货运信息？当前位置、载货量设置、合同、路线及装卸记录都会重置。")) return;
+    state = defaultState();
+    photoImportRevision += 1;
+    for (const { preview } of importDrafts.values()) {
+      if (preview) URL.revokeObjectURL(preview);
+    }
+    importDrafts.clear();
+    $("#freightTextForm").reset();
+    $("#freightTextForm").hidden = true;
+    $("#importFreightText").setAttribute("aria-expanded", "false");
+    $("#freightTextError").textContent = "";
+    $("#freightOcrStatus").textContent = "";
+    $("#freightOcrStatus").className = "planner-message freight-ocr-status";
+    history = [];
+    clearTimeout(toastTimer);
+    $("#freightToast").hidden = true;
+    $("#plannerInputs").open = true;
+    $("#tripSetup").open = true;
+    $("#tripSetupMessage").textContent = "";
+    markStale();
+    renderAll();
+  });
   $("#loadFreightExample").addEventListener("click", loadExample);
-  $("#compareFreightRoutes").addEventListener("click", compareRoutes);
-  $("#planFreightRoute").addEventListener("click", () => planRoute());
+  $("#compareFreightRoutes").addEventListener("click", () => calculateRoute(compareRoutes));
+  $("#planFreightRoute").addEventListener("click", () => calculateRoute(planRoute));
   $("#routeComparison").addEventListener("click", (event) => {
     const mode = event.target.closest("[data-use-route]")?.dataset.useRoute;
     const result = routeComparison?.[mode];
@@ -1032,7 +1271,8 @@
     const contract = findContract(contractCard?.dataset.contractId);
     if (!contract) return;
     const cargo = cargoCard ? findCargo(contract.id, cargoCard.dataset.cargoId) : null;
-    if (button.dataset.action === "remove-contract") removeContract(contract);
+    if (button.dataset.action === "confirm-import-contract" && importDrafts.has(contract.id)) confirmImportContract(contract, contractCard);
+    else if (button.dataset.action === "remove-contract") removeContract(contract);
     else if (button.dataset.action === "collapse-contract") {
       contract.collapsed = true;
       contractCard.querySelector("[data-contract-editor]").open = false;
@@ -1067,13 +1307,13 @@
     if (event.target.matches("[data-contract-name]")) {
       contract.name = event.target.value;
       contractFooterTotal(contractCard, contract);
-      markStale();
+      markStale(contract.id);
       return;
     }
     if (event.target.matches("[data-contract-scu]")) {
       contract.totalScu = Number(event.target.value);
       contractFooterTotal(contractCard, contract);
-      markStale();
+      markStale(contract.id);
       return;
     }
     const cargo = cargoCard ? findCargo(contract.id, cargoCard.dataset.cargoId) : null;
@@ -1084,7 +1324,7 @@
     }
     updateBoxUi(cargoCard, cargo);
     contractFooterTotal(contractCard, contract);
-    markStale();
+    markStale(contract.id);
   });
 
   $("#contractList").addEventListener("change", (event) => {
@@ -1092,8 +1332,8 @@
       const contract = findContract(event.target.closest(".contract-card").dataset.contractId);
       contract.totalOnly = event.target.value === "total";
       renderContracts();
-      markStale();
-      $$(".contract-card")[state.contracts.indexOf(contract)]?.querySelector("[data-quantity-mode]")?.focus();
+      markStale(contract.id);
+      $(`[data-contract-id="${CSS.escape(contract.id)}"] [data-quantity-mode]`)?.focus();
       return;
     }
     if (event.target.matches(".commodity-field input")) {
@@ -1180,7 +1420,7 @@
       const cargo = findCargo(field.dataset.contractId, field.dataset.cargoId);
       if (cargo) cargo[field.dataset.side] = "";
     }
-    markStale();
+    markStale(field.dataset.contractId);
     openLocationResults(event.target, event.target.value);
   });
 
@@ -1209,6 +1449,14 @@
   });
 
   document.addEventListener("click", (event) => {
+    const clear = event.target.closest(".field-clear");
+    if (clear) {
+      const input = $("input", clear.closest(".location-control"));
+      input.value = "";
+      input.focus({ preventScroll: true });
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      return;
+    }
     const commodityField = event.target.closest(".commodity-field");
     if (commodityField) {
       const input = $("input", commodityField);
@@ -1307,9 +1555,9 @@
       }
       state.done[actionId] = true;
       state.pickupBoxes[actionId] = boxes;
+      recordStop(actionId);
     }
-    save();
-    renderRoute();
+    refreshProgress();
   });
 
   $("#routePanel").addEventListener("change", (event) => {
@@ -1328,15 +1576,22 @@
     const actionId = input.dataset.actionId;
     if (input.checked) {
       state.done[actionId] = true;
+      recordStop(actionId);
       const action = state.plan?.actions.find((item) => item.id === actionId);
       history.push(actionId);
       showToast(action ? `${action.kind === "load" ? "装货" : "卸货"}已记录：${action.shipment.commodity}` : "已记录", actionId);
     } else {
       delete state.done[actionId];
     }
+    refreshProgress();
+  });
+
+  function refreshProgress() {
+    clearRouteComparison();
+    renderContracts();
     save();
     renderRoute();
-  });
+  }
 
   $("#routePanel").addEventListener("click", (event) => {
     const removeGroup = event.target.closest('[data-remove-pickup-group]');
@@ -1382,21 +1637,26 @@
     }
     if (event.target.closest("[data-reset-progress]")) {
       if (!Object.keys(state.done).length) return;
-      if (!confirm("清空本趟的打勾和取货箱数记录？路线将恢复原来的停靠点。")) return;
+      if (!confirm("清空本趟的打勾和取货箱数记录？如果已按进度重算过路线，需要重新生成。")) return;
       state.done = {};
       state.pickupBoxes = {};
       history = [];
-      save();
-      renderRoute();
+      if (state.plan.recordedActions?.length) {
+        state.plan = null;
+        state.planStale = false;
+        $("#plannerInputs").open = true;
+      }
+      refreshProgress();
     }
   });
 
   $("#freightToast").addEventListener("click", (event) => {
     const button = event.target.closest("[data-undo-action]");
     if (!button) return;
+    const action = state.plan?.actions.find(item => item.id === button.dataset.undoAction);
+    if (action?.kind === "load" && state.done[`unload:${action.shipment.id}`]) return;
     delete state.done[button.dataset.undoAction];
-    save();
-    renderRoute();
+    refreshProgress();
     $("#freightToast").hidden = true;
   });
 
