@@ -60,7 +60,12 @@ details[open]>summary>.disclosure-label::before{content:"收起"}
 .section-heading h2{margin:0 0 8px;font-size:16px;white-space:nowrap}
 .compact-button{min-height:44px;padding:0 15px;font-size:13px;white-space:nowrap}
 .contract-list{display:grid;gap:8px}
-.contract-add-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.contract-add-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.contract-add-actions button{padding-inline:4px}
+.freight-text-form{display:grid;justify-items:start;gap:8px;margin-top:8px;padding:12px}
+.freight-text-form[hidden]{display:none}
+.freight-text-form label{color:var(--muted);font-size:12px}
+.freight-text-form textarea{box-sizing:border-box;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--input-bg);color:var(--text);font:inherit;font-size:16px;resize:vertical}
 .freight-ocr-status{margin-top:8px}
 .ocr-draft-head,.ocr-draft-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px}
 .ocr-draft-head small,.ocr-draft-text{color:var(--muted);font-size:12px;overflow-wrap:anywhere}

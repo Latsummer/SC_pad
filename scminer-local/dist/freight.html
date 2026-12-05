@@ -6,7 +6,7 @@
 <meta name="description" content="星际公民多合同货运路线规划与装卸执行清单">
 <title>货运规划 · 星航助手</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon.svg?v=xinghang-2">
-<link rel="stylesheet" href="styles.css?v=f187db5470cf"><link rel="stylesheet" href="freight.css?v=cd7476ccea3b">
+<link rel="stylesheet" href="styles.css?v=f187db5470cf"><link rel="stylesheet" href="freight.css?v=2d5f5edc6f31">
 <script src="site-config.js?v=4972743ebf52"></script><script src="theme.js?v=7c30c0eee6dd"></script>
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=xinghang-2"><meta name="apple-mobile-web-app-title" content="星航助手">
 </head>
@@ -60,8 +60,15 @@
 <div class="contract-add-actions">
 <button id="addFreightContract" class="secondary-button compact-button" type="button">＋ 添加合同</button>
 <button id="importFreightPhotos" class="secondary-button compact-button" type="button">从照片导入</button>
+<button id="importFreightText" class="secondary-button compact-button" type="button" aria-expanded="false" aria-controls="freightTextForm">粘贴合同文字</button>
 <input id="freightPhotos" type="file" accept="image/*,.heic,.heif" multiple hidden>
 </div>
+<form id="freightTextForm" class="freight-text-form panel" hidden>
+<label for="freightContractText">合同「首要目标」文字</label>
+<textarea id="freightContractText" rows="4" required placeholder="粘贴或输入目标文字，包含货量（如 0/14 SCU）、货物和取送地点。"></textarea>
+<p id="freightTextError" class="planner-message error" role="status"></p>
+<button class="secondary-button compact-button" type="submit">解析为草稿</button>
+</form>
 <p id="freightOcrStatus" class="planner-message freight-ocr-status" role="status"></p>
 <section class="route-actions panel" aria-labelledby="routeActionsTitle">
 <div class="route-actions-head">
@@ -107,5 +114,5 @@
 </details>
 </main></div>
 <div id="freightToast" class="freight-toast" role="status" aria-live="polite" hidden></div>
-<script src="freight-data.js?v=f2d17e73aa9e"></script><script src="freight-core.js?v=2452620adf32"></script><script src="freight-ocr.js?v=344e5648e5d3"></script><script src="freight.js?v=d83b99a9690d"></script><script>if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));</script>
+<script src="freight-data.js?v=f2d17e73aa9e"></script><script src="freight-core.js?v=2452620adf32"></script><script src="freight-ocr.js?v=344e5648e5d3"></script><script src="freight.js?v=b27692184b69"></script><script>if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));</script>
 </body></html>

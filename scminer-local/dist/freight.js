@@ -87,7 +87,7 @@
   let toastTimer = 0;
   let history = [];
   let routeComparison = null;
-  const photoDrafts = new Map();
+  const importDrafts = new Map();
   let photoImportRevision = 0;
 
   function uid() {
@@ -333,7 +333,7 @@
   }
 
   function findContract(id) {
-    return photoDrafts.get(id)?.contract || state.contracts.find((contract) => contract.id === id);
+    return importDrafts.get(id)?.contract || state.contracts.find((contract) => contract.id === id);
   }
 
   function findCargo(contractId, cargoId) {
@@ -453,21 +453,21 @@
   function renderContracts() {
     const confirmed = state.contracts.length
       ? state.contracts.map(contractCardHtml).join("")
-      : photoDrafts.size ? "" : '<div class="contract-empty"><strong>当前没有合同</strong><p>点击“添加合同”录入下一份货运任务。</p></div>';
-    const drafts = [...photoDrafts.values()].map(({ contract }, index) =>
+      : importDrafts.size ? "" : '<div class="contract-empty"><strong>当前没有合同</strong><p>点击“添加合同”录入下一份货运任务。</p></div>';
+    const drafts = [...importDrafts.values()].map(({ contract }, index) =>
       contractCardHtml(contract, state.contracts.length + index)).join("");
     $("#contractList").innerHTML = confirmed + drafts;
-    for (const { contract, filename, text, preview } of photoDrafts.values()) {
+    for (const { contract, source, text, preview } of importDrafts.values()) {
       const card = $(`[data-contract-id="${CSS.escape(contract.id)}"]`, $("#contractList"));
-      card.insertAdjacentHTML("afterbegin", `<div class="ocr-draft-head"><strong>待确认</strong><small>${escape(filename)}</small></div>`);
+      card.insertAdjacentHTML("afterbegin", `<div class="ocr-draft-head"><strong>待确认</strong><small>${escape(source)}</small></div>`);
       card.insertAdjacentHTML("beforeend", `
-        <details class="ocr-draft-text"><summary>原图与识别文字</summary>
-          <img src="${escape(preview)}" alt="${escape(filename)}" loading="lazy">
+        <details class="ocr-draft-text"><summary>${preview ? "原图与识别文字" : "查看输入原文"}</summary>
+          ${preview ? `<img src="${escape(preview)}" alt="${escape(source)}" loading="lazy">` : ""}
           <pre>${escape(text || "未识别到文字")}</pre>
         </details>
         <div class="ocr-draft-actions">
           <p class="planner-message error" data-ocr-error role="status"></p>
-          <button class="mini-action" type="button" data-action="confirm-photo-contract">确认加入行程</button>
+          <button class="mini-action" type="button" data-action="confirm-import-contract">确认加入行程</button>
         </div>`);
     }
   }
@@ -507,7 +507,7 @@
   }
 
   function markStale(contractId) {
-    if (photoDrafts.has(contractId)) return;
+    if (importDrafts.has(contractId)) return;
     clearRouteComparison();
     const message = $("#plannerMessage");
     message.textContent = "";
@@ -706,10 +706,10 @@
   }
 
   function removeContract(contract) {
-    const draft = photoDrafts.get(contract.id);
+    const draft = importDrafts.get(contract.id);
     if (draft) {
-      URL.revokeObjectURL(draft.preview);
-      photoDrafts.delete(contract.id);
+      if (draft.preview) URL.revokeObjectURL(draft.preview);
+      importDrafts.delete(contract.id);
       renderContracts();
       return;
     }
@@ -819,7 +819,7 @@
     }
     if (revision !== photoImportRevision) return;
     for (const { contract, filename, preview, text } of drafts) {
-      photoDrafts.set(contract.id, { contract, filename, text, preview: URL.createObjectURL(preview) });
+      importDrafts.set(contract.id, { contract, source: filename, text, preview: URL.createObjectURL(preview) });
     }
     status.className = `planner-message freight-ocr-status ${failures.length ? "error" : "success"}`;
     status.textContent = [
@@ -833,15 +833,43 @@
     }
   }
 
-  function confirmPhotoContract(contract, card) {
+  function importContractText(event) {
+    event.preventDefault();
+    const input = $("#freightContractText");
+    const error = $("#freightTextError");
+    const text = input.value.trim();
+    const draft = window.FreightOcr.parse(text, DATA);
+    if (!draft) {
+      error.textContent = "没找到可解析的货运目标，请粘贴包含货量（例如 0/14 SCU）的完整目标。";
+      return;
+    }
+    const contract = newContract(draft);
+    importDrafts.set(contract.id, { contract, source: "合同文字", text });
+    event.currentTarget.reset();
+    error.textContent = "";
+    event.currentTarget.hidden = true;
+    $("#importFreightText").setAttribute("aria-expanded", "false");
+    const status = $("#freightOcrStatus");
+    if (!$("#importFreightPhotos").disabled) {
+      status.className = "planner-message freight-ocr-status success";
+      status.textContent = "已生成草稿，请核对后加入行程。";
+    }
+    renderContracts();
+    const summary = $(`[data-contract-id="${CSS.escape(contract.id)}"] summary`, $("#contractList"));
+    summary.focus({ preventScroll: true });
+    summary.scrollIntoView({ block: "start" });
+  }
+
+  function confirmImportContract(contract, card) {
     const { errors, shipments } = validateAndBuildShipments(contract);
     const issue = errors[0] || (shipments.some(line => line.commodity === "未命名货物") ? "请核对并填写货物名称。" : "");
     if (issue) {
       $("[data-ocr-error]", card).textContent = issue;
       return;
     }
-    URL.revokeObjectURL(photoDrafts.get(contract.id).preview);
-    photoDrafts.delete(contract.id);
+    const { preview } = importDrafts.get(contract.id);
+    if (preview) URL.revokeObjectURL(preview);
+    importDrafts.delete(contract.id);
     contract.collapsed = true;
     const [existing] = state.contracts;
     if (state.contracts.length === 1 && !state.plan && !existing.name && !existing.commodity &&
@@ -852,8 +880,8 @@
     state.contracts.push(contract);
     renderContracts();
     markStale();
-    $("#freightOcrStatus").textContent = photoDrafts.size
-      ? `合同已加入行程，还有 ${photoDrafts.size} 份草稿待确认。`
+    $("#freightOcrStatus").textContent = importDrafts.size
+      ? `合同已加入行程，还有 ${importDrafts.size} 份草稿待确认。`
       : "合同已加入行程，可以重新计算路线。";
     $(`[data-contract-id="${CSS.escape(contract.id)}"] summary`, $("#contractList"))?.focus();
   }
@@ -1161,6 +1189,16 @@
 
   $("#addFreightContract").addEventListener("click", addContract);
   $("#importFreightPhotos").addEventListener("click", () => $("#freightPhotos").click());
+  $("#importFreightText").addEventListener("click", (event) => {
+    const form = $("#freightTextForm");
+    form.hidden = !form.hidden;
+    event.currentTarget.setAttribute("aria-expanded", String(!form.hidden));
+    if (!form.hidden) $("#freightContractText").focus();
+  });
+  $("#freightTextForm").addEventListener("submit", importContractText);
+  $("#freightContractText").addEventListener("input", () => {
+    $("#freightTextError").textContent = "";
+  });
   $("#freightPhotos").addEventListener("change", (event) => {
     const files = [...event.target.files];
     event.target.value = "";
@@ -1170,8 +1208,14 @@
     if (!confirm("确认清空全部货运信息？当前位置、载货量设置、合同、路线及装卸记录都会重置。")) return;
     state = defaultState();
     photoImportRevision += 1;
-    for (const draft of photoDrafts.values()) URL.revokeObjectURL(draft.preview);
-    photoDrafts.clear();
+    for (const { preview } of importDrafts.values()) {
+      if (preview) URL.revokeObjectURL(preview);
+    }
+    importDrafts.clear();
+    $("#freightTextForm").reset();
+    $("#freightTextForm").hidden = true;
+    $("#importFreightText").setAttribute("aria-expanded", "false");
+    $("#freightTextError").textContent = "";
     $("#freightOcrStatus").textContent = "";
     $("#freightOcrStatus").className = "planner-message freight-ocr-status";
     history = [];
@@ -1227,7 +1271,7 @@
     const contract = findContract(contractCard?.dataset.contractId);
     if (!contract) return;
     const cargo = cargoCard ? findCargo(contract.id, cargoCard.dataset.cargoId) : null;
-    if (button.dataset.action === "confirm-photo-contract" && photoDrafts.has(contract.id)) confirmPhotoContract(contract, contractCard);
+    if (button.dataset.action === "confirm-import-contract" && importDrafts.has(contract.id)) confirmImportContract(contract, contractCard);
     else if (button.dataset.action === "remove-contract") removeContract(contract);
     else if (button.dataset.action === "collapse-contract") {
       contract.collapsed = true;
