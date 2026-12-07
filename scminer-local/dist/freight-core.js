@@ -363,6 +363,14 @@
         group.scu += shipment.scu;
         groups.set(shipment.pickupGroup, group);
       });
+      const deliveryBatches = new Map();
+      shipments.forEach((shipment, index) => {
+        const key = JSON.stringify([shipment.to, shipment.pickupGroup || shipment.contractId || shipment.id]);
+        deliveryBatches.set(key, (deliveryBatches.get(key) || 0) | (1 << index));
+      });
+      for (const stop of stops) {
+        stop.deliveryBatches = [...deliveryBatches.values()].filter(mask => mask & stop.destinationMask);
+      }
       function unloadable(mask, collected) {
         for (const group of groups.values()) {
           if ((collected & group.mask) !== group.mask) mask &= ~group.mask;
@@ -411,7 +419,7 @@
       const startScu = reservedScu(loaded);
       if (startScu > capacity) return fail(`当前位置一次装货需要 ${startScu} SCU，超过载货量 ${capacity} SCU。`);
       const memo = new Map();
-      const finished = { cost: 0 };
+      const finished = { cost: 0, partialStops: 0 };
       function search(loadedMask, deliveredMask, currentNode) {
         if (deliveredMask === full) return finished;
         const key = ((full + 1) * loadedMask + deliveredMask) * (stops.length + 1) + currentNode;
@@ -427,7 +435,7 @@
           const unloadMask = unloadable(stop.destinationMask & loadedMask, loadedMask);
           const loadMask = stop.originMask & ~(loadedMask | deliveredMask);
           if (!unloadMask && !loadMask) continue;
-          const sameStopUnloadMask = loadMask & stop.destinationMask;
+          const sameStopUnloadMask = unloadable(loadMask & stop.destinationMask, loadedMask | loadMask);
           const nextLoaded = ((loadedMask & ~unloadMask) | loadMask) & ~sameStopUnloadMask;
           const nextDelivered = deliveredMask | unloadMask | sameStopUnloadMask;
           const nextScu = reservedScu(nextLoaded);
@@ -441,7 +449,14 @@
           );
           if (!tail) continue;
           const cost = distance + tail.cost;
-          if (!best || cost < best.cost) best = { cost, stop, unloadMask, loadMask, sameStopUnloadMask, nextScu, tail };
+          const partial = stop.deliveryBatches.some(mask => {
+            const collected = loadedMask & mask;
+            return collected && collected !== (mask & ~deliveredMask);
+          });
+          const partialStops = Number(partial) + tail.partialStops;
+          if (!best || partialStops < best.partialStops || (partialStops === best.partialStops && cost < best.cost)) {
+            best = { cost, partialStops, stop, unloadMask, loadMask, sameStopUnloadMask, nextScu, tail };
+          }
         }
         memo.set(key, best);
         return best;
@@ -487,6 +502,7 @@
         totalMeters: finalized.totalMeters,
         totalScu: shipments.reduce((sum, shipment) => sum + shipment.scu, 0),
         crossSystem: finalized.crossSystem,
+        partialStops: result.partialStops,
       };
     }
 

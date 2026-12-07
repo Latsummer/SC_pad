@@ -1,4 +1,4 @@
-const CACHE_NAME = "xinghang-assistant-92f6476748226c45";
+const CACHE_NAME = "xinghang-assistant-381f9606ae8febd5";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -10,7 +10,7 @@ const APP_SHELL = [
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/apple-touch-icon.png?v=xinghang-2",
-  "./site-config.js?v=4972743ebf52",
+  "./site-config.js?v=26caf199d583",
   "./missions/index.json?v=43a27b58ba80",
   "./missions/blueprint-sources.json?v=539ebccc19c1",
   "./missions/blueprint-source-names.json?v=e9e49f2a0222",
@@ -27,10 +27,10 @@ const APP_SHELL = [
   "./blueprint-quality.js?v=ce7e6394a32a",
   "./blueprints.js?v=b0d582f21906",
   "./freight-data.js?v=f2d17e73aa9e",
-  "./freight-core.js?v=2452620adf32",
+  "./freight-core.js?v=74de3aff6e2e",
   "./freight-ocr.js?v=344e5648e5d3",
-  "./freight.js?v=0341051b014f",
-  "./freight.css?v=539818712056"
+  "./freight.js?v=fc11682d9bb6",
+  "./freight.css?v=670369772e20"
 ];
 
 self.addEventListener("install", (event) => {

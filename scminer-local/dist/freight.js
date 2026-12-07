@@ -489,7 +489,7 @@
   }
 
   function renderAll() {
-    $("#freightVersion").textContent = `${DATA.positions_version} · ${PICK_LOCATIONS.length} 个地点 · ${COMMODITIES.length} 种货物`;
+    $("#freightVersion").textContent = `${window.XINGHANG_CONFIG.gameVersion} · ${PICK_LOCATIONS.length} 个地点 · ${COMMODITIES.length} 种货物`;
     $("#freightCapacity").value = state.capacity;
     const modeInput = $(`input[name="freightMode"][value="${state.mode}"]`);
     if (modeInput) modeInput.checked = true;
@@ -553,6 +553,7 @@
       ? matches.map((location) => `<button class="location-option" type="button" role="option" data-pick-location="${escape(location.id)}"><strong>${escape(locationLabel(location))}</strong><em>${escape(locationSystem(location))}</em><small>${escape(location.type === "LandingZone" ? "城市 / 着陆区" : location.type === "Manmade" || location.type === "Manmade_VisibleOnInteraction" ? "空间站 / 设施" : location.type)}${location.qt ? "" : " · 非量子直航点"}</small></button>`).join("")
       : '<div class="location-empty">没有匹配的地点。可输入任务里的英文原名，例如 Everus Harbor。</div>';
     results.hidden = false;
+    results.scrollTop = 0;
     input.setAttribute("aria-expanded", "true");
   }
 
@@ -966,7 +967,7 @@
     message.className = "planner-message success";
     message.textContent = `已找到 ${result.steps.length} 个停靠点的路线。`;
     save();
-    renderRoute();
+    renderRoute({ reveal: true });
     $("#plannerInputs").open = false;
     $("#routePanel").scrollIntoView({ behavior: "instant", block: "start" });
   }
@@ -1044,15 +1045,43 @@
     return [...items.values()].filter(item => item.scu > 0);
   }
 
-  function cargoPlacementHtml(shipment, onboard) {
+  function cargoDeliveryKey(shipment) {
+    return JSON.stringify([shipment.to, shipment.pickupGroup || shipment.contractId || shipment.id]);
+  }
+
+  function readyDeliveryStops(plan) {
+    const stops = new Map();
+    if (!plan || state.planStale) return stops;
+    const pending = new Set(plan.actions
+      .filter(action => action.kind === "load" && !state.done[action.id])
+      .map(action => cargoDeliveryKey(action.shipment)));
+    for (const step of plan.steps) {
+      for (const action of step.actions) {
+        if (action.kind !== "unload" || state.done[action.id]) continue;
+        const key = cargoDeliveryKey(action.shipment);
+        const group = plan.groups.get(action.shipment.pickupGroup);
+        if (pending.has(key) || (group && group.collected < group.total)) continue;
+        stops.set(key, stops.has(key) && stops.get(key) !== step ? null : step);
+      }
+    }
+    return stops;
+  }
+
+  function cargoPlacementHtml(shipment, onboard, deliveryStops) {
     const commodity = normalize(canonicalCommodity(shipment.commodity));
     if (!commodity || shipment.commodity === "未命名货物" || !shipment.to) return "";
     const together = new Set();
     const separate = new Set();
+    const key = cargoDeliveryKey(shipment);
+    const deliveryStop = deliveryStops.get(key);
     for (const { shipment: loaded } of onboard) {
       if (loaded === shipment || !loaded.to || normalize(canonicalCommodity(loaded.commodity)) !== commodity) continue;
-      if (loaded.to === shipment.to) together.add(loaded.contractName);
-      else separate.add(`${loaded.contractName}（${locationLabel(locationById(loaded.to))}）`);
+      const loadedKey = cargoDeliveryKey(loaded);
+      if ((shipment.pickupGroup && loadedKey === key) || (deliveryStop && deliveryStops.get(loadedKey) === deliveryStop)) {
+        together.add(loaded.contractName);
+      } else {
+        separate.add(`${loaded.contractName}（${locationLabel(locationById(loaded.to))}）`);
+      }
     }
     return [
       separate.size ? `<small class="cargo-placement separate">需要区分 · 与 ${escape([...separate].join("、"))} 分开放</small>` : "",
@@ -1060,12 +1089,12 @@
     ].join("");
   }
 
-  function renderOnboard(onboard) {
+  function renderOnboard(onboard = onboardCargo(), deliveryStops = readyDeliveryStops(state.plan?.ok && !state.planStale ? routeProgress() : null)) {
     const total = onboard.reduce((sum, item) => sum + item.scu, 0);
     $("#freightOnboard").innerHTML = `<p>当前位置 · ${escape(locationLabel(locationById(state.currentId)) || "未设置")}</p>
       <p>船上货物 · <strong>${total} / ${state.capacity} SCU</strong></p>
       ${onboard.length ? `<ul>${onboard.map(({ shipment, scu }) =>
-        `<li>${escape(shipment.contractName)} · ${escape(shipment.commodity)} · ${scu} SCU · ${escape(locationLabel(locationById(shipment.to)))}${cargoPlacementHtml(shipment, onboard)}</li>`).join("")}</ul>` : ""}`;
+        `<li>${escape(shipment.contractName)} · ${escape(shipment.commodity)} · ${scu} SCU · ${escape(locationLabel(locationById(shipment.to)))}${cargoPlacementHtml(shipment, onboard, deliveryStops)}</li>`).join("")}</ul>` : ""}`;
   }
 
   function recordStop(actionId) {
@@ -1107,10 +1136,14 @@
     </form>`;
   }
 
-  function renderRoute() {
+  function renderRoute({ reveal = false } = {}) {
     const onboard = onboardCargo();
-    renderOnboard(onboard);
+    const plan = state.plan?.ok && !state.planStale ? routeProgress() : null;
+    const deliveryStops = readyDeliveryStops(plan);
+    renderOnboard(onboard, deliveryStops);
     const panel = $("#routePanel");
+    const previousProgress = $(".route-progress-track span", panel)?.style.getPropertyValue("--progress");
+    panel.classList.toggle("route-enter", reveal);
     if (!state.plan?.ok) {
       panel.innerHTML = '<div class="route-empty"><h2 id="routeTitle">等待规划</h2><p>填写当前位置和至少一段货物，即可生成装卸清单。</p></div>';
       return;
@@ -1119,7 +1152,6 @@
       panel.innerHTML = '<div class="route-empty"><h2 id="routeTitle">路线待重新计算</h2><p>新路线将从当前位置出发，保留已装卸记录。</p></div>';
       return;
     }
-    const plan = routeProgress();
     const allActions = plan.actions;
     const hasUnknownPickups = allActions.some((action) => action.shipment.pickupGroup);
     const previousCount = state.plan.recordedActions?.length || 0;
@@ -1129,11 +1161,14 @@
     const activeStep = plan.steps.findIndex((step) => step.actions.some((action) => !state.done[action.id]));
     const nextAction = allActions.find((action) => !state.done[action.id]);
     const progress = actionCount ? Math.round((doneCount / actionCount) * 100) : 0;
+    const fraction = progress / 100;
+    const progressChanged = !reveal && previousProgress && Number(previousProgress) !== fraction;
     panel.innerHTML = `<div class="route-head">
       <div class="route-head-top"><div><h2 id="routeTitle">${plan.mode === "all" ? "先取齐再送" : "边取边送"}路线</h2><p>${allDone ? "全部装卸已完成。" : nextAction ? `下一步：${escape(actionDescription(nextAction).title)}` : "等待执行。"}</p></div><button class="route-next" type="button" data-route-next ${allDone ? "disabled" : ""}>下一步</button></div>
       <div class="route-stats"><div><small>估算距离</small><strong title="${Math.round(plan.totalMeters / 1000).toLocaleString("zh-CN")} km">${escape(formatDistance(plan.totalMeters))}</strong></div><div><small>停靠点</small><strong>${plan.steps.length}</strong></div><div><small>合同货物</small><strong>${plan.totalScu} SCU</strong></div></div>
-      <div class="route-progress"><div class="route-progress-track"><span style="width:${progress}%"></span></div><b>${doneCount}/${actionCount} · ${progress}%</b></div>
+      <div class="route-progress"><div class="route-progress-track"><span style="--progress:${fraction};--previous-progress:${Number(previousProgress) || 0}" ${progressChanged ? "data-progress-changed" : ""}></span></div><b>${doneCount}/${actionCount} · ${progress}%</b></div>
       ${hasUnknownPickups ? '<p class="route-notice">分站货量待确认，按合同总量预留舱位。取齐后整单交付。</p>' : ""}
+      ${plan.partialStops ? '<p class="route-notice">这条路线仍有停靠点会在同站合同取齐前到达。请按合同分放，只交付已取齐的合同。</p>' : ""}
       ${plan.skippedActions.length ? `<p class="route-notice" role="status">已取齐，跳过 ${plan.skippedActions.length} 项取货动作。${plan.skippedStops.length ? `已略过停靠：${escape(plan.skippedStops.map((id) => locationLabel(locationById(id))).join("、"))}。` : ""}同站有其他任务时仍会停靠。</p>` : ""}
       ${[...plan.groups.values()].filter((group) => !group.pending && group.collected < group.total).map((group) =>
         `<p class="route-stale" role="status">${escape(group.name)}还差 ${group.total - group.collected} SCU。请核对各取货站的箱数或游戏合同，核实前无法在清单上确认交付。</p>`).join("")}
@@ -1155,7 +1190,7 @@
         <div class="stop-actions">${step.actions.map((action) => {
           const group = plan.groups.get(action.shipment.pickupGroup);
           const placement = action.kind === "load" && !state.done[action.id]
-            ? cargoPlacementHtml(action.shipment, onboard) : "";
+            ? cargoPlacementHtml(action.shipment, onboard, deliveryStops) : "";
           if (group && action.kind === "load") return pickupFormHtml(action, group, placement);
           const description = actionDescription(action);
           const checked = Boolean(state.done[action.id]);
@@ -1449,7 +1484,7 @@
   });
 
   document.addEventListener("keydown", (event) => {
-    if (!event.target.matches(".location-input")) return;
+    if (!event.target.matches(".location-input") || event.isComposing || event.keyCode === 229) return;
     const field = event.target.closest(".freight-location");
     const results = field.querySelector(".location-results");
     if (event.key === "Escape") {
@@ -1461,6 +1496,12 @@
         event.preventDefault();
         bindLocationPick(field, first.dataset.pickLocation);
       }
+    }
+  });
+
+  document.addEventListener("compositionend", (event) => {
+    if (event.target.matches(".location-input") && document.activeElement === event.target) {
+      openLocationResults(event.target, event.target.value);
     }
   });
 
@@ -1654,9 +1695,10 @@
       if (!action) return;
       const details = action.closest(".route-stop");
       if (details) details.open = true;
-      (action.closest(".stop-action") || action).scrollIntoView({ behavior: "smooth", block: "center" });
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      (action.closest(".stop-action") || action).scrollIntoView({ behavior: reduceMotion ? "instant" : "smooth", block: "center" });
       const focusTarget = action.querySelector("input:enabled, select:enabled") || action;
-      setTimeout(() => (focusTarget.disabled ? details?.querySelector("summary") : focusTarget)?.focus({ preventScroll: true }), 180);
+      setTimeout(() => (focusTarget.disabled ? details?.querySelector("summary") : focusTarget)?.focus({ preventScroll: true }), reduceMotion ? 0 : 180);
       return;
     }
     if (event.target.closest("[data-reset-progress]")) {
