@@ -44,7 +44,7 @@ details[open]>summary>.disclosure-label::before{content:"收起"}
 
 .freight-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,.82fr);gap:20px;align-items:start}
 .freight-layout:has(.planner-inputs:not([open])){grid-template-columns:1fr}
-.planner-inputs{min-width:0}
+.planner-inputs{min-width:0;background:var(--surface)}
 .freight-execution{grid-column:1/-1;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:8px 12px;color:var(--muted);font-size:12px;min-width:0}
 .freight-execution p{margin:4px 0;overflow-wrap:anywhere}
 .freight-execution ul{margin:4px 0;padding-inline-start:20px}
@@ -52,10 +52,15 @@ details[open]>summary>.disclosure-label::before{content:"收起"}
 @media(width > 960px){
  .freight-layout:has(.planner-inputs[open]) .freight-execution{grid-row:1}
 }
-.planner-inputs-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:8px 12px;cursor:pointer;list-style:none}
+.planner-inputs-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:10px 12px;cursor:pointer;list-style:none}
 .planner-inputs-summary::-webkit-details-marker{display:none}
-.planner-inputs-summary strong{font-size:14px;font-weight:600}
-.planner-inputs[open]>.planner-inputs-summary{margin-bottom:8px}
+.planner-inputs-heading{display:grid;gap:3px;min-width:0}
+.planner-inputs-heading strong{font-size:15px;font-weight:600}
+.planner-inputs-heading small{color:var(--muted);font-size:11px;line-height:1.5}
+.planner-inputs-summary>.disclosure-label::before{content:"展开全部"}
+.planner-inputs[open]>.planner-inputs-summary>.disclosure-label::before{content:"收起全部"}
+.planner-inputs-body{display:grid;gap:14px;padding:12px;border-top:1px solid var(--line)}
+.planner-inputs-body>.route-actions{margin-top:0}
 .contracts-column{min-width:0}
 .section-heading h2{margin:0 0 8px;font-size:16px;white-space:nowrap}
 .compact-button{min-height:44px;padding:0 15px;font-size:13px;white-space:nowrap}
@@ -149,7 +154,7 @@ details[open]>summary>.disclosure-label::before{content:"收起"}
 .location-control{position:relative;display:flex;align-items:center}
 .location-input{width:100%;min-height:44px;padding:9px 34px 9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--input-bg);color:var(--text);font-size:13px;text-overflow:ellipsis}
 .location-input::placeholder{color:var(--muted)}
-.freight-chevron{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round;transition:transform 160ms ease}
+.freight-chevron{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round;transition:transform var(--freight-reveal,200ms) var(--freight-ease,ease-out)}
 .location-control>.freight-chevron{position:absolute;right:12px;color:var(--muted);pointer-events:none}
 .location-control:has(.location-input[aria-expanded="true"])>.freight-chevron{transform:rotate(180deg);color:var(--cyan)}
 .location-results{position:absolute;z-index:25;top:calc(100% + 5px);left:0;right:0;max-height:330px;overflow:auto;padding:5px;border:1px solid var(--line-bright);border-radius:8px;background:var(--popup-bg);box-shadow:0 16px 40px #0008}
@@ -193,7 +198,7 @@ details[open]>summary>.disclosure-label::before{content:"收起"}
 .route-stats div:first-child strong{color:var(--gold)}
 .route-progress{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;margin-top:12px}
 .route-progress-track{height:5px;border-radius:99px;background:var(--surface-3);overflow:hidden}
-.route-progress-track span{display:block;height:100%;background:var(--cyan);border-radius:inherit;transition:width .2s ease}
+.route-progress-track span{display:block;height:100%;background:var(--cyan);border-radius:inherit;transform-origin:left;transform:scaleX(var(--progress))}
 .route-progress b{color:var(--muted);font:11px var(--mono);white-space:nowrap}
 .route-notice{margin:12px 0 0;padding:9px 10px;border-left:2px solid var(--gold);background:color-mix(in srgb,var(--gold) 8%,transparent);color:var(--gold);font-size:10px;line-height:1.6}
 .route-stale{margin:12px 0 0;padding:9px 10px;border-left:2px solid var(--danger);background:color-mix(in srgb,var(--danger) 8%,transparent);color:var(--danger);font-size:10px;line-height:1.6}
@@ -305,7 +310,23 @@ small.cargo-placement.separate{color:var(--gold)}
 @media(max-width:520px){
  .route-stats strong{font-size:13px;white-space:normal;line-height:1.4}
 }
+@media(prefers-reduced-motion:no-preference){
+ .planner-inputs[open]>.planner-inputs-body,
+ .trip-setup[open]>.trip-setup-body,
+ .location-results:not([hidden]),
+ .freight-text-form:not([hidden]),
+ .route-comparison:not([hidden]),
+ .route-column.route-enter>.route-head{animation:freight-reveal var(--freight-reveal) var(--freight-ease)}
+ .freight-toast:not([hidden]){animation:freight-toast-reveal 200ms cubic-bezier(.2,.75,.25,1)}
+ .route-progress-track span[data-progress-changed]{animation:freight-progress 260ms var(--freight-ease)}
+ .freight-layout :is(.primary-button,.secondary-button,.route-next):enabled{transition:transform var(--freight-feedback) var(--freight-ease),background-color var(--freight-feedback) var(--freight-ease),border-color var(--freight-feedback) var(--freight-ease)}
+ .freight-layout :is(.primary-button,.secondary-button,.route-next):enabled:active{transform:scale(.985)}
+}
+@keyframes freight-reveal{from{opacity:.45;transform:translateY(-4px)}}
+@keyframes freight-toast-reveal{from{opacity:0;transform:translate(-50%,5px)}}
+@keyframes freight-progress{from{transform:scaleX(var(--previous-progress))}}
 @media(prefers-reduced-motion:reduce){
- .route-progress-track span,.freight-chevron{transition:none}
+ .freight-chevron{transition:none}
  .planner-message.loading::before{animation:none}
 }
+.freight-layout{--freight-ease:cubic-bezier(.2,.75,.25,1);--freight-feedback:120ms;--freight-reveal:200ms}

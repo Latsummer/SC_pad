@@ -6,8 +6,8 @@
 <meta name="description" content="星际公民多合同货运路线规划与装卸执行清单">
 <title>货运规划 · 星航助手</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon.svg?v=xinghang-2">
-<link rel="stylesheet" href="styles.css?v=f187db5470cf"><link rel="stylesheet" href="freight.css?v=539818712056">
-<script src="site-config.js?v=4972743ebf52"></script><script src="theme.js?v=7c30c0eee6dd"></script>
+<link rel="stylesheet" href="styles.css?v=f187db5470cf"><link rel="stylesheet" href="freight.css?v=670369772e20">
+<script src="site-config.js?v=26caf199d583"></script><script src="theme.js?v=7c30c0eee6dd"></script>
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=xinghang-2"><meta name="apple-mobile-web-app-title" content="星航助手">
 </head>
 <body data-mode="freight"><div class="app-shell">
@@ -25,11 +25,15 @@
 </section>
 
 <div class="freight-layout">
-<details id="plannerInputs" class="planner-inputs" open>
-<summary class="planner-inputs-summary panel">
+<details id="plannerInputs" class="planner-inputs panel" open>
+<summary class="planner-inputs-summary">
+<span class="planner-inputs-heading">
 <strong>行程与合同</strong>
+<small>行程条件 · 合同与货物 · 路线计算</small>
+</span>
 <span class="disclosure-label" aria-hidden="true"></span>
 </summary>
+<div class="planner-inputs-body">
 <details id="tripSetup" class="planner-setup trip-setup panel" aria-labelledby="plannerSetupTitle" open>
 <summary class="trip-setup-summary">
 <span class="trip-setup-heading"><span id="plannerSetupTitle" class="trip-setup-title">行程条件</span><strong id="tripSetupSummary">当前位置与载货量</strong></span>
@@ -70,6 +74,7 @@
 <button class="secondary-button compact-button" type="submit">解析为草稿</button>
 </form>
 <p id="freightOcrStatus" class="planner-message freight-ocr-status" role="status"></p>
+</section>
 <section class="route-actions panel" aria-labelledby="routeActionsTitle">
 <div class="route-actions-head">
 <h2 id="routeActionsTitle">路线计算</h2>
@@ -93,7 +98,7 @@
 </div>
 <div id="routeComparison" class="route-comparison" aria-live="polite" hidden></div>
 </section>
-</section>
+</div>
 </details>
 
 <section id="freightExecution" class="freight-execution panel" aria-label="当前行程">
@@ -114,5 +119,5 @@
 </details>
 </main></div>
 <div id="freightToast" class="freight-toast" role="status" aria-live="polite" hidden></div>
-<script src="freight-data.js?v=f2d17e73aa9e"></script><script src="freight-core.js?v=2452620adf32"></script><script src="freight-ocr.js?v=344e5648e5d3"></script><script src="freight.js?v=0341051b014f"></script><script>if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));</script>
+<script src="freight-data.js?v=f2d17e73aa9e"></script><script src="freight-core.js?v=74de3aff6e2e"></script><script src="freight-ocr.js?v=344e5648e5d3"></script><script src="freight.js?v=fc11682d9bb6"></script><script>if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));</script>
 </body></html>

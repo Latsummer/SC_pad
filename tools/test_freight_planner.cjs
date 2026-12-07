@@ -158,6 +158,45 @@ const unknownPickups = [
   { id: "pickup-a", from: tressler, to: seraphim, scu: 80, pickupGroup: "contract" },
   { id: "pickup-b", from: everus, to: seraphim, scu: 0, pickupGroup: "contract" },
 ];
+const sharedDestinationShipments = [
+  { id: "xa", pickupGroup: "x", from: tressler, to: ruin, scu: 80, onboard: true },
+  { id: "xb", pickupGroup: "x", from: everus, to: ruin, scu: 0, onboard: true },
+  { id: "yc", pickupGroup: "y", from: patchCity, to: ruin, scu: 80, onboard: true },
+  { id: "yd", pickupGroup: "y", from: dudley, to: ruin, scu: 0 },
+  { id: "other-at-d", from: dudley, to: starlight, scu: 40 },
+];
+const sharedDestinationRoute = planner.plan({
+  currentId: patchCity,
+  capacity: 200,
+  mode: "interleaved",
+  allowRepeatStops: true,
+  shipments: [
+    ...sharedDestinationShipments,
+    { id: "onboard-other", from: checkmate, to: starlight, scu: 40, onboard: true },
+  ],
+});
+assert.equal(sharedDestinationRoute.ok, true);
+assert.equal(sharedDestinationRoute.partialStops, 0);
+assert.equal(sharedDestinationRoute.steps[0].locationId, starlight);
+assert.ok(sharedDestinationRoute.steps.findIndex(step => step.locationId === dudley) <
+  sharedDestinationRoute.steps.findIndex(step => step.locationId === ruin));
+assert.deepEqual(
+  sharedDestinationRoute.steps.find(step => step.locationId === ruin).actions.map(action => action.id),
+  ["unload:xa", "unload:yc"],
+);
+const forcedSplitVisit = planner.plan({
+  currentId: patchCity,
+  capacity: 160,
+  mode: "interleaved",
+  allowRepeatStops: true,
+  shipments: sharedDestinationShipments,
+});
+assert.equal(forcedSplitVisit.ok, true);
+assert.equal(forcedSplitVisit.partialStops, 1);
+assert.deepEqual(
+  forcedSplitVisit.steps.filter(step => step.locationId === ruin).map(step => step.actions.map(action => action.id)),
+  [["unload:xa"], ["unload:yc"]],
+);
 for (const mode of ["all", "interleaved"]) {
   const grouped = planner.plan({ currentId: everus, capacity: 80, mode, shipments: unknownPickups });
   assert.equal(grouped.ok, true);

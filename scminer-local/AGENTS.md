@@ -41,7 +41,7 @@ python3 tools/sync_scminer_data.py --transport curl --timeout 180
 python3 tools/build_scminer_site_data.py --dataset scminer-local/data/scminer-data.json --locale scminer-local/data/names.zh-CN.json --output scminer-local/dist/app-data.js
 ```
 
-右上角版本来源是 `game_data_version`，格式在 `dist/app.js` 的 `versionLabel` 赋值处。不要为显示版本而伪造来源版本。
+各页面页眉统一读取 `dist/site-config.js` 中的 `gameVersion`。页面显示版本和数据来源版本分别记录，更新显示版本时保留原始数据的版本信息。
 
 ## 更新货运地点
 
