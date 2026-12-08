@@ -1,4 +1,4 @@
-const CACHE_NAME = "xinghang-assistant-381f9606ae8febd5";
+const CACHE_NAME = "xinghang-assistant-1e6a6c5a7c643585";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -27,10 +27,10 @@ const APP_SHELL = [
   "./blueprint-quality.js?v=ce7e6394a32a",
   "./blueprints.js?v=b0d582f21906",
   "./freight-data.js?v=f2d17e73aa9e",
-  "./freight-core.js?v=74de3aff6e2e",
+  "./freight-core.js?v=e6e931a86751",
   "./freight-ocr.js?v=344e5648e5d3",
-  "./freight.js?v=fc11682d9bb6",
-  "./freight.css?v=670369772e20"
+  "./freight.js?v=46823937a76f",
+  "./freight.css?v=f8f20385c5bd"
 ];
 
 self.addEventListener("install", (event) => {

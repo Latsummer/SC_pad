@@ -19,6 +19,8 @@ details[open]>summary>.disclosure-label::before{content:"收起"}
 .capacity-input{display:flex;align-items:center;min-height:46px;border:1px solid var(--line);border-radius:7px;background:var(--surface);overflow:hidden}
 .capacity-input input{width:100%;min-width:0;height:44px;padding:0 10px 0 12px;border:0;background:transparent;color:var(--text);font:600 17px var(--mono);outline:0}
 .capacity-input b{padding:0 12px;color:var(--muted);font:11px var(--mono)}
+.ship-choice{grid-column:1/-1;display:grid;gap:5px}
+.ship-choice select{min-height:38px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--input-bg);color:var(--text);font:inherit}
 .setup-capacity small{font-size:11px;line-height:1.5;color:var(--muted)}
 .route-mode-field{margin:0;padding:0;border:0;min-width:0}
 .route-mode-field legend{padding:0 0 7px}
@@ -48,6 +50,20 @@ details[open]>summary>.disclosure-label::before{content:"收起"}
 .freight-execution{grid-column:1/-1;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:8px 12px;color:var(--muted);font-size:12px;min-width:0}
 .freight-execution p{margin:4px 0;overflow-wrap:anywhere}
 .freight-execution ul{margin:4px 0;padding-inline-start:20px}
+.freight-execution:has(.freight-ship-grid:not([hidden])){flex-wrap:wrap}
+.freight-ship-grid{flex:1 0 100%;min-width:0;padding-top:8px;border-top:1px solid var(--line)}
+.freight-ship-grid>strong{color:var(--text)}
+.ship-zones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+.ship-zones>div{display:grid;gap:3px;padding:6px 8px;border:1px solid var(--line);border-radius:5px;background:var(--surface)}
+.ship-zones b{color:var(--text);font-weight:500}
+.ship-zones small{font:11px var(--mono)}
+.grid-advice{grid-column:2/-1}
+div.grid-advice{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--input-bg)}
+.grid-advice [data-grid-suggestion]{margin:0;color:var(--gold);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.grid-advice select{min-height:32px;padding:2px 4px;border:1px solid var(--line);border-radius:5px;background:var(--input-bg);color:var(--muted);font:inherit}
+.grid-advice [data-save-grid-location]{grid-column:2;justify-self:end}
+small.grid-advice{display:block;color:var(--gold);font-size:14px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}
+.pickup-form .grid-advice{margin-top:8px}
 #resetFreight{flex:none;color:var(--danger);border:1px solid currentColor}
 @media(width > 960px){
  .freight-layout:has(.planner-inputs[open]) .freight-execution{grid-row:1}
@@ -292,6 +308,7 @@ small.cargo-placement.separate{color:var(--gold)}
  .route-actions-submit .planner-message{grid-column:1/-1}
  .freight-layout{gap:12px}
  .contract-disclosure{scroll-margin-block-start:calc(12px + env(safe-area-inset-top))}
+ small.grid-advice{font-size:16px}
  body[data-keyboard-open] .mode-switch{visibility:hidden}
  .contract-card-head{grid-template-columns:auto minmax(0,1fr) auto;gap:6px}
  .contract-number{min-width:46px;padding:0 6px}

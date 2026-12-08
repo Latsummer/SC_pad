@@ -8,6 +8,118 @@
   const MAX_STOPS = 16;
   const MAX_SHIPMENTS = 24;
   const BOX_SIZES = Object.freeze([1, 2, 4, 8, 16, 32]);
+  const BOX_DIMENSIONS = { 1: [1, 1, 1], 2: [2, 1, 1], 4: [2, 2, 1], 8: [2, 2, 2], 16: [4, 2, 2], 32: [8, 2, 2] };
+  const CARGO_SHIPS = Object.freeze([{
+    id: "railen",
+    name: "锐伦 (Railen)",
+    zones: ["left", "right"].flatMap(side => [
+      { id: `${side}-outer`, name: "外侧", dimensions: [8, 4, 2], overflow: { zoneId: `${side}-upper`, half: "top" } },
+      { id: `${side}-upper`, name: "上层", dimensions: [8, 4, 4], splitHeight: 2 },
+      { id: `${side}-lower`, name: "下层", dimensions: [8, 4, 4], overflow: { zoneId: `${side}-upper`, half: "bottom" } },
+    ].map(zone => ({ ...zone, side, label: `${side === "left" ? "左" : "右"}${zone.name}` }))),
+  }].map(ship => ({
+    ...ship,
+    capacity: ship.zones.reduce((sum, zone) => sum + zone.dimensions.reduce((volume, length) => volume * length, 1), 0),
+  })));
+
+  function packCargoBoxes(ship, occupied, counts, { deliveryKey, zoneId } = {}) {
+    if (BOX_SIZES.some(size => !Number.isSafeInteger(Number(counts?.[size] || 0)) || Number(counts?.[size] || 0) < 0) ||
+        BOX_SIZES.reduce((total, size) => total + size * Number(counts?.[size] || 0), 0) > ship.capacity) return null;
+    const grids = ship.zones.map(zone => {
+      const [length, width, height] = zone.dimensions;
+      return { zone, length, width, height, cells: new Uint8Array(length * width * height), cargo: [] };
+    });
+    function cellsFor(grid, position, dimensions) {
+      const [x, y, z] = position;
+      const [length, width, height] = dimensions;
+      if (x < 0 || y < 0 || z < 0 || x + length > grid.length || y + width > grid.width || z + height > grid.height) return [];
+      const cells = [];
+      for (let layer = z; layer < z + height; layer += 1) {
+        for (let row = y; row < y + width; row += 1) {
+          for (let column = x; column < x + length; column += 1) {
+            cells.push((layer * grid.width + row) * grid.length + column);
+          }
+        }
+      }
+      return cells;
+    }
+    for (const box of occupied) {
+      const grid = grids.find(item => item.zone.id === box.zone);
+      if (!grid) return null;
+      const cells = cellsFor(grid, box.position, box.dimensions);
+      if (!cells.length || cells.some(cell => grid.cells[cell])) return null;
+      cells.forEach(cell => { grid.cells[cell] = 1; });
+      grid.cargo.push(box);
+    }
+
+    const placements = [];
+    for (const size of [...BOX_SIZES].reverse()) {
+      const dimensions = BOX_DIMENSIONS[size];
+      const [length, width, height] = dimensions;
+      const orientations = length === width ? [dimensions] : [dimensions, [width, length, height]];
+      for (let remaining = Number(counts?.[size]) || 0; remaining > 0; remaining -= 1) {
+        const ranked = candidates(size);
+        let placement;
+        for (const [grid, startHeight, endHeight] of ranked) {
+          placement = findSpace(grid, orientations, startHeight, endHeight);
+          if (!placement) continue;
+          const box = { ...placement, size, zone: grid.zone.id, deliveryKey };
+          cellsFor(grid, box.position, box.dimensions).forEach(cell => { grid.cells[cell] = 1; });
+          grid.cargo.push(box);
+          placements.push(box);
+          break;
+        }
+        if (!placement) return null;
+      }
+    }
+    return placements;
+
+    function candidates(size) {
+      const ranked = grids.filter(grid => (!zoneId || grid.zone.id === zoneId) &&
+        (!grid.zone.boxSizes || grid.zone.boxSizes.includes(size))).sort((left, right) => score(left) - score(right));
+      if (zoneId) return ranked.map(grid => [grid, 0, grid.height]);
+      const preferred = ranked.filter(grid => !grid.zone.splitHeight);
+      const upper = ranked.filter(grid => grid.zone.splitHeight);
+      return [
+        ...preferred.flatMap(grid => {
+          const result = [[grid, 0, grid.height]];
+          const overflow = grid.zone.overflow;
+          const target = upper.find(item => item.zone.id === overflow?.zoneId);
+          if (target && grid.cargo.some(box => box.deliveryKey === deliveryKey)) {
+            const split = target.zone.splitHeight;
+            result.push(overflow.half === "top" ? [target, split, target.height] : [target, 0, split]);
+            result.push([target, 0, target.height]);
+          }
+          return result;
+        }),
+        ...upper.map(grid => [grid, 0, grid.height]),
+      ];
+    }
+
+    function score(grid) {
+      if (grid.cargo.length === 0) return 1;
+      return grid.cargo.every(box => box.deliveryKey === deliveryKey) ? 0 : 2;
+    }
+
+    function findSpace(grid, orientations, startHeight, endHeight) {
+      const floor = grid.width * grid.length;
+      for (let z = startHeight; z < endHeight; z += 1) {
+        for (let y = 0; y < grid.width; y += 1) {
+          for (let x = 0; x < grid.length; x += 1) {
+            for (const dimensions of orientations) {
+              if (z + dimensions[2] > endHeight) continue;
+              const position = [x, y, z];
+              const cells = cellsFor(grid, position, dimensions);
+              if (!cells.length || cells.some(cell => grid.cells[cell])) continue;
+              const footprint = cells.slice(0, dimensions[0] * dimensions[1]);
+              if (!z || footprint.every(cell => grid.cells[cell - floor])) return { position, dimensions };
+            }
+          }
+        }
+      }
+      return null;
+    }
+  }
 
   function boxCombinations(total, counts) {
     if (!Number.isSafeInteger(total) || total <= 0 || !counts.length ||
@@ -557,5 +669,5 @@
     };
   }
 
-  return { createPlanner, BOX_SIZES, boxCombinations };
+  return { createPlanner, BOX_SIZES, boxCombinations, CARGO_SHIPS, packCargoBoxes };
 });
