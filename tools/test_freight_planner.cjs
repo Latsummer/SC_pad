@@ -4,7 +4,27 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { createPlanner, boxCombinations } = require("../scminer-local/dist/freight-core.js");
+const { createPlanner, boxCombinations, CARGO_SHIPS, packCargoBoxes } = require("../scminer-local/dist/freight-core.js");
+
+const [railen] = CARGO_SHIPS;
+assert.equal(railen.capacity, 640);
+const deliveryA = packCargoBoxes(railen, [], { 8: 3 }, { deliveryKey: "A" });
+assert.ok(deliveryA.every(box => box.zone === "left-outer"));
+const deliveryB = packCargoBoxes(railen, deliveryA, { 8: 2 }, { deliveryKey: "B" });
+assert.ok(deliveryB.every(box => box.zone !== "left-outer"));
+assert.equal(packCargoBoxes(railen, deliveryA, { 8: 6 }, { zoneId: "left-outer" }), null);
+assert.equal(packCargoBoxes(railen, deliveryB, { 8: 8 }, { zoneId: "left-outer" }).length, 8);
+assert.equal(packCargoBoxes(railen, [], { 32: 20 }).length, 20);
+assert.equal(packCargoBoxes(railen, [], { 8: 81 }), null);
+const upperSupport = packCargoBoxes(railen, [], { 8: 8 }, { zoneId: "left-upper", deliveryKey: "A" });
+const outerOverflow = packCargoBoxes(railen, upperSupport, { 8: 9 }, { deliveryKey: "A" });
+assert.equal(outerOverflow.filter(box => box.zone === "left-outer").length, 8);
+assert.deepEqual(outerOverflow.slice(-1).map(box => [box.zone, box.position[2]]), [["left-upper", 2]]);
+const emptyShipOverflow = packCargoBoxes(railen, [], { 8: 9 }, { deliveryKey: "A" });
+assert.deepEqual(emptyShipOverflow.map(box => box.zone), [...Array(8).fill("left-outer"), "left-upper"]);
+const rightLower = packCargoBoxes(railen, [], { 8: 16 }, { zoneId: "right-lower", deliveryKey: "B" });
+const lowerOverflow = packCargoBoxes(railen, rightLower, { 8: 1 }, { deliveryKey: "B" });
+assert.deepEqual(lowerOverflow.map(box => [box.zone, box.position[2]]), [["right-upper", 0]]);
 const { parse: parsePhotoContract } = require("../scminer-local/dist/freight-ocr.js");
 
 assert.deepEqual(boxCombinations(13, [3, 1]), [{ 4: 3, 1: 1 }]);

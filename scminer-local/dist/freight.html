@@ -6,7 +6,7 @@
 <meta name="description" content="星际公民多合同货运路线规划与装卸执行清单">
 <title>货运规划 · 星航助手</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon.svg?v=xinghang-2">
-<link rel="stylesheet" href="styles.css?v=f187db5470cf"><link rel="stylesheet" href="freight.css?v=670369772e20">
+<link rel="stylesheet" href="styles.css?v=f187db5470cf"><link rel="stylesheet" href="freight.css?v=f8f20385c5bd">
 <script src="site-config.js?v=26caf199d583"></script><script src="theme.js?v=7c30c0eee6dd"></script>
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=xinghang-2"><meta name="apple-mobile-web-app-title" content="星航助手">
 </head>
@@ -42,6 +42,9 @@
 <div class="trip-setup-body">
 <div class="setup-title-row"><p>载货量只按 SCU 数字检查，不考虑货舱布局。</p><button id="loadFreightExample" class="text-button" type="button">载入示例</button></div>
 <div class="setup-grid trip-setup-grid">
+<label class="ship-choice">货船
+<select id="freightShip"><option value="">手动输入总 SCU</option></select>
+</label>
 <div class="setup-location">
 <label>当前位置</label>
 <div id="currentLocationField"></div>
@@ -104,6 +107,7 @@
 <section id="freightExecution" class="freight-execution panel" aria-label="当前行程">
 <div id="freightOnboard"></div>
 <button id="resetFreight" class="mini-action" type="button">清空全部</button>
+<div id="freightShipGrid" class="freight-ship-grid" hidden></div>
 </section>
 <aside id="routePanel" class="route-column panel" aria-labelledby="routeTitle">
 <div class="route-empty">
@@ -119,5 +123,5 @@
 </details>
 </main></div>
 <div id="freightToast" class="freight-toast" role="status" aria-live="polite" hidden></div>
-<script src="freight-data.js?v=f2d17e73aa9e"></script><script src="freight-core.js?v=74de3aff6e2e"></script><script src="freight-ocr.js?v=344e5648e5d3"></script><script src="freight.js?v=fc11682d9bb6"></script><script>if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));</script>
+<script src="freight-data.js?v=f2d17e73aa9e"></script><script src="freight-core.js?v=e6e931a86751"></script><script src="freight-ocr.js?v=344e5648e5d3"></script><script src="freight.js?v=46823937a76f"></script><script>if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));</script>
 </body></html>

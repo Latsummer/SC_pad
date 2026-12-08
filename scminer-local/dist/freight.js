@@ -12,6 +12,8 @@
   }[char]));
   const normalize = (value) => String(value ?? "").normalize("NFKC").toLowerCase().replace(/[\s·・.,，。:：'"`()（）\[\]【】/\\_\-]+/g, "");
   const SIZES = window.FreightCore.BOX_SIZES;
+  const SHIPS = window.FreightCore.CARGO_SHIPS;
+  const shipById = id => SHIPS.find(ship => ship.id === id);
   const pickupChoices = new WeakMap();
   const SYSTEMS = { stanton: "斯坦顿", pyro: "派罗", nyx: "尼克斯" };
   const STORAGE_KEY = "xinghang-freight-planner-v1";
@@ -156,6 +158,9 @@
     return {
       currentId: "",
       capacity: 640,
+      shipId: "",
+      manualCapacity: 640,
+      gridLoads: {},
       mode: "interleaved",
       allowRepeatStops: false,
       contracts: [newContract()],
@@ -187,13 +192,17 @@
       const contracts = saved.contracts.map((contract) => newContract(contract));
       const canRestorePlan = hasCompleteCargo(contracts) || Object.keys(saved.done || {}).length > 0;
       const plan = canRestorePlan && saved.plan?.ok ? saved.plan : null;
+      const ship = shipById(saved.shipId);
       const lastStop = plan && !plan.originId
         ? plan.steps.findLast(step => step.actions.some(action => saved.done?.[action.id]))
         : null;
       if (plan && !plan.originId) plan.originId = saved.currentId;
       return {
         currentId: lastStop?.locationId || (LOCATION_BY_ID.has(saved.currentId) ? saved.currentId : ""),
-        capacity: Number(saved.capacity) > 0 ? Number(saved.capacity) : 640,
+        capacity: ship?.capacity || (Number(saved.capacity) > 0 ? Number(saved.capacity) : 640),
+        shipId: ship?.id || "",
+        manualCapacity: Number(saved.manualCapacity) > 0 ? Number(saved.manualCapacity) : Number(saved.capacity) || 640,
+        gridLoads: saved.gridLoads || {},
         mode: saved.mode === "all" ? "all" : "interleaved",
         allowRepeatStops: saved.allowRepeatStops === true,
         contracts,
@@ -480,7 +489,8 @@
     const location = locationById(state.currentId);
     const locationText = location ? locationLabel(location) : "未设置当前位置";
     const capacityText = Number(state.capacity) > 0 ? `${state.capacity} SCU` : "未设置载货量";
-    $("#tripSetupSummary").textContent = `${locationText} · ${capacityText}`;
+    const ship = shipById(state.shipId);
+    $("#tripSetupSummary").textContent = [locationText, ship?.name, capacityText].filter(Boolean).join(" · ");
     const setup = $("#tripSetup");
     if (!setup.dataset.initialized) {
       setup.open = !(state.currentId && Number(state.capacity) > 0);
@@ -490,7 +500,7 @@
 
   function renderAll() {
     $("#freightVersion").textContent = `${window.XINGHANG_CONFIG.gameVersion} · ${PICK_LOCATIONS.length} 个地点 · ${COMMODITIES.length} 种货物`;
-    $("#freightCapacity").value = state.capacity;
+    renderShipChoice();
     const modeInput = $(`input[name="freightMode"][value="${state.mode}"]`);
     if (modeInput) modeInput.checked = true;
     $("#allowRepeatStops").checked = state.allowRepeatStops;
@@ -504,6 +514,12 @@
       plannerInputs.dataset.initialized = "true";
     }
     $("#freightDataNote").textContent = `坐标来自 Star Citizen Wiki 的公开地点位置接口（${DATA.positions_version}）；中文名优先使用 Citizens’ Hub 同名数据，并以本地 global.ini 的地点键校验。当前地点表 ${PICK_LOCATIONS.length} 个，其中 ${PICK_LOCATIONS.filter((location) => location.name_zh).length} 个有中文名。货物名称取自 global.ini 的 ${COMMODITIES.length} 条中文货物条目，输入框支持中文自动补全。距离单位：1 Mm = 1,000 km，1 Gm = 1,000 Mm。路线按星系内直线距离估算；跨星系时累加至跳点的距离，跳点之间的路程不计。`;
+  }
+
+  function renderShipChoice() {
+    $("#freightShip").value = state.shipId || "";
+    $("#freightCapacity").value = state.capacity;
+    $("#freightCapacity").readOnly = Boolean(shipById(state.shipId));
   }
 
   function markStale(contractId) {
@@ -527,6 +543,7 @@
     }
     if (state.planStale) message.textContent = "合同或行程条件已修改，请重新生成路线。";
     renderOnboard();
+    renderShipGrid();
     save();
   }
 
@@ -1045,6 +1062,116 @@
     return [...items.values()].filter(item => item.scu > 0);
   }
 
+  function cargoGrid(ship) {
+    const recorded = recordedActions();
+    const unloaded = new Set(recorded.filter(action => action.kind === "unload").map(action =>
+      action.shipment.pickupGroup || action.shipment.id));
+    return recorded.filter(action => action.kind === "load").flatMap(action => {
+      const { shipment } = action;
+      if (unloaded.has(shipment.pickupGroup || shipment.id)) return [];
+      const boxes = shipment.pickupGroup ? state.pickupBoxes[action.id] : shipment.boxes;
+      const scu = shipment.pickupGroup ? cargoBoxScu({ boxes }) : shipment.scu;
+      if (!scu) return [];
+      const saved = state.gridLoads?.[action.id];
+      return [{ action, scu, placements: saved?.shipId === ship.id ? saved.placements : null }];
+    });
+  }
+
+  function suggestGridLoad(action, boxes, zoneId) {
+    const ship = shipById(state.shipId);
+    if (!ship || !cargoBoxScu({ boxes })) return null;
+    const otherCargo = cargoGrid(ship).filter(item => item.action.id !== action.id);
+    if (!zoneId && otherCargo.some(item => !item.placements)) return null;
+    return window.FreightCore.packCargoBoxes(ship, otherCargo.flatMap(item => item.placements || []), boxes, {
+      deliveryKey: cargoDeliveryKey(action.shipment), zoneId,
+    });
+  }
+
+  function gridPlacementText(ship, placements) {
+    return ship.zones.flatMap(zone => {
+      const boxes = placements.filter(box => box.zone === zone.id);
+      if (!boxes.length) return [];
+      const counts = Object.fromEntries(SIZES.map(size => [size, boxes.filter(box => box.size === size).length]));
+      return [`${zone.label} ${cargoBoxText({ boxes: counts })}`];
+    }).join("；");
+  }
+
+  function gridLoadText(action, boxes, zoneId) {
+    if (!cargoBoxScu({ boxes })) return "填写箱型后可计算摆位。";
+    const placements = suggestGridLoad(action, boxes, zoneId);
+    if (!placements) return "暂算不出摆位。请检查剩余空间，或选定区域并核对实际空位。";
+    const ship = shipById(state.shipId);
+    const untracked = zoneId && cargoGrid(ship).some(item => item.action.id !== action.id && !item.placements);
+    return `建议装入 ${gridPlacementText(ship, placements)}${untracked ? " · 请核对未定位货物占用的空间" : ""}`;
+  }
+
+  function gridLoadHtml(action, boxes) {
+    const ship = shipById(state.shipId);
+    if (!ship) return "";
+    const saved = state.gridLoads?.[action.id];
+    const canUpdate = state.done[action.id] && !action.shipment.pickupGroup && !state.done[`unload:${action.shipment.id}`] && cargoBoxScu({ boxes });
+    if (state.done[`unload:${action.shipment.id}`] && !action.shipment.pickupGroup) return "";
+    return `<div class="grid-advice" data-grid-load="${escape(action.id)}">
+      <p data-grid-suggestion aria-live="polite">${escape(state.done[action.id] && saved?.shipId === ship.id && saved.placements
+        ? `已装入 ${gridPlacementText(ship, saved.placements)}` : gridLoadText(action, boxes))}</p>
+      <select data-grid-zone aria-label="装货区域"><option value="">自动选区</option>${ship.zones.map(zone =>
+        `<option value="${escape(zone.id)}" ${saved?.shipId === ship.id && saved.zoneId === zone.id ? "selected" : ""}>${escape(zone.label)}</option>`).join("")}</select>
+      ${canUpdate ? '<button class="mini-action" type="button" data-save-grid-location>更新摆位</button>' : ""}
+    </div>`;
+  }
+
+  function gridUnloadHtml(action) {
+    const ship = shipById(state.shipId);
+    if (!ship) return "";
+    const key = action.shipment.pickupGroup || action.shipment.id;
+    const loads = recordedActions().filter(item => item.kind === "load" &&
+      (item.shipment.pickupGroup || item.shipment.id) === key &&
+      (!item.shipment.pickupGroup || cargoBoxScu({ boxes: state.pickupBoxes[item.id] })));
+    if (!loads.length) return "";
+    const placements = loads.flatMap(item => {
+      const saved = state.gridLoads?.[item.id];
+      return saved?.shipId === ship.id ? saved.placements || [] : [];
+    });
+    const missing = loads.some(item => state.gridLoads?.[item.id]?.shipId !== ship.id || !state.gridLoads[item.id].placements);
+    const blocked = !state.done[action.id] && cargoGrid(ship).some(item =>
+      (item.action.shipment.pickupGroup || item.action.shipment.id) !== key && item.placements?.some(upper =>
+        placements.some(lower => upper.zone === lower.zone &&
+          upper.position[2] >= lower.position[2] + lower.dimensions[2] &&
+          [0, 1].every(axis => upper.position[axis] < lower.position[axis] + lower.dimensions[axis] &&
+            lower.position[axis] < upper.position[axis] + upper.dimensions[axis]))));
+    const instructions = [
+      placements.length ? `从 ${gridPlacementText(ship, placements)} 卸货` : "",
+      missing ? "有货物未登记位置" : "",
+      blocked ? "上方有其他批次的货箱，卸货前需移开" : "",
+    ].filter(Boolean).join(" · ");
+    return `<small class="grid-advice">${escape(instructions)}</small>`;
+  }
+
+  function renderShipGrid() {
+    const container = $("#freightShipGrid");
+    const ship = shipById(state.shipId);
+    container.hidden = !ship;
+    if (!ship) return;
+    const cargo = cargoGrid(ship);
+    const placements = cargo.flatMap(item => item.placements || []);
+    const missingScu = cargo.reduce((sum, item) => sum + (item.placements ? 0 : item.scu), 0);
+    container.innerHTML = `<strong>${escape(ship.name)} · 货物网格</strong>
+      <div class="ship-zones">${ship.zones.map(zone => {
+        const loaded = placements.filter(box => box.zone === zone.id);
+        const used = loaded.reduce((sum, box) => sum + box.size, 0);
+        const capacity = zone.dimensions.reduce((volume, length) => volume * length, 1);
+        return `<div><b>${escape(zone.label)}</b><small>${used} / ${capacity} SCU</small></div>`;
+      }).join("")}</div>
+      ${missingScu ? `<small>${missingScu} SCU 未登记位置，网格空位仅供参考。</small>` : ""}`;
+  }
+
+  function recordGridLoad(action, boxes, editor) {
+    if (!shipById(state.shipId)) return;
+    const zoneId = editor?.querySelector("[data-grid-zone]")?.value;
+    state.gridLoads ||= {};
+    state.gridLoads[action.id] = { shipId: state.shipId, zoneId, placements: suggestGridLoad(action, boxes, zoneId) };
+  }
+
   function cargoDeliveryKey(shipment) {
     return JSON.stringify([shipment.to, shipment.pickupGroup || shipment.contractId || shipment.id]);
   }
@@ -1127,6 +1254,7 @@
           <div data-combinations aria-live="polite"></div>
         </fieldset>
         <fieldset data-manual-entry ${recorded ? "" : "hidden disabled"}><legend>本站箱数</legend><div class="box-grid">${SIZES.map((size) => `<label><span>${size} SCU</span><input type="number" min="0" step="1" inputmode="numeric" name="${size}" value="${boxes?.[size] || ""}" placeholder="0"></label>`).join("")}</div></fieldset>
+        ${gridLoadHtml(action, boxes)}
         <div class="pickup-footer"><output>${total ? `${total} SCU` : ""}</output>
         <button class="mini-action" type="submit" value="empty">本站无货</button>
         <button class="mini-action pickup-save" type="submit" value="save">${recorded ? "更新记录" : "记录取货"}</button>
@@ -1141,6 +1269,7 @@
     const plan = state.plan?.ok && !state.planStale ? routeProgress() : null;
     const deliveryStops = readyDeliveryStops(plan);
     renderOnboard(onboard, deliveryStops);
+    renderShipGrid();
     const panel = $("#routePanel");
     const previousProgress = $(".route-progress-track span", panel)?.style.getPropertyValue("--progress");
     panel.classList.toggle("route-enter", reveal);
@@ -1198,7 +1327,8 @@
             (group ? group.collected < group.total : !state.done[`load:${action.shipment.id}`]);
           const lockedLoad = action.kind === "load" && state.done[`unload:${action.shipment.id}`];
           const amount = action.shipment.pickupGroup && action.kind === "load" ? "待确认" : `${action.shipment.scu} SCU`;
-          return `<div class="stop-action${checked ? " done" : ""}"><input type="checkbox" id="freight-action-${escape(action.id)}" data-action-id="${escape(action.id)}" ${checked ? "checked" : ""} ${blocked || lockedLoad ? "disabled" : ""}><label for="freight-action-${escape(action.id)}"><span class="action-kind${action.kind === "unload" ? " drop" : ""}">${action.kind === "load" ? "装" : "卸"}</span><strong>${escape(description.title)}</strong><small>${escape(description.detail)}${blocked ? group ? ` · 还差 ${group.total - group.collected} SCU` : " · 待装货" : ""}</small>${placement}</label><span class="action-scu">${amount}</span></div>`;
+          const grid = action.kind === "load" ? gridLoadHtml(action, action.shipment.boxes) : gridUnloadHtml(action);
+          return `<div class="stop-action${checked ? " done" : ""}"><input type="checkbox" id="freight-action-${escape(action.id)}" data-action-id="${escape(action.id)}" ${checked ? "checked" : ""} ${blocked || lockedLoad ? "disabled" : ""}><label for="freight-action-${escape(action.id)}"><span class="action-kind${action.kind === "unload" ? " drop" : ""}">${action.kind === "load" ? "装" : "卸"}</span><strong>${escape(description.title)}</strong><small>${escape(description.detail)}${blocked ? group ? ` · 还差 ${group.total - group.collected} SCU` : " · 待装货" : ""}</small>${placement}</label><span class="action-scu">${amount}</span>${grid}</div>`;
         }).join("")}</div>
       </details>`;
     }).join("")}</div>
@@ -1307,8 +1437,23 @@
     save();
   });
 
+  for (const ship of SHIPS) $("#freightShip").add(new Option(`${ship.name} · ${ship.capacity} SCU`, ship.id));
+  $("#freightShip").addEventListener("change", (event) => {
+    const ship = shipById(event.target.value);
+    const previousCapacity = state.capacity;
+    state.shipId = ship?.id || "";
+    state.capacity = ship?.capacity || state.manualCapacity || 640;
+    renderShipChoice();
+    renderSetupSummary();
+    if (state.capacity !== previousCapacity) markStale();
+    else {
+      renderRoute();
+      save();
+    }
+  });
   $("#freightCapacity").addEventListener("input", (event) => {
     state.capacity = Number(event.target.value);
+    state.manualCapacity = state.capacity;
     renderSetupSummary();
     markStale();
   });
@@ -1571,9 +1716,13 @@
   }
 
   function updatePickupSubtotal(form) {
-    const total = cargoBoxScu({ boxes: readPickupBoxes(form) });
+    const boxes = readPickupBoxes(form);
+    const total = cargoBoxScu({ boxes });
     form.querySelector('output').textContent = total ? `${total} SCU` : '';
     form.querySelector('[data-pickup-message]').textContent = '';
+    const suggestion = form.querySelector("[data-grid-suggestion]");
+    const action = state.plan?.actions.find(item => item.id === form.dataset.pickupForm);
+    if (suggestion && action) suggestion.textContent = gridLoadText(action, boxes, form.querySelector("[data-grid-zone]").value);
   }
 
   $("#routePanel").addEventListener("input", (event) => {
@@ -1601,6 +1750,7 @@
     if (command === "undo") {
       delete state.done[actionId];
       delete state.pickupBoxes[actionId];
+      if (state.gridLoads) delete state.gridLoads[actionId];
     } else {
       const boxes = readPickupBoxes(form);
       const total = cargoBoxScu({ boxes });
@@ -1618,6 +1768,7 @@
         message.textContent = `本站最多还可登记 ${group.total - group.collected + previous} SCU，请核对箱数。`;
         return;
       }
+      recordGridLoad(action, boxes, form);
       state.done[actionId] = true;
       state.pickupBoxes[actionId] = boxes;
       recordStop(actionId);
@@ -1627,6 +1778,15 @@
 
   $("#routePanel").addEventListener("change", (event) => {
     const form = event.target.closest('[data-pickup-form]');
+    if (event.target.matches("[data-grid-zone]")) {
+      if (form) updatePickupSubtotal(form);
+      else {
+        const editor = event.target.closest("[data-grid-load]");
+        const action = state.plan?.actions.find(item => item.id === editor.dataset.gridLoad);
+        if (action) editor.querySelector("[data-grid-suggestion]").textContent = gridLoadText(action, action.shipment.boxes, event.target.value);
+      }
+      return;
+    }
     if (form && event.target.matches('[data-pickup-method]')) {
       const manual = form.querySelector('[data-pickup-method]').value === 'manual';
       const totalEntry = form.querySelector('[data-total-entry]');
@@ -1640,13 +1800,15 @@
     if (!input) return;
     const actionId = input.dataset.actionId;
     if (input.checked) {
+      const action = state.plan?.actions.find((item) => item.id === actionId);
+      if (action?.kind === "load") recordGridLoad(action, action.shipment.boxes, input.closest(".stop-action"));
       state.done[actionId] = true;
       recordStop(actionId);
-      const action = state.plan?.actions.find((item) => item.id === actionId);
       history.push(actionId);
       showToast(action ? `${action.kind === "load" ? "装货" : "卸货"}已记录：${action.shipment.commodity}` : "已记录", actionId);
     } else {
       delete state.done[actionId];
+      if (state.gridLoads) delete state.gridLoads[actionId];
     }
     refreshProgress();
   });
@@ -1659,6 +1821,22 @@
   }
 
   $("#routePanel").addEventListener("click", (event) => {
+    const saveGrid = event.target.closest("[data-save-grid-location]");
+    if (saveGrid) {
+      const editor = saveGrid.closest("[data-grid-load]");
+      const action = state.plan?.actions.find(item => item.id === editor.dataset.gridLoad);
+      if (!action || !state.done[action.id] || state.done[`unload:${action.shipment.id}`]) return;
+      const zoneId = editor.querySelector("[data-grid-zone]").value;
+      const placements = suggestGridLoad(action, action.shipment.boxes, zoneId);
+      if (!placements) {
+        editor.querySelector("[data-grid-suggestion]").textContent = gridLoadText(action, action.shipment.boxes, zoneId);
+        return;
+      }
+      state.gridLoads ||= {};
+      state.gridLoads[action.id] = { shipId: state.shipId, zoneId, placements };
+      refreshProgress();
+      return;
+    }
     const removeGroup = event.target.closest('[data-remove-pickup-group]');
     if (removeGroup) {
       const form = removeGroup.closest('form');
@@ -1706,6 +1884,7 @@
       if (!confirm("清空本趟的打勾和取货箱数记录？如果已按进度重算过路线，需要重新生成。")) return;
       state.done = {};
       state.pickupBoxes = {};
+      state.gridLoads = {};
       history = [];
       if (state.plan.recordedActions?.length) {
         state.plan = null;
@@ -1722,6 +1901,7 @@
     const action = state.plan?.actions.find(item => item.id === button.dataset.undoAction);
     if (action?.kind === "load" && state.done[`unload:${action.shipment.id}`]) return;
     delete state.done[button.dataset.undoAction];
+    if (state.gridLoads) delete state.gridLoads[button.dataset.undoAction];
     refreshProgress();
     $("#freightToast").hidden = true;
   });
