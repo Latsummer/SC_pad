@@ -425,6 +425,28 @@ async fn run_ui(
                 );
                 hub.update_status(current_status.clone(), runtime_meta).await;
             }
+            result = receivers.actions.changed() => {
+                if result.is_err() {
+                    break;
+                }
+                let actions = { receivers.actions.borrow_and_update().clone() };
+                if let Some(record) = &mut record {
+                    let entries = actions.as_ref().map(|items| items.iter().map(|action| json!({
+                        "action_name": action.action_name,
+                        "category": action.category,
+                        "holdable": action.holdable,
+                    })).collect::<Vec<_>>()).unwrap_or_default();
+                    writeln!(record, "{}", json!({
+                        "capture_version": 1,
+                        "sdk_version": "sc-5.0.4",
+                        "source": source,
+                        "record_type": "triggerable_actions",
+                        "received_at_unix_ms": unix_ms(),
+                        "actions": entries,
+                    }))?;
+                    record.flush()?;
+                }
+            }
             _ = flush_tick.tick() => {
                 let now = Instant::now();
                 let runtime_meta = meta_with_runtime(
