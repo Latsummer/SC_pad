@@ -1,13 +1,85 @@
+mod server;
+mod telemetry;
+
+use std::collections::VecDeque;
 use std::error::Error;
-use std::io::{self, Write};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::fs::File;
+use std::io::{self, BufWriter, Write};
+use std::path::PathBuf;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use prost::Message;
-use sc_telemetry_client::{connect, service_client, Passphrase};
+use sc_telemetry_client::stream;
+use sc_telemetry_client::{connect, service_client, ConnectionStatus, Dial, Passphrase};
 use sc_telemetry_mock::{sample_frames, MockServer};
 use sc_telemetry_proto::v1::{Gauge, TelemetryStreamRequest, TelemetryStreamResponse};
 use serde_json::{json, Value};
+use server::UiHub;
+use telemetry::{frame_events, merge_patch, meta_json, snapshot_json};
+use tokio::net::TcpListener;
+use tokio::time::MissedTickBehavior;
+
+const MIN_PUBLISH_INTERVAL: Duration = Duration::from_millis(500);
+const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(5);
+const RECENT_EVENT_LIMIT: usize = 30;
+const FPS_WINDOW: Duration = Duration::from_secs(2);
+
+struct Cli {
+    mock: bool,
+    ui: bool,
+    port: u16,
+    record: Option<PathBuf>,
+}
+
+fn parse_args() -> Result<Option<Cli>, Box<dyn Error>> {
+    let mut mock = false;
+    let mut ui = false;
+    let mut port = 3942;
+    let mut record = None;
+    let mut args = std::env::args().skip(1);
+
+    while let Some(argument) = args.next() {
+        match argument.as_str() {
+            "--mock" => mock = true,
+            "--ui" => ui = true,
+            "--port" => {
+                let value = args.next().ok_or("--port requires a port number")?;
+                port = value
+                    .parse()
+                    .map_err(|_| format!("Invalid port: {value}"))?;
+            }
+            "--record" => {
+                record = Some(PathBuf::from(
+                    args.next().ok_or("--record requires a file path")?,
+                ));
+            }
+            "--help" | "-h" => {
+                println!(
+                    "Usage:\n  \
+                     sc-pad-telemetry-capture [--mock]\n  \
+                     sc-pad-telemetry-capture [--mock] --ui [--port PORT] [--record FILE]\n\n\
+                     Without --ui, JSONL frames are written to stdout.\n\
+                     With --ui, a read-only page listens on 127.0.0.1:PORT (default 3942).\n\
+                     Live mode reads SC_TELEMETRY_PASSPHRASE."
+                );
+                return Ok(None);
+            }
+            _ => return Err(format!("Unknown argument: {argument}").into()),
+        }
+    }
+
+    if record.is_some() && !ui {
+        return Err("--record requires --ui; without --ui, redirect stdout instead".into());
+    }
+
+    Ok(Some(Cli {
+        mock,
+        ui,
+        port,
+        record,
+    }))
+}
 
 fn gauge_json(gauge: Option<&Gauge>) -> Option<Value> {
     gauge.map(|value| json!({ "current": value.current, "max": value.max }))
@@ -43,41 +115,140 @@ fn frame_json(frame: &TelemetryStreamResponse, source: &str) -> Result<Value, Bo
     }))
 }
 
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn Error>> {
-    let mock_mode = match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
-        [] => false,
-        [option] if option == "--mock" => true,
-        [option] if option == "--help" || option == "-h" => {
-            println!("Usage: sc-pad-telemetry-capture [--mock]\nLive mode reads SC_TELEMETRY_PASSPHRASE.");
-            return Ok(());
-        }
-        _ => return Err("Usage: sc-pad-telemetry-capture [--mock]".into()),
-    };
+fn unix_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
+}
 
-    let mock = if mock_mode {
-        Some(
-            MockServer::builder()
-                .frames(sample_frames(1000))
-                .interval(Duration::from_millis(50))
-                .passphrase("mock")
-                .start()
-                .await,
-        )
-    } else {
-        None
+fn status_json(status: &ConnectionStatus) -> Value {
+    match status {
+        ConnectionStatus::Connecting => json!({
+            "code": "connecting",
+            "error": null,
+        }),
+        ConnectionStatus::Connected => json!({
+            "code": "connected",
+            "error": null,
+        }),
+        ConnectionStatus::Disconnected { last_error } => json!({
+            "code": "disconnected",
+            "error": last_error,
+        }),
+        ConnectionStatus::Unauthenticated => json!({
+            "code": "unauthenticated",
+            "error": null,
+        }),
+        ConnectionStatus::Stale => json!({
+            "code": "stale",
+            "error": null,
+        }),
+    }
+}
+
+fn prune_frame_times(times: &mut VecDeque<Instant>, now: Instant) {
+    while let Some(first) = times.front() {
+        if now.duration_since(*first) > FPS_WINDOW {
+            times.pop_front();
+        } else {
+            break;
+        }
+    }
+}
+
+fn measured_fps(times: &mut VecDeque<Instant>, now: Instant) -> Option<f64> {
+    prune_frame_times(times, now);
+    if times.len() < 2 {
+        return None;
+    }
+    let first = *times.front()?;
+    let last = *times.back()?;
+    let elapsed = last.duration_since(first).as_secs_f64();
+    if elapsed <= 0.05 {
+        return None;
+    }
+    Some((times.len() - 1) as f64 / elapsed)
+}
+
+fn meta_with_runtime(
+    base: &Value,
+    frames_received: u64,
+    ui_updates: u64,
+    fps: Option<f64>,
+    last_frame_at: Option<Instant>,
+) -> Value {
+    let mut map = base.as_object().cloned().unwrap_or_default();
+    map.insert("frames_received".into(), json!(frames_received));
+    map.insert("ui_updates".into(), json!(ui_updates));
+    map.insert(
+        "fps".into(),
+        fps.map_or(Value::Null, |value| json!((value * 10.0).round() / 10.0)),
+    );
+    map.insert(
+        "frame_age_ms".into(),
+        last_frame_at
+            .map(|instant| json!(instant.elapsed().as_millis() as u64))
+            .unwrap_or(Value::Null),
+    );
+    Value::Object(map)
+}
+
+async fn flush_pending(
+    hub: &UiHub,
+    pending: &mut Option<Value>,
+    published: &mut Option<Value>,
+    last_publish_at: &mut Option<Instant>,
+    meta: &Value,
+    status: &Value,
+    ui_updates: &mut u64,
+) -> Result<(), Box<dyn Error>> {
+    let Some(_snapshot) = pending.as_ref() else {
+        return Ok(());
     };
-    let (addr, passphrase, source) = match &mock {
-        Some(server) => (server.addr().to_string(), "mock".to_owned(), "mock"),
-        None => (
-            "127.0.0.1:2942".to_owned(),
-            std::env::var("SC_TELEMETRY_PASSPHRASE")
-                .map_err(|_| "Set SC_TELEMETRY_PASSPHRASE to the passphrase shown in the game.")?,
-            "live",
-        ),
-    };
-    let passphrase = Passphrase::parse(&passphrase)?.ok_or("The game passphrase is empty.")?;
-    let link = connect(&addr, Some(&passphrase)).await?;
+    if last_publish_at.is_some_and(|at| at.elapsed() < MIN_PUBLISH_INTERVAL) {
+        return Ok(());
+    }
+    let snapshot = pending.take().expect("checked above");
+
+    match published {
+        None => {
+            let next_updates = ui_updates.wrapping_add(1);
+            let mut display_meta = meta.clone();
+            if let Some(map) = display_meta.as_object_mut() {
+                map.insert("ui_updates".into(), json!(next_updates));
+            }
+            hub.publish_snapshot(snapshot.clone(), display_meta, status.clone())
+                .await;
+            *published = Some(snapshot);
+            *last_publish_at = Some(Instant::now());
+            *ui_updates = next_updates;
+        }
+        Some(previous) => {
+            if let Some(patch) = merge_patch(previous, &snapshot) {
+                let next_updates = ui_updates.wrapping_add(1);
+                let mut display_meta = meta.clone();
+                if let Some(map) = display_meta.as_object_mut() {
+                    map.insert("ui_updates".into(), json!(next_updates));
+                }
+                hub.publish_patch(snapshot.clone(), patch, display_meta)
+                    .await;
+                *published = Some(snapshot);
+                *last_publish_at = Some(Instant::now());
+                *ui_updates = next_updates;
+            }
+        }
+    }
+
+    Ok(())
+}
+
+async fn run_capture(
+    addr: &str,
+    passphrase: &Passphrase,
+    source: &str,
+) -> Result<(), Box<dyn Error>> {
+    let link = connect(addr, Some(passphrase)).await?;
     let mut frames = service_client(&link)
         .telemetry_stream(TelemetryStreamRequest {})
         .await?
@@ -100,5 +271,209 @@ async fn main() -> Result<(), Box<dyn Error>> {
                 output.flush()?;
             }
         }
+    }
+}
+
+async fn run_ui(
+    cli: &Cli,
+    addr: String,
+    passphrase: Passphrase,
+    source: &str,
+) -> Result<(), Box<dyn Error>> {
+    let listener = TcpListener::bind(("127.0.0.1", cli.port)).await?;
+    let local_addr = listener.local_addr()?;
+    let hub = UiHub::new();
+    let server_hub = hub.clone();
+    tokio::spawn(async move {
+        server::serve(listener, server_hub).await;
+    });
+
+    let initial_status = status_json(&ConnectionStatus::Connecting);
+    hub.update_status(initial_status.clone(), json!({})).await;
+    println!("Telemetry UI: http://{local_addr}");
+    eprintln!("Streaming {source} telemetry from {addr} to the local page. Press Ctrl+C to stop.");
+
+    let mut record = match &cli.record {
+        Some(path) => Some(BufWriter::new(File::create(path)?)),
+        None => None,
+    };
+
+    let (senders, mut receivers) = stream::channels();
+    let task = stream::spawn(
+        Dial {
+            addr,
+            passphrase: Some(passphrase),
+            after_rejection: false,
+            fast_until: None,
+        },
+        senders,
+    );
+
+    let mut current_status = initial_status;
+    let mut current_meta = meta_json(None, source, None);
+    let mut recent_events = Vec::new();
+    let mut frame_times = VecDeque::new();
+    let mut frames_received = 0_u64;
+    let mut ui_updates = 0_u64;
+    let mut last_frame_at = None;
+    let mut published_snapshot = None;
+    let mut pending_snapshot = None;
+    let mut last_publish_at = None;
+
+    let mut flush_tick = tokio::time::interval(Duration::from_millis(100));
+    flush_tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    flush_tick.tick().await;
+    let mut heartbeat = tokio::time::interval(HEARTBEAT_INTERVAL);
+    heartbeat.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    heartbeat.tick().await;
+    let interrupt = tokio::signal::ctrl_c();
+    tokio::pin!(interrupt);
+
+    loop {
+        tokio::select! {
+            biased;
+            result = &mut interrupt => {
+                result?;
+                break;
+            }
+            result = receivers.frames.changed() => {
+                if result.is_err() {
+                    break;
+                }
+                let frame = receivers.frames.borrow_and_update().clone();
+                let Some(frame) = frame else {
+                    continue;
+                };
+
+                let received_at = unix_ms();
+                let now = Instant::now();
+                frames_received = frames_received.wrapping_add(1);
+                last_frame_at = Some(now);
+                frame_times.push_back(now);
+                prune_frame_times(&mut frame_times, now);
+
+                if let Some(record) = &mut record {
+                    writeln!(record, "{}", frame_json(&frame, source)?)?;
+                    record.flush()?;
+                }
+
+                recent_events.extend(frame_events(&frame, received_at));
+                if recent_events.len() > RECENT_EVENT_LIMIT {
+                    let overflow = recent_events.len() - RECENT_EVENT_LIMIT;
+                    recent_events.drain(..overflow);
+                }
+
+                let contract = receivers.contract.borrow().clone();
+                pending_snapshot = Some(snapshot_json(
+                    &frame,
+                    contract.current(),
+                    &recent_events,
+                ));
+                current_meta = meta_json(Some(&frame), source, Some(received_at));
+
+                let runtime_meta = meta_with_runtime(
+                    &current_meta,
+                    frames_received,
+                    ui_updates,
+                    measured_fps(&mut frame_times, now),
+                    last_frame_at,
+                );
+                flush_pending(
+                    &hub,
+                    &mut pending_snapshot,
+                    &mut published_snapshot,
+                    &mut last_publish_at,
+                    &runtime_meta,
+                    &current_status,
+                    &mut ui_updates,
+                ).await?;
+            }
+            result = receivers.status.changed() => {
+                if result.is_err() {
+                    break;
+                }
+                let status = receivers.status.borrow_and_update().clone();
+                current_status = status_json(&status);
+                let now = Instant::now();
+                let runtime_meta = meta_with_runtime(
+                    &current_meta,
+                    frames_received,
+                    ui_updates,
+                    measured_fps(&mut frame_times, now),
+                    last_frame_at,
+                );
+                hub.update_status(current_status.clone(), runtime_meta).await;
+            }
+            _ = flush_tick.tick() => {
+                let now = Instant::now();
+                let runtime_meta = meta_with_runtime(
+                    &current_meta,
+                    frames_received,
+                    ui_updates,
+                    measured_fps(&mut frame_times, now),
+                    last_frame_at,
+                );
+                flush_pending(
+                    &hub,
+                    &mut pending_snapshot,
+                    &mut published_snapshot,
+                    &mut last_publish_at,
+                    &runtime_meta,
+                    &current_status,
+                    &mut ui_updates,
+                ).await?;
+            }
+            _ = heartbeat.tick() => {
+                let now = Instant::now();
+                let runtime_meta = meta_with_runtime(
+                    &current_meta,
+                    frames_received,
+                    ui_updates,
+                    measured_fps(&mut frame_times, now),
+                    last_frame_at,
+                );
+                hub.heartbeat(runtime_meta, current_status.clone()).await;
+            }
+        }
+    }
+
+    task.abort();
+    Ok(())
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn Error>> {
+    let Some(cli) = parse_args()? else {
+        return Ok(());
+    };
+
+    let _mock = if cli.mock {
+        Some(
+            MockServer::builder()
+                .frames(sample_frames(1000))
+                .interval(Duration::from_millis(50))
+                .passphrase("mock")
+                .start()
+                .await,
+        )
+    } else {
+        None
+    };
+
+    let (addr, passphrase, source) = match &_mock {
+        Some(server) => (server.addr().to_string(), "mock".to_owned(), "mock"),
+        None => (
+            "127.0.0.1:2942".to_owned(),
+            std::env::var("SC_TELEMETRY_PASSPHRASE")
+                .map_err(|_| "Set SC_TELEMETRY_PASSPHRASE to the passphrase shown in the game.")?,
+            "live",
+        ),
+    };
+    let passphrase = Passphrase::parse(&passphrase)?.ok_or("The game passphrase is empty.")?;
+
+    if cli.ui {
+        run_ui(&cli, addr, passphrase, source).await
+    } else {
+        run_capture(&addr, &passphrase, source).await
     }
 }
