@@ -42,3 +42,5 @@ cargo run --locked --manifest-path tools\telemetry-capture\Cargo.toml -- --ui --
 ```
 
 页面和采集器都只读取遥测，不调用游戏动作。
+
+启用 `--record` 时，动作 allowlist 变化也会写入同一个 JSONL 文件，记录类型为 `triggerable_actions`。这样可以比较主菜单、驾驶座、炮塔或其他游戏状态下，官方允许的动作集合如何变化。

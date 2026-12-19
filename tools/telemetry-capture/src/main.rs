@@ -308,6 +308,27 @@ async fn run_ui(
         },
         senders,
     );
+    {
+        let hub = hub.clone();
+        let mut actions = receivers.actions.clone();
+        let mut link = receivers.channel.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::select! {
+                    result = actions.changed() => {
+                        if result.is_err() { break; }
+                        let value = { actions.borrow_and_update().clone().map(|v| v.to_vec()).unwrap_or_default() };
+                        hub.set_actions(value).await;
+                    }
+                    result = link.changed() => {
+                        if result.is_err() { break; }
+                        let value = { link.borrow_and_update().clone() };
+                        hub.set_link(value).await;
+                    }
+                }
+            }
+        });
+    }
 
     let mut current_status = initial_status;
     let mut current_meta = meta_json(None, source, None);
@@ -403,6 +424,28 @@ async fn run_ui(
                     last_frame_at,
                 );
                 hub.update_status(current_status.clone(), runtime_meta).await;
+            }
+            result = receivers.actions.changed() => {
+                if result.is_err() {
+                    break;
+                }
+                let actions = { receivers.actions.borrow_and_update().clone() };
+                if let Some(record) = &mut record {
+                    let entries = actions.as_ref().map(|items| items.iter().map(|action| json!({
+                        "action_name": action.action_name,
+                        "category": action.category,
+                        "holdable": action.holdable,
+                    })).collect::<Vec<_>>()).unwrap_or_default();
+                    writeln!(record, "{}", json!({
+                        "capture_version": 1,
+                        "sdk_version": "sc-5.0.4",
+                        "source": source,
+                        "record_type": "triggerable_actions",
+                        "received_at_unix_ms": unix_ms(),
+                        "actions": entries,
+                    }))?;
+                    record.flush()?;
+                }
             }
             _ = flush_tick.tick() => {
                 let now = Instant::now();

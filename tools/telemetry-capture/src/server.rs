@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use sc_telemetry_client::{trigger_game_action, Link};
+use sc_telemetry_proto::v1::TriggerableAction;
 use serde_json::{json, Value};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt, ErrorKind},
@@ -25,6 +27,8 @@ struct UiSnapshot {
 pub struct UiHub {
     latest: std::sync::Arc<RwLock<UiSnapshot>>,
     events: broadcast::Sender<String>,
+    actions: std::sync::Arc<RwLock<Vec<TriggerableAction>>>,
+    link: std::sync::Arc<RwLock<Option<Link>>>,
 }
 
 impl UiHub {
@@ -38,7 +42,16 @@ impl UiHub {
                 status: json!({ "code": "connecting", "error": null }),
             })),
             events,
+            actions: std::sync::Arc::new(RwLock::new(Vec::new())),
+            link: std::sync::Arc::new(RwLock::new(None)),
         }
+    }
+
+    pub async fn set_actions(&self, actions: Vec<TriggerableAction>) {
+        *self.actions.write().await = actions;
+    }
+    pub async fn set_link(&self, link: Option<Link>) {
+        *self.link.write().await = link;
     }
 
     pub async fn publish_snapshot(&self, state: Value, meta: Value, status: Value) -> u64 {
@@ -152,7 +165,7 @@ async fn handle_connection(mut stream: TcpStream, hub: UiHub) -> std::io::Result
     let target = request_line.next().unwrap_or("/");
     let path = target.split('?').next().unwrap_or("/");
 
-    if method != "GET" {
+    if method != "GET" && method != "POST" {
         return write_response(
             &mut stream,
             "405 Method Not Allowed",
@@ -195,6 +208,53 @@ async fn handle_connection(mut stream: TcpStream, hub: UiHub) -> std::io::Result
             .await
         }
         "/events" => serve_events(stream, hub).await,
+        "/api/actions" if method == "GET" => {
+            let actions = hub.actions.read().await.clone();
+            let body = serde_json::to_vec(&actions.iter().map(|action| json!({"action_name": action.action_name, "category": action.category, "holdable": action.holdable})).collect::<Vec<_>>()).unwrap_or_default();
+            write_response(
+                &mut stream,
+                "200 OK",
+                "application/json; charset=utf-8",
+                &body,
+                false,
+            )
+            .await
+        }
+        "/api/actions/trigger" if method == "POST" => {
+            let body = request.split("\r\n\r\n").nth(1).unwrap_or("");
+            let input: Value = serde_json::from_str(body).unwrap_or_else(|_| json!({}));
+            let action = input
+                .get("action_name")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let hold_ms = input
+                .get("hold_ms")
+                .and_then(Value::as_u64)
+                .map(|value| value.min(10_000) as u32);
+            let result = if action.is_empty() {
+                json!({"ok": false, "error": "action_name is required"})
+            } else if let Some(link) = hub.link.read().await.clone() {
+                match trigger_game_action(&link, action, hold_ms).await {
+                    Ok(status) => {
+                        json!({"ok": true, "status": format!("{:?}", status), "action_name": action})
+                    }
+                    Err(error) => {
+                        json!({"ok": false, "error": error.to_string(), "action_name": action})
+                    }
+                }
+            } else {
+                json!({"ok": false, "error": "game telemetry is not connected"})
+            };
+            let body = serde_json::to_vec(&result).unwrap_or_default();
+            write_response(
+                &mut stream,
+                "200 OK",
+                "application/json; charset=utf-8",
+                &body,
+                false,
+            )
+            .await
+        }
         "/api/state" => {
             let snapshot = hub.latest.read().await.clone();
             let body = serde_json::to_vec(&json!({
