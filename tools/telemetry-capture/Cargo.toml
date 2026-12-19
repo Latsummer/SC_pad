@@ -1,0 +1,15 @@
+[package]
+name = "sc-pad-telemetry-capture"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+publish = false
+
+[dependencies]
+base64 = "0.22"
+prost = "0.14"
+sc-telemetry-client = { git = "https://github.com/cig-oss/starcitizen-sdk", tag = "sc-5.0.4" }
+sc-telemetry-mock = { git = "https://github.com/cig-oss/starcitizen-sdk", tag = "sc-5.0.4" }
+sc-telemetry-proto = { git = "https://github.com/cig-oss/starcitizen-sdk", tag = "sc-5.0.4" }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal"] }
