@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SC Pad · 实时遥测观察台</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">SC</div>
+        <div>
+          <div class="eyebrow">STAR CITIZEN · OFFICIAL TELEMETRY</div>
+          <h1>实时遥测观察台</h1>
+        </div>
+      </div>
+      <div class="top-stats">
+        <div class="status-pill connecting" id="statusPill">
+          <span class="status-dot"></span>
+          <span id="statusText">连接游戏</span>
+        </div>
+        <div class="stat">
+          <span>来源</span>
+          <strong id="metaSource">—</strong>
+        </div>
+        <div class="stat">
+          <span>采集帧率</span>
+          <strong id="metaFps">—</strong>
+        </div>
+        <div class="stat">
+          <span>收到帧</span>
+          <strong id="metaFrames">—</strong>
+        </div>
+        <div class="stat">
+          <span>页面推送</span>
+          <strong id="metaUpdates">—</strong>
+        </div>
+        <div class="stat">
+          <span>数据年龄</span>
+          <strong id="metaAge">等待首帧</strong>
+        </div>
+      </div>
+    </div>
+    <div class="subbar">
+      <span>SDK <strong id="metaSdk">sc-5.0.4</strong></span>
+      <span>序列 <strong id="metaSequence">—</strong></span>
+      <span>游戏时间 <strong id="metaGameTime">—</strong></span>
+      <span class="subbar-note">完整字段诊断视图 · 采集器去重后最多每 0.5 秒推送一次 · 每 5 秒心跳</span>
+    </div>
+  </header>
+
+  <nav class="nav" aria-label="遥测区段">
+    <a href="#summarySection">概览</a>
+    <a href="#game">游戏</a>
+    <a href="#actor">角色</a>
+    <a href="#vitals">体征与环境</a>
+    <a href="#vehicle">载具</a>
+    <a href="#flight">飞行</a>
+    <a href="#ifcs">IFCS 设置</a>
+    <a href="#power">电力</a>
+    <a href="#shields">护盾与告警</a>
+    <a href="#weapons">武器</a>
+    <a href="#feedback">触觉反馈</a>
+    <a href="#turret">炮塔</a>
+    <a href="#events">事件</a>
+    <a href="#changes">变化记录</a>
+    <a href="#raw">原始 JSON</a>
+  </nav>
+
+  <main class="page">
+    <div class="banner" id="offlineBanner" hidden>
+      <strong id="bannerTitle">连接中断</strong>
+      <span id="bannerText">正在等待采集器恢复。</span>
+    </div>
+
+    <section class="summary-grid" id="summarySection" aria-label="关键状态概览"></section>
+
+    <div class="waiting-card" id="waitingCard">
+      <div class="waiting-pulse"></div>
+      <h2>等待遥测数据</h2>
+      <p>采集器已启动，收到第一帧后会在这里显示完整字段。</p>
+    </div>
+
+    <div class="grid" id="dashboard" hidden>
+      <article class="panel wide" id="game">
+        <header class="panel-head">
+          <div>
+            <h2>游戏状态</h2>
+            <p>GameFrame · 会话、模式与性能调试信息</p>
+          </div>
+          <span class="proto-tag">game</span>
+        </header>
+        <div class="panel-body" id="gameBody"></div>
+      </article>
+
+      <article class="panel" id="actor">
+        <header class="panel-head">
+          <div>
+            <h2>角色与位置</h2>
+            <p>ActorState · 状态、位置、合同</p>
+          </div>
+          <span class="proto-tag">actor.state</span>
+        </header>
+        <div class="panel-body" id="actorBody"></div>
+      </article>
+
+      <article class="panel" id="vitals">
+        <header class="panel-head">
+          <div>
+            <h2>体征与环境</h2>
+            <p>ActorVitals / ActorEnvironment</p>
+          </div>
+          <span class="proto-tag">actor.vitals</span>
+        </header>
+        <div class="panel-body" id="vitalsBody"></div>
+      </article>
+
+      <article class="panel" id="vehicle">
+        <header class="panel-head">
+          <div>
+            <h2>载具</h2>
+            <p>VehicleState · 身份、舱门、主模式、量子航行</p>
+          </div>
+          <span class="proto-tag">vehicle.state</span>
+        </header>
+        <div class="panel-body" id="vehicleBody"></div>
+      </article>
+
+      <article class="panel" id="flight">
+        <header class="panel-head">
+          <div>
+            <h2>飞行与仪表</h2>
+            <p>VehicleFlight · 机械状态、仪表、推进器</p>
+          </div>
+          <span class="proto-tag">vehicle.flight</span>
+        </header>
+        <div class="panel-body" id="flightBody"></div>
+      </article>
+
+      <article class="panel wide" id="ifcs">
+        <header class="panel-head">
+          <div>
+            <h2>IFCS 飞行设置</h2>
+            <p>VehicleFlightSettings · Availability 显示为 N/A、OFF 或 ON</p>
+          </div>
+          <span class="proto-tag">flight.settings</span>
+        </header>
+        <div class="panel-body" id="ifcsBody"></div>
+      </article>
+
+      <article class="panel" id="power">
+        <header class="panel-head">
+          <div>
+            <h2>组件电力</h2>
+            <p>VehiclePowerState · 各系统开关</p>
+          </div>
+          <span class="proto-tag">vehicle.power</span>
+        </header>
+        <div class="panel-body" id="powerBody"></div>
+      </article>
+
+      <article class="panel" id="shields">
+        <header class="panel-head">
+          <div>
+            <h2>护盾与告警</h2>
+            <p>VehicleShields / VehicleAnnunciator</p>
+          </div>
+          <span class="proto-tag">shields</span>
+        </header>
+        <div class="panel-body" id="shieldsBody"></div>
+      </article>
+
+      <article class="panel wide" id="weapons">
+        <header class="panel-head">
+          <div>
+            <h2>武器系统</h2>
+            <p>WeaponsFrame · 预设、武器状态与反制措施</p>
+          </div>
+          <span class="proto-tag">weapons</span>
+        </header>
+        <div class="panel-body" id="weaponsBody"></div>
+      </article>
+
+      <article class="panel" id="feedback">
+        <header class="panel-head">
+          <div>
+            <h2>触觉反馈</h2>
+            <p>ForceFeedbackFrame · 角轴、线轴、开火与抖动</p>
+          </div>
+          <span class="proto-tag">force_feedback</span>
+        </header>
+        <div class="panel-body" id="feedbackBody"></div>
+      </article>
+
+      <article class="panel" id="turret">
+        <header class="panel-head">
+          <div>
+            <h2>炮塔</h2>
+            <p>TurretFrame · 炮塔专用状态</p>
+          </div>
+          <span class="proto-tag">turret</span>
+        </header>
+        <div class="panel-body" id="turretBody"></div>
+      </article>
+
+      <article class="panel wide" id="events">
+        <header class="panel-head">
+          <div>
+            <h2>离散事件</h2>
+            <p>EventsFrame · 进入座位、离座、死亡等一次性事件</p>
+          </div>
+          <span class="proto-tag">events</span>
+        </header>
+        <div class="panel-body" id="eventsBody"></div>
+      </article>
+
+      <article class="panel wide" id="changes">
+        <header class="panel-head">
+          <div>
+            <h2>实时变化记录</h2>
+            <p>仅记录网页实际收到的变化补丁，最多保留最近 80 条</p>
+          </div>
+          <span class="proto-tag">patch log</span>
+        </header>
+        <div class="panel-body" id="changesBody">
+          <div class="empty-line">等待第一帧后开始记录变化。</div>
+        </div>
+      </article>
+
+      <article class="panel wide" id="raw">
+        <header class="panel-head">
+          <div>
+            <h2>完整 JSON</h2>
+            <p>当前页面的完整状态快照，便于挑选字段或复制排查</p>
+          </div>
+          <div class="panel-actions">
+            <span class="proto-tag">snapshot</span>
+            <button type="button" class="copy-button" id="copyRaw">复制 JSON</button>
+          </div>
+        </header>
+        <div class="panel-body">
+          <details class="raw-details" id="rawDetails">
+            <summary>展开完整状态 JSON</summary>
+            <pre id="rawJson">{}</pre>
+          </details>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <span>SC Pad Telemetry Observer</span>
+    <span>SDK <strong>sc-5.0.4</strong> · 仅监听本机回环地址</span>
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>
