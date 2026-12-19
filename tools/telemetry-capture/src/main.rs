@@ -308,6 +308,27 @@ async fn run_ui(
         },
         senders,
     );
+    {
+        let hub = hub.clone();
+        let mut actions = receivers.actions.clone();
+        let mut link = receivers.channel.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::select! {
+                    result = actions.changed() => {
+                        if result.is_err() { break; }
+                        let value = { actions.borrow_and_update().clone().map(|v| v.to_vec()).unwrap_or_default() };
+                        hub.set_actions(value).await;
+                    }
+                    result = link.changed() => {
+                        if result.is_err() { break; }
+                        let value = { link.borrow_and_update().clone() };
+                        hub.set_link(value).await;
+                    }
+                }
+            }
+        });
+    }
 
     let mut current_status = initial_status;
     let mut current_meta = meta_json(None, source, None);

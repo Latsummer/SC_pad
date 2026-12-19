@@ -1580,6 +1580,25 @@ function connectEvents() {
   });
 }
 
+async function loadActions() {
+  if (isFileMode) return;
+  try {
+    const response = await fetch("/api/actions");
+    const actions = await response.json();
+    const body = $("actionsBody");
+    if (!actions.length) { body.innerHTML = '<div class="empty-line">游戏尚未返回可用动作，连接游戏后刷新。</div>'; return; }
+    const groups = {};
+    actions.forEach((action) => (groups[action.category || "未分类"] ||= []).push(action));
+    body.innerHTML = Object.entries(groups).map(([category, items]) => `<section class="group"><div class="group-title"><span>${esc(category)}</span><span class="group-note">${items.length} 个动作</span></div><div class="action-list">${items.map((action) => `<div class="action-row"><div><strong>${esc(action.action_name)}</strong><small>${action.holdable ? "支持按住" : "普通触发"}</small></div><div class="action-controls">${action.holdable ? '<input class="hold-input" type="number" min="100" max="10000" step="100" value="500">' : ''}<button class="copy-button action-trigger" data-action="${esc(action.action_name)}" data-holdable="${action.holdable}">触发</button><span class="action-result"></span></div></div>`).join("")}</div></section>`).join("");
+    body.querySelectorAll(".action-trigger").forEach((button) => button.addEventListener("click", async () => {
+      const controls = button.parentElement; const result = controls.querySelector(".action-result");
+      button.disabled = true; result.textContent = "发送中…";
+      const hold = button.dataset.holdable === "true" ? Number(controls.querySelector(".hold-input").value) : undefined;
+      try { const response = await fetch("/api/actions/trigger", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action_name: button.dataset.action, hold_ms: hold }) }); const data = await response.json(); result.textContent = data.ok ? `返回 ${data.status}` : data.error; } catch (error) { result.textContent = String(error); } finally { button.disabled = false; }
+    }));
+  } catch (error) { $("actionsBody").innerHTML = `<div class="empty-line">动作列表读取失败：${esc(error)}</div>`; }
+}
+
 function copyText(text) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     return navigator.clipboard.writeText(text);
@@ -1634,4 +1653,5 @@ renderAge();
 if (!isFileMode) {
   setInterval(renderAge, 1000);
   connectEvents();
+  loadActions();
 }

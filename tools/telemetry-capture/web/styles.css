@@ -855,6 +855,14 @@ select {
   padding: 4px 0;
 }
 
+.action-list { display: grid; gap: 6px; }
+.action-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 9px 10px; border: 1px solid rgba(255,255,255,.06); border-radius: 9px; background: rgba(255,255,255,.02); }
+.action-row strong { display: block; color: #d5e8f5; font-family: var(--mono); font-size: 11px; word-break: break-all; }
+.action-row small { color: var(--dim); font-size: 10px; }
+.action-controls { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: flex-end; }
+.hold-input { width: 82px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: #07111a; color: var(--text); font-family: var(--mono); font-size: 11px; }
+.action-result { min-width: 100px; color: var(--green); font-family: var(--mono); font-size: 10px; }
+
 .raw-details summary {
   cursor: pointer;
   user-select: none;
