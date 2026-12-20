@@ -1,3 +1,4 @@
+mod keyboard;
 mod server;
 mod telemetry;
 mod terminal;

@@ -84,9 +84,14 @@ void apply_demo_action(TerminalState &state, Action action)
             }
             break;
         case Action::QuantumToggle:
-            if (state.quantum == static_cast<uint8_t>(Quantum::Traveling)) {
-                state.quantum = static_cast<uint8_t>(Quantum::Idle);
-            } else if (state.quantum != static_cast<uint8_t>(Quantum::Unknown)) {
+            if (state.operator_mode !=
+                static_cast<uint8_t>(OperatorMode::QuantumNavigation)) {
+                state.operator_mode =
+                    static_cast<uint8_t>(OperatorMode::QuantumNavigation);
+                state.quantum = static_cast<uint8_t>(Quantum::Ready);
+            } else if (state.quantum == static_cast<uint8_t>(Quantum::Traveling)) {
+                state.quantum = static_cast<uint8_t>(Quantum::Ready);
+            } else {
                 state.quantum = static_cast<uint8_t>(Quantum::Traveling);
             }
             break;

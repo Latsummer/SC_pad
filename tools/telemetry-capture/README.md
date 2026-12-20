@@ -65,4 +65,8 @@ Windows 下把端口写成 `COM8` 等实际值。`--terminal-serial PORT` 可单
 
 控制端约每 50ms 刷新终端状态，终端展示所需字段变化时立即推送完整状态帧，空闲时每 500ms 发送一次心跳帧。接收终端发回的逻辑动作后由独立工作队列顺序交给官方动作通道执行，等待动作 RPC 不会阻塞状态推送。帧头包含协议版本、帧类型、负载长度、序号和 CRC16；状态负载使用 TLV 字段。模拟器终端实现见 `simulator/terminal_client.cpp`，ESP32 实现见 `src/sc_pad_terminal_transport.cpp`，共用协议编解码在 `src/sc_pad_terminal_protocol.cpp`。
 
-当前 `sc-5.0.4` 动作表中没有找到定速巡航的官方动作，按钮点击会记录需要 HID 兜底。动作表也没有单独的 `v_set_missile_mode`；`v_set_guns_mode` 是机炮/战斗模式，不能用来进入导弹模式。导弹按钮通过官方 `v_operator_mode_cycle_forward` 循环操作员模式，界面高亮以遥测的 `actor.state.operator_mode == "MISSILE"` 为准，不做本地猜测。
+控制端优先把按钮动作交给游戏官方动作通道。量子按钮会先检查当前 `actor.state.operator_mode`：不在 `QUANTUM_NAVIGATION` 时触发 `v_set_quantum_mode` 进入量子操作员模式，已在该模式时触发 `v_toggle_qdrive_engagement`。终端会综合操作员模式和 `vehicle.quantum_travel.state` 显示量子卡片，处于量子模式且驱动为 `IDLE` 时显示 `READY` 并高亮。
+
+`sc-5.0.4` 动作表没有可直接触发导弹模式或定速巡航的官方动作。Windows 控制端在真实游戏已连接时分别注入 `Ctrl+G` 和 `左 Alt+C`（按扫描码发送）；mock 模式或未连接游戏时不会向桌面发送按键。按钮状态仍只看遥测：导弹以 `operator_mode == "MISSILE"` 为准，定速巡航以 `vehicle.flight.settings.ifcs_cruise_mode` 为准。非 Windows 构建只记录键盘模拟不可用，不执行注入。
+
+`suggested_view` 按 `actor.state.locomotion` 计算：`SEATED` 显示飞船页，`ON_FOOT` / `EVA` 显示行走页，即使遥测里残留了上一艘飞船的 `vehicle` 字段也不会误判。终端在建议页面真正变化或重新连上实时数据时自动切页，手动点击顶部 `SHIP` / `WALK` 后，在当前状态未变化前不会被强行改回。

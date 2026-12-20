@@ -12,6 +12,7 @@ use tokio::{
     time::MissedTickBehavior,
 };
 
+use crate::keyboard::{self, Hotkey};
 use crate::server::UiHub;
 
 const MAGIC: &[u8; 4] = b"SCPT";
@@ -211,8 +212,20 @@ fn gear_value(vehicle: Option<&Value>) -> u8 {
     }
 }
 
-fn quantum_value(vehicle: Option<&Value>) -> u8 {
-    match vehicle.and_then(|value| text_at(value, &["quantum_travel", "state"])) {
+fn quantum_value(actor: Option<&Value>, vehicle: Option<&Value>) -> u8 {
+    let travel_state = vehicle.and_then(|value| text_at(value, &["quantum_travel", "state"]));
+    let quantum_mode = actor.and_then(|value| text_at(value, &["state", "operator_mode"]))
+        == Some("QUANTUM_NAVIGATION");
+    if quantum_mode {
+        return match travel_state {
+            Some("ALIGNING") => 2,
+            Some("COOLDOWN") => 3,
+            Some("TRAVELING") => 4,
+            Some("OFF") => 6,
+            _ => 5,
+        };
+    }
+    match travel_state {
         Some("IDLE") => 1,
         Some("ALIGNING") => 2,
         Some("COOLDOWN") => 3,
@@ -250,9 +263,7 @@ pub fn encode_state_payload(state: &Value, meta: &Value, status: &Value) -> Vec<
     let vehicle = state.get("vehicle").filter(|value| value.is_object());
     let mut payload = Vec::with_capacity(512);
 
-    let suggested_view = if vehicle.is_some() {
-        0
-    } else if matches!(
+    let suggested_view = if matches!(
         actor.and_then(|value| text_at(value, &["state", "locomotion"])),
         Some("ON_FOOT" | "EVA")
     ) {
@@ -346,7 +357,7 @@ pub fn encode_state_payload(state: &Value, meta: &Value, status: &Value) -> Vec<
             _ => 255,
         },
     );
-    push_u8(&mut payload, TAG_QUANTUM, quantum_value(vehicle));
+    push_u8(&mut payload, TAG_QUANTUM, quantum_value(actor, vehicle));
     push_u8(&mut payload, TAG_OPERATOR_MODE, operator_mode_value(actor));
 
     let mut power_bits = 0_u8;
@@ -728,15 +739,33 @@ async fn handle_connection(stream: TcpStream, hub: UiHub) {
 }
 
 async fn handle_action(hub: &UiHub, action: u16, request_id: u32) {
+    match action {
+        ACTION_MISSILE_MODE => {
+            if let Err(error) = keyboard_input_available(hub).await {
+                eprintln!("Terminal action #{request_id}: missile mode skipped: {error}");
+                return;
+            }
+            log_hotkey_action(request_id, Hotkey::MissileMode);
+            return;
+        }
+        ACTION_CRUISE_TOGGLE => {
+            if let Err(error) = keyboard_input_available(hub).await {
+                eprintln!("Terminal action #{request_id}: cruise toggle skipped: {error}");
+                return;
+            }
+            log_hotkey_action(request_id, Hotkey::CruiseToggle);
+            return;
+        }
+        _ => {}
+    }
+
     let operator_mode = current_operator_mode(hub).await.unwrap_or_default();
     let action_name = match action {
         ACTION_GEAR_TOGGLE => Some("v_toggle_landing_system"),
         ACTION_LIGHTS_TOGGLE => Some("v_lights"),
         ACTION_COUPLED_TOGGLE => Some("v_ifcs_vector_decoupling_toggle"),
-        ACTION_CRUISE_TOGGLE => None,
         ACTION_DOOR_TOGGLE => Some("v_toggle_all_doors"),
-        ACTION_QUANTUM_TOGGLE => Some("v_toggle_qdrive_engagement"),
-        ACTION_MISSILE_MODE => Some("v_operator_mode_cycle_forward"),
+        ACTION_QUANTUM_TOGGLE => Some(quantum_action_name(&operator_mode)),
         ACTION_EXTRACTION_MODE => Some(if operator_mode == "MINING" {
             "v_set_salvage_mode"
         } else {
@@ -754,15 +783,48 @@ async fn handle_action(hub: &UiHub, action: u16, request_id: u32) {
     };
 
     let Some(action_name) = action_name else {
-        eprintln!(
-            "Terminal action #{request_id} (CRUISE) has no official SDK action in sc-5.0.4; HID fallback required"
-        );
         return;
     };
 
     match hub.trigger_action(action_name, None).await {
         Ok(status) => eprintln!("Terminal action #{request_id}: {action_name} -> {status}"),
         Err(error) => eprintln!("Terminal action #{request_id}: {action_name} failed: {error}"),
+    }
+}
+
+async fn keyboard_input_available(hub: &UiHub) -> Result<(), &'static str> {
+    let (_, meta, status) = hub.terminal_snapshot().await;
+    if meta.get("source").and_then(Value::as_str) == Some("mock") {
+        return Err("mock telemetry does not drive live keyboard input");
+    }
+    if matches!(
+        status.get("code").and_then(Value::as_str),
+        Some("connected" | "stale")
+    ) {
+        Ok(())
+    } else {
+        Err("game telemetry is not connected")
+    }
+}
+
+fn log_hotkey_action(request_id: u32, hotkey: Hotkey) {
+    match keyboard::send(hotkey) {
+        Ok(()) => eprintln!(
+            "Terminal action #{request_id}: {} -> Ok",
+            hotkey.description()
+        ),
+        Err(error) => eprintln!(
+            "Terminal action #{request_id}: {} failed: {error}",
+            hotkey.description()
+        ),
+    }
+}
+
+fn quantum_action_name(operator_mode: &str) -> &'static str {
+    if operator_mode == "QUANTUM_NAVIGATION" {
+        "v_toggle_qdrive_engagement"
+    } else {
+        "v_set_quantum_mode"
     }
 }
 
@@ -1073,6 +1135,7 @@ mod tests {
         assert_eq!(field(&payload, TAG_CRUISE), Some(&[255][..]));
         assert_eq!(field(&payload, TAG_DOOR_OPEN), Some(&[0][..]));
         assert_eq!(field(&payload, TAG_DOOR_LOCK), Some(&[1][..]));
+        assert_eq!(field(&payload, TAG_QUANTUM), Some(&[1][..]));
         assert_eq!(field(&payload, TAG_OPERATOR_MODE), Some(&[1][..]));
         assert_eq!(field(&payload, TAG_POWER_BITS), Some(&[7][..]));
         assert_eq!(field(&payload, TAG_HEALTH), Some(&[90][..]));
@@ -1089,6 +1152,90 @@ mod tests {
         assert_eq!(field(&payload, TAG_JURISDICTION), Some(&b"UEE"[..]));
         assert_eq!(field(&payload, TAG_CONTRACT_KNOWN), Some(&[0][..]));
         assert!(payload.len() < MAX_PAYLOAD_SIZE);
+    }
+
+    #[test]
+    fn selects_walk_view_from_locomotion_even_with_stale_vehicle() {
+        let snapshot = json!({
+            "actor": { "state": { "locomotion": "ON_FOOT" } },
+            "vehicle": { "health": 1.0 }
+        });
+        let payload = encode_state_payload(&snapshot, &json!({}), &json!({}));
+        assert_eq!(field(&payload, 1), Some(&[1][..]));
+    }
+
+    #[test]
+    fn selects_ship_view_when_seated_without_vehicle_frame() {
+        let snapshot = json!({
+            "actor": { "state": { "locomotion": "SEATED" } }
+        });
+        let payload = encode_state_payload(&snapshot, &json!({}), &json!({}));
+        assert_eq!(field(&payload, 1), Some(&[0][..]));
+    }
+
+    #[test]
+    fn quantum_navigation_mode_marks_idle_drive_as_ready() {
+        let snapshot = json!({
+            "actor": { "state": { "operator_mode": "QUANTUM_NAVIGATION" } },
+            "vehicle": { "quantum_travel": { "state": "IDLE" } }
+        });
+        let payload = encode_state_payload(&snapshot, &json!({}), &json!({}));
+        assert_eq!(field(&payload, TAG_QUANTUM), Some(&[5][..]));
+    }
+
+    #[test]
+    fn quantum_travel_state_remains_visible_in_quantum_mode() {
+        let snapshot = json!({
+            "actor": { "state": { "operator_mode": "QUANTUM_NAVIGATION" } },
+            "vehicle": { "quantum_travel": { "state": "TRAVELING" } }
+        });
+        let payload = encode_state_payload(&snapshot, &json!({}), &json!({}));
+        assert_eq!(field(&payload, TAG_QUANTUM), Some(&[4][..]));
+    }
+
+    #[test]
+    fn quantum_action_enters_mode_before_engaging_drive() {
+        assert_eq!(quantum_action_name("COMBAT"), "v_set_quantum_mode");
+        assert_eq!(
+            quantum_action_name("QUANTUM_NAVIGATION"),
+            "v_toggle_qdrive_engagement"
+        );
+    }
+
+    #[tokio::test]
+    async fn keyboard_input_only_runs_for_connected_live_game() {
+        let hub = UiHub::new();
+        hub.update_terminal_snapshot(
+            json!({}),
+            json!({ "source": "mock" }),
+            json!({ "code": "connected" }),
+        )
+        .await;
+        assert!(keyboard_input_available(&hub).await.is_err());
+
+        hub.update_terminal_snapshot(
+            json!({}),
+            json!({ "source": "live" }),
+            json!({ "code": "connecting" }),
+        )
+        .await;
+        assert!(keyboard_input_available(&hub).await.is_err());
+
+        hub.update_terminal_snapshot(
+            json!({}),
+            json!({ "source": "live" }),
+            json!({ "code": "connected" }),
+        )
+        .await;
+        assert!(keyboard_input_available(&hub).await.is_ok());
+
+        hub.update_terminal_snapshot(
+            json!({}),
+            json!({ "source": "live" }),
+            json!({ "code": "stale" }),
+        )
+        .await;
+        assert!(keyboard_input_available(&hub).await.is_ok());
     }
 
     #[test]

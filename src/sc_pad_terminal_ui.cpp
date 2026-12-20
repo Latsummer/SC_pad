@@ -86,7 +86,8 @@ struct Ui {
     void *user_data = nullptr;
     TerminalState state;
     View view = View::Ship;
-    bool auto_view_pending = true;
+    bool has_suggested_view = false;
+    uint8_t last_suggested_view = 0;
     bool alert_flash_phase = false;
     bool transition_flash_phase = false;
     uint32_t atc_feedback_until = 0;
@@ -156,6 +157,19 @@ struct Ui {
 
 Ui ui;
 lv_timer_t *animation_timer = nullptr;
+lv_font_t mono12_with_cjk;
+lv_font_t mono20_with_cjk;
+lv_font_t mono26_bold_with_cjk;
+
+void initialize_terminal_fonts()
+{
+    mono12_with_cjk = sc_pad_font_jetbrains_mono_12;
+    mono12_with_cjk.fallback = &sc_pad_font_noto_sans_sc_16;
+    mono20_with_cjk = sc_pad_font_jetbrains_mono_20;
+    mono20_with_cjk.fallback = &sc_pad_font_noto_sans_sc_16;
+    mono26_bold_with_cjk = sc_pad_font_jetbrains_mono_bold_26;
+    mono26_bold_with_cjk.fallback = &sc_pad_font_noto_sans_sc_16;
+}
 
 lv_color_t color(uint32_t value)
 {
@@ -164,7 +178,7 @@ lv_color_t color(uint32_t value)
 
 const lv_font_t *mono12()
 {
-    return &sc_pad_font_jetbrains_mono_12;
+    return &mono12_with_cjk;
 }
 
 const lv_font_t *mono16()
@@ -174,12 +188,12 @@ const lv_font_t *mono16()
 
 const lv_font_t *mono20()
 {
-    return &sc_pad_font_jetbrains_mono_20;
+    return &mono20_with_cjk;
 }
 
 const lv_font_t *mono26_bold()
 {
-    return &sc_pad_font_jetbrains_mono_bold_26;
+    return &mono26_bold_with_cjk;
 }
 
 const lv_font_t *sans()
@@ -1142,6 +1156,7 @@ void render_ship()
         set_card_tone(ui.cards[4], CardTone::Off, "--", door_sub);
     }
 
+    const uint8_t mode = ui.state.operator_mode;
     const uint8_t quantum = display_quantum(ui.quantum_process, ui.state.quantum);
     switch (static_cast<Quantum>(quantum)) {
         case Quantum::Traveling:
@@ -1154,8 +1169,10 @@ void render_ship()
         case Quantum::Off:
             set_card_tone(ui.cards[5], CardTone::Off, "OFF");
             break;
-        case Quantum::Idle:
         case Quantum::Ready:
+            set_card_tone(ui.cards[5], CardTone::On, quantum_name(quantum));
+            break;
+        case Quantum::Idle:
             set_card_tone(ui.cards[5], CardTone::Neutral, quantum_name(quantum));
             break;
         default:
@@ -1163,7 +1180,6 @@ void render_ship()
             break;
     }
 
-    const uint8_t mode = ui.state.operator_mode;
     const bool missile = mode == static_cast<uint8_t>(OperatorMode::Missile);
     set_card_tone(ui.cards[6], missile ? CardTone::On : CardTone::Off,
                   missile ? "ON" : "OFF");
@@ -1407,7 +1423,6 @@ void render_all()
 void show_view(View view)
 {
     ui.view = view;
-    ui.auto_view_pending = false;
     render_mode_buttons();
 }
 
@@ -1445,11 +1460,15 @@ void apply_action(Action action)
         if (baseline == static_cast<uint8_t>(Quantum::Traveling)) {
             start_process(ui.quantum_process, baseline,
                           static_cast<uint8_t>(Quantum::Cooldown),
-                          static_cast<uint8_t>(Quantum::Idle), now);
-        } else if (baseline != 255) {
+                          static_cast<uint8_t>(Quantum::Ready), now);
+        } else if (baseline == static_cast<uint8_t>(Quantum::Ready)) {
             start_process(ui.quantum_process, baseline,
                           static_cast<uint8_t>(Quantum::Aligning),
                           static_cast<uint8_t>(Quantum::Traveling), now);
+        } else if (baseline == static_cast<uint8_t>(Quantum::Idle)) {
+            start_process(ui.quantum_process, baseline,
+                          static_cast<uint8_t>(Quantum::Aligning),
+                          static_cast<uint8_t>(Quantum::Ready), now);
         }
     }
     if (ui.callback != nullptr) {
@@ -1757,7 +1776,7 @@ void build_walk_view()
     lv_obj_t *jurisdiction =
         make_box(location, 16, 112, 221, 62, kPanelOff, kLine, 10, 1);
     make_label(jurisdiction, "司法辖区", sans(), kMuted, 10, 8, 201, 19);
-    ui.jurisdiction_value = make_label(jurisdiction, "—", mono16(), kText, 10, 34, 201, 20);
+    ui.jurisdiction_value = make_label(jurisdiction, "—", sans(), kText, 10, 34, 201, 20);
     lv_obj_t *armistice =
         make_box(location, 253, 112, 226, 62, kPanelOff, kLine, 10, 1);
     make_label(armistice, "停战区", sans(), kMuted, 10, 8, 206, 19);
@@ -1804,6 +1823,7 @@ TerminalState initialState(TerminalState state)
 
 void create_terminal_ui(ActionCallback callback, void *user_data)
 {
+    initialize_terminal_fonts();
     ui = Ui();
     ui.callback = callback;
     ui.user_data = user_data;
@@ -1841,13 +1861,23 @@ void update_terminal_ui(const TerminalState &state)
     reconcile_process(ui.door_process, ui.state.door_open);
     reconcile_process(ui.quantum_process, ui.state.quantum);
 
-    if (ui.auto_view_pending &&
-        (ui.state.connection == static_cast<uint8_t>(Connection::Live) ||
-         ui.state.connection == static_cast<uint8_t>(Connection::Mock))) {
-        ui.view = ui.state.suggested_view == static_cast<uint8_t>(View::Walk)
-                      ? View::Walk
-                      : View::Ship;
-        ui.auto_view_pending = false;
+    const bool connected =
+        ui.state.connection == static_cast<uint8_t>(Connection::Live) ||
+        ui.state.connection == static_cast<uint8_t>(Connection::Mock);
+    if (connected) {
+        const uint8_t suggested =
+            ui.state.suggested_view <= static_cast<uint8_t>(View::Walk)
+                ? ui.state.suggested_view
+                : static_cast<uint8_t>(View::Ship);
+        if (!ui.has_suggested_view || suggested != ui.last_suggested_view) {
+            ui.view = suggested == static_cast<uint8_t>(View::Walk)
+                          ? View::Walk
+                          : View::Ship;
+            ui.last_suggested_view = suggested;
+            ui.has_suggested_view = true;
+        }
+    } else {
+        ui.has_suggested_view = false;
     }
     render_all();
 }

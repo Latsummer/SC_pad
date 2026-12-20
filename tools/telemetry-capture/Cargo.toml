@@ -14,3 +14,6 @@ sc-telemetry-proto = { git = "https://github.com/cig-oss/starcitizen-sdk", tag =
 serialport = "4"
 serde_json = "1"
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.52", features = ["Win32_UI_Input_KeyboardAndMouse"] }
