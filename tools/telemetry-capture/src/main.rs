@@ -22,6 +22,8 @@ use tokio::net::TcpListener;
 use tokio::time::MissedTickBehavior;
 
 const MIN_PUBLISH_INTERVAL: Duration = Duration::from_millis(500);
+const TERMINAL_STATE_INTERVAL: Duration = Duration::from_millis(50);
+const FLUSH_TICK_INTERVAL: Duration = Duration::from_millis(20);
 const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(5);
 const RECENT_EVENT_LIMIT: usize = 30;
 const FPS_WINDOW: Duration = Duration::from_secs(2);
@@ -301,47 +303,69 @@ fn meta_with_runtime(
 async fn flush_pending(
     hub: &UiHub,
     pending: &mut Option<Value>,
+    terminal_pending: &mut Option<Value>,
     published: &mut Option<Value>,
     last_publish_at: &mut Option<Instant>,
+    last_terminal_update_at: &mut Option<Instant>,
     meta: &Value,
     status: &Value,
     ui_updates: &mut u64,
 ) -> Result<(), Box<dyn Error>> {
-    let Some(_snapshot) = pending.as_ref() else {
-        return Ok(());
-    };
-    if last_publish_at.is_some_and(|at| at.elapsed() < MIN_PUBLISH_INTERVAL) {
+    let now = Instant::now();
+    let broadcast_due = pending.is_some()
+        && last_publish_at.is_none_or(|at| now.duration_since(at) >= MIN_PUBLISH_INTERVAL);
+    let terminal_due = terminal_pending.is_some()
+        && last_terminal_update_at
+            .is_none_or(|at| now.duration_since(at) >= TERMINAL_STATE_INTERVAL);
+    if !broadcast_due && !terminal_due {
         return Ok(());
     }
-    let snapshot = pending.take().expect("checked above");
 
-    match published {
-        None => {
-            let next_updates = ui_updates.wrapping_add(1);
-            let mut display_meta = meta.clone();
-            if let Some(map) = display_meta.as_object_mut() {
-                map.insert("ui_updates".into(), json!(next_updates));
-            }
-            hub.publish_snapshot(snapshot.clone(), display_meta, status.clone())
-                .await;
-            *published = Some(snapshot);
-            *last_publish_at = Some(Instant::now());
-            *ui_updates = next_updates;
-        }
-        Some(previous) => {
-            if let Some(patch) = merge_patch(previous, &snapshot) {
+    let mut broadcasted = false;
+    if broadcast_due {
+        let snapshot = pending.take().expect("checked above");
+        let mut display_meta = meta.clone();
+        match published.as_ref() {
+            None => {
                 let next_updates = ui_updates.wrapping_add(1);
-                let mut display_meta = meta.clone();
                 if let Some(map) = display_meta.as_object_mut() {
                     map.insert("ui_updates".into(), json!(next_updates));
                 }
-                hub.publish_patch(snapshot.clone(), patch, display_meta)
+                hub.publish_snapshot(snapshot.clone(), display_meta, status.clone())
                     .await;
-                *published = Some(snapshot);
-                *last_publish_at = Some(Instant::now());
+                *published = Some(snapshot.clone());
                 *ui_updates = next_updates;
+                broadcasted = true;
+            }
+            Some(previous) => {
+                if let Some(patch) = merge_patch(previous, &snapshot) {
+                    let next_updates = ui_updates.wrapping_add(1);
+                    if let Some(map) = display_meta.as_object_mut() {
+                        map.insert("ui_updates".into(), json!(next_updates));
+                    }
+                    hub.publish_patch(snapshot.clone(), patch, display_meta)
+                        .await;
+                    *published = Some(snapshot.clone());
+                    *ui_updates = next_updates;
+                    broadcasted = true;
+                }
             }
         }
+    }
+
+    if broadcasted {
+        *last_publish_at = Some(now);
+        *last_terminal_update_at = Some(now);
+        *terminal_pending = None;
+    } else if terminal_due {
+        let snapshot = terminal_pending.take().expect("checked above");
+        let mut display_meta = meta.clone();
+        if let Some(map) = display_meta.as_object_mut() {
+            map.insert("ui_updates".into(), json!(*ui_updates));
+        }
+        hub.update_terminal_snapshot(snapshot, display_meta, status.clone())
+            .await;
+        *last_terminal_update_at = Some(now);
     }
 
     Ok(())
@@ -461,10 +485,14 @@ async fn run_ui(
     let mut ui_updates = 0_u64;
     let mut last_frame_at = None;
     let mut published_snapshot = None;
+    // Keep separate pending snapshots so fast terminal flushes never consume
+    // the last patch still waiting for the slower browser broadcast.
     let mut pending_snapshot = None;
+    let mut terminal_pending_snapshot = None;
     let mut last_publish_at = None;
+    let mut last_terminal_update_at = None;
 
-    let mut flush_tick = tokio::time::interval(Duration::from_millis(100));
+    let mut flush_tick = tokio::time::interval(FLUSH_TICK_INTERVAL);
     flush_tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
     flush_tick.tick().await;
     let mut heartbeat = tokio::time::interval(HEARTBEAT_INTERVAL);
@@ -508,11 +536,13 @@ async fn run_ui(
                 }
 
                 let contract = receivers.contract.borrow().clone();
-                pending_snapshot = Some(snapshot_json(
+                let snapshot = snapshot_json(
                     &frame,
                     contract.current(),
                     &recent_events,
-                ));
+                );
+                pending_snapshot = Some(snapshot.clone());
+                terminal_pending_snapshot = Some(snapshot);
                 current_meta = meta_json(Some(&frame), source, Some(received_at));
 
                 let runtime_meta = meta_with_runtime(
@@ -525,8 +555,10 @@ async fn run_ui(
                 flush_pending(
                     &hub,
                     &mut pending_snapshot,
+                    &mut terminal_pending_snapshot,
                     &mut published_snapshot,
                     &mut last_publish_at,
+                    &mut last_terminal_update_at,
                     &runtime_meta,
                     &current_status,
                     &mut ui_updates,
@@ -582,8 +614,10 @@ async fn run_ui(
                 flush_pending(
                     &hub,
                     &mut pending_snapshot,
+                    &mut terminal_pending_snapshot,
                     &mut published_snapshot,
                     &mut last_publish_at,
+                    &mut last_terminal_update_at,
                     &runtime_meta,
                     &current_status,
                     &mut ui_updates,

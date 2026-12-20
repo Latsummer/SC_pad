@@ -21,7 +21,7 @@ const MAX_PAYLOAD_SIZE: usize = 2048;
 const FRAME_STATE: u8 = 1;
 const FRAME_ACTION: u8 = 16;
 const ACTION_FLAG_TRIGGER: u16 = 1;
-const PUSH_INTERVAL: Duration = Duration::from_millis(200);
+const STATE_HEARTBEAT_INTERVAL: Duration = Duration::from_millis(500);
 const SERIAL_RETRY_DELAY: Duration = Duration::from_millis(1500);
 
 const ACTION_GEAR_TOGGLE: u16 = 0;
@@ -622,12 +622,42 @@ async fn write_frame(writer: &mut OwnedWriteHalf, frame: &[u8]) -> std::io::Resu
     writer.flush().await
 }
 
+fn changed_state_frame(
+    sequence: &mut u32,
+    payload: Vec<u8>,
+    last_payload: &mut Option<Vec<u8>>,
+    force: bool,
+) -> Option<Vec<u8>> {
+    if !force && last_payload.as_deref() == Some(payload.as_slice()) {
+        return None;
+    }
+    let frame = encode_state_frame(*sequence, &payload);
+    *sequence = sequence.wrapping_add(1);
+    *last_payload = Some(payload);
+    Some(frame)
+}
+
+async fn push_tcp_state(
+    writer: &mut OwnedWriteHalf,
+    hub: &UiHub,
+    sequence: &mut u32,
+    last_payload: &mut Option<Vec<u8>>,
+    force: bool,
+) -> std::io::Result<()> {
+    let (state, meta, status) = hub.terminal_snapshot().await;
+    let payload = encode_state_payload(&state, &meta, &status);
+    if let Some(frame) = changed_state_frame(sequence, payload, last_payload, force) {
+        write_frame(writer, &frame).await?;
+    }
+    Ok(())
+}
+
 async fn handle_connection(stream: TcpStream, hub: UiHub) {
     let _ = stream.set_nodelay(true);
     let (mut reader, mut writer) = stream.into_split();
     let (sender, mut actions) = mpsc::channel::<(u16, u32)>(32);
 
-    tokio::spawn(async move {
+    let reader_task = tokio::spawn(async move {
         loop {
             let mut header = [0_u8; HEADER_SIZE];
             if reader.read_exact(&mut header).await.is_err() {
@@ -658,30 +688,43 @@ async fn handle_connection(stream: TcpStream, hub: UiHub) {
             }
         }
     });
+    let action_hub = hub.clone();
+    let action_task = tokio::spawn(async move {
+        while let Some((action, request_id)) = actions.recv().await {
+            handle_action(&action_hub, action, request_id).await;
+        }
+    });
 
+    let mut updates = hub.subscribe_terminal_updates();
     let mut sequence = 1_u32;
-    let mut tick = tokio::time::interval(PUSH_INTERVAL);
-    tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
-    tick.tick().await;
+    let mut last_payload = None;
+    let mut heartbeat = tokio::time::interval(STATE_HEARTBEAT_INTERVAL);
+    heartbeat.set_missed_tick_behavior(MissedTickBehavior::Skip);
     loop {
         tokio::select! {
-            _ = tick.tick() => {
-                let (state, meta, status) = hub.terminal_snapshot().await;
-                let payload = encode_state_payload(&state, &meta, &status);
-                let frame = encode_state_frame(sequence, &payload);
-                sequence = sequence.wrapping_add(1);
-                if write_frame(&mut writer, &frame).await.is_err() {
+            changed = updates.changed() => {
+                if changed.is_err() {
+                    break;
+                }
+                if push_tcp_state(&mut writer, &hub, &mut sequence, &mut last_payload, false)
+                    .await
+                    .is_err()
+                {
                     break;
                 }
             }
-            message = actions.recv() => {
-                let Some((action, request_id)) = message else {
+            _ = heartbeat.tick() => {
+                if push_tcp_state(&mut writer, &hub, &mut sequence, &mut last_payload, true)
+                    .await
+                    .is_err()
+                {
                     break;
-                };
-                handle_action(&hub, action, request_id).await;
+                }
             }
         }
     }
+    reader_task.abort();
+    action_task.abort();
 }
 
 async fn handle_action(hub: &UiHub, action: u16, request_id: u32) {
@@ -885,30 +928,52 @@ async fn run_serial_connection(
         }
     });
 
+    let action_hub = hub.clone();
+    let action_task = tokio::spawn(async move {
+        while let Some((action, request_id)) = actions.recv().await {
+            handle_action(&action_hub, action, request_id).await;
+        }
+    });
+    let mut updates = hub.subscribe_terminal_updates();
     let mut sequence = 1_u32;
-    let mut tick = tokio::time::interval(PUSH_INTERVAL);
-    tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
-    let mut actions_open = true;
+    let mut last_payload = None;
+    let mut heartbeat = tokio::time::interval(STATE_HEARTBEAT_INTERVAL);
+    heartbeat.set_missed_tick_behavior(MissedTickBehavior::Skip);
     let result = loop {
         tokio::select! {
-            _ = tick.tick() => {
+            changed = updates.changed() => {
+                if changed.is_err() {
+                    break Err("terminal update channel closed".to_owned());
+                }
                 let (state, meta, status) = hub.terminal_snapshot().await;
                 let payload = encode_state_payload(&state, &meta, &status);
-                let frame = encode_state_frame(sequence, &payload);
-                sequence = sequence.wrapping_add(1);
-                if let Err(error) = writer.write_all(&frame).and_then(|()| writer.flush()) {
-                    break Err(format!("write failed: {error}"));
+                if let Some(frame) =
+                    changed_state_frame(&mut sequence, payload, &mut last_payload, false)
+                {
+                    if let Err(error) =
+                        writer.write_all(&frame).and_then(|()| writer.flush())
+                    {
+                        break Err(format!("write failed: {error}"));
+                    }
                 }
             }
-            action = actions.recv(), if actions_open => {
-                match action {
-                    Some((action, request_id)) => handle_action(&hub, action, request_id).await,
-                    None => actions_open = false,
+            _ = heartbeat.tick() => {
+                let (state, meta, status) = hub.terminal_snapshot().await;
+                let payload = encode_state_payload(&state, &meta, &status);
+                if let Some(frame) =
+                    changed_state_frame(&mut sequence, payload, &mut last_payload, true)
+                {
+                    if let Err(error) =
+                        writer.write_all(&frame).and_then(|()| writer.flush())
+                    {
+                        break Err(format!("write failed: {error}"));
+                    }
                 }
             }
         }
     };
     stop.store(true, Ordering::Relaxed);
+    action_task.abort();
     result
 }
 
@@ -1068,5 +1133,23 @@ mod tests {
         let mut stream = corrupt;
         stream.extend_from_slice(&valid);
         assert_eq!(parser.push(&stream), vec![(ACTION_GEAR_TOGGLE, 2)]);
+    }
+
+    #[test]
+    fn suppresses_unchanged_frames_until_heartbeat() {
+        let mut sequence = 1;
+        let mut last_payload = None;
+
+        assert!(
+            changed_state_frame(&mut sequence, vec![1, 2, 3], &mut last_payload, false).is_some()
+        );
+        assert_eq!(sequence, 2);
+        assert!(
+            changed_state_frame(&mut sequence, vec![1, 2, 3], &mut last_payload, false).is_none()
+        );
+        assert!(
+            changed_state_frame(&mut sequence, vec![1, 2, 3], &mut last_payload, true).is_some()
+        );
+        assert_eq!(sequence, 3);
     }
 }

@@ -63,6 +63,6 @@ cargo run --locked --manifest-path tools/telemetry-capture/Cargo.toml -- --mock 
 
 Windows 下把端口写成 `COM8` 等实际值。`--terminal-serial PORT` 可单独使用，也可与 `--terminal` 同时开启；`--terminal-baud RATE` 可改串口速率。串口拔出或设备重启时控制端会重新打开端口，设备超过 1.5 秒没有收到状态帧会回到 `OFFLINE`。
 
-控制端约每 200ms 向已连接终端推送一帧完整状态，接收终端发回的逻辑动作并交给官方动作通道执行。帧头包含协议版本、帧类型、负载长度、序号和 CRC16；状态负载使用 TLV 字段。模拟器终端实现见 `simulator/terminal_client.cpp`，ESP32 实现见 `src/sc_pad_terminal_transport.cpp`，共用协议编解码在 `src/sc_pad_terminal_protocol.cpp`。
+控制端约每 50ms 刷新终端状态，终端展示所需字段变化时立即推送完整状态帧，空闲时每 500ms 发送一次心跳帧。接收终端发回的逻辑动作后由独立工作队列顺序交给官方动作通道执行，等待动作 RPC 不会阻塞状态推送。帧头包含协议版本、帧类型、负载长度、序号和 CRC16；状态负载使用 TLV 字段。模拟器终端实现见 `simulator/terminal_client.cpp`，ESP32 实现见 `src/sc_pad_terminal_transport.cpp`，共用协议编解码在 `src/sc_pad_terminal_protocol.cpp`。
 
 当前 `sc-5.0.4` 动作表中没有找到定速巡航的官方动作，按钮点击会记录需要 HID 兜底。动作表也没有单独的 `v_set_missile_mode`；`v_set_guns_mode` 是机炮/战斗模式，不能用来进入导弹模式。导弹按钮通过官方 `v_operator_mode_cycle_forward` 循环操作员模式，界面高亮以遥测的 `actor.state.operator_mode == "MISSILE"` 为准，不做本地猜测。

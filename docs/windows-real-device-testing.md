@@ -99,7 +99,7 @@ pio run --target upload
 cargo test --locked --manifest-path tools\telemetry-capture\Cargo.toml
 ```
 
-预期 9 项测试全部通过。
+预期 11 项测试全部通过。
 
 再用官方模拟遥测驱动真机：
 
@@ -119,7 +119,7 @@ Streaming mock telemetry from 127.0.0.1:...
 - 固件已经启动并运行新版界面。
 - 中文 Noto Sans SC 字库显示正常，护盾、告警、操作模式、生命体征和环境布局与桌面模拟器一致。
 - 触摸事件能够触发按钮。
-- 控制端每 200 毫秒推送一次完整状态，点击按钮后控制端日志能看到对应的官方动作，例如 `v_lights -> Ok`、`v_operator_mode_cycle_forward -> Ok`。
+- 终端展示状态约每 50 毫秒刷新一次，字段变化会立即推送，空闲时每 500 毫秒发送一次心跳帧。点击按钮后控制端日志能看到对应的官方动作，例如 `v_lights -> Ok`、`v_operator_mode_cycle_forward -> Ok`；动作等待不会阻塞状态帧继续下发。
 
 官方 mock 数据比较稀疏，很多飞船字段会显示 `--`，操作模式状态也不会真实变化。这一步用于验证屏幕、触摸、字体、串口和动作上行。完整动态效果要接真实游戏验证。
 

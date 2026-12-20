@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt, ErrorKind},
     net::{TcpListener, TcpStream},
-    sync::{broadcast, RwLock},
+    sync::{broadcast, watch, RwLock},
     time::timeout,
 };
 
@@ -26,6 +26,8 @@ struct UiSnapshot {
 #[derive(Clone)]
 pub struct UiHub {
     latest: std::sync::Arc<RwLock<UiSnapshot>>,
+    terminal_latest: std::sync::Arc<RwLock<UiSnapshot>>,
+    terminal_updates: watch::Sender<u64>,
     events: broadcast::Sender<String>,
     actions: std::sync::Arc<RwLock<Vec<TriggerableAction>>>,
     link: std::sync::Arc<RwLock<Option<Link>>>,
@@ -34,17 +36,30 @@ pub struct UiHub {
 impl UiHub {
     pub fn new() -> Self {
         let (events, _) = broadcast::channel(128);
+        let initial = UiSnapshot {
+            revision: 0,
+            state: json!({}),
+            meta: json!({}),
+            status: json!({ "code": "connecting", "error": null }),
+        };
+        let (terminal_updates, _) = watch::channel(0_u64);
         Self {
-            latest: std::sync::Arc::new(RwLock::new(UiSnapshot {
-                revision: 0,
-                state: json!({}),
-                meta: json!({}),
-                status: json!({ "code": "connecting", "error": null }),
-            })),
+            latest: std::sync::Arc::new(RwLock::new(initial.clone())),
+            terminal_latest: std::sync::Arc::new(RwLock::new(initial)),
+            terminal_updates,
             events,
             actions: std::sync::Arc::new(RwLock::new(Vec::new())),
             link: std::sync::Arc::new(RwLock::new(None)),
         }
+    }
+
+    fn notify_terminal(&self) {
+        self.terminal_updates
+            .send_modify(|version| *version = version.wrapping_add(1));
+    }
+
+    pub fn subscribe_terminal_updates(&self) -> watch::Receiver<u64> {
+        self.terminal_updates.subscribe()
     }
 
     pub async fn set_actions(&self, actions: Vec<TriggerableAction>) {
@@ -61,6 +76,14 @@ impl UiHub {
         latest.meta = meta.clone();
         latest.status = status.clone();
         let revision = latest.revision;
+        {
+            let mut terminal = self.terminal_latest.write().await;
+            terminal.revision = revision;
+            terminal.state = state.clone();
+            terminal.meta = meta.clone();
+            terminal.status = status.clone();
+        }
+        self.notify_terminal();
         let payload = json!({
             "revision": revision,
             "state": state,
@@ -74,9 +97,16 @@ impl UiHub {
     pub async fn publish_patch(&self, state: Value, patch: Value, meta: Value) -> u64 {
         let mut latest = self.latest.write().await;
         latest.revision = latest.revision.wrapping_add(1);
-        latest.state = state;
+        latest.state = state.clone();
         latest.meta = meta.clone();
         let revision = latest.revision;
+        {
+            let mut terminal = self.terminal_latest.write().await;
+            terminal.revision = revision;
+            terminal.state = state;
+            terminal.meta = meta.clone();
+        }
+        self.notify_terminal();
         let payload = json!({
             "revision": revision,
             "patch": patch,
@@ -92,6 +122,14 @@ impl UiHub {
         if meta.is_object() {
             latest.meta = meta.clone();
         }
+        {
+            let mut terminal = self.terminal_latest.write().await;
+            terminal.status = status.clone();
+            if meta.is_object() {
+                terminal.meta = meta.clone();
+            }
+        }
+        self.notify_terminal();
         let payload = json!({
             "status": status,
             "meta": meta,
@@ -103,6 +141,12 @@ impl UiHub {
         let mut latest = self.latest.write().await;
         latest.meta = meta.clone();
         latest.status = status.clone();
+        {
+            let mut terminal = self.terminal_latest.write().await;
+            terminal.meta = meta.clone();
+            terminal.status = status.clone();
+        }
+        self.notify_terminal();
         let payload = json!({
             "meta": meta,
             "status": status,
@@ -111,8 +155,17 @@ impl UiHub {
     }
 
     pub async fn terminal_snapshot(&self) -> (Value, Value, Value) {
-        let latest = self.latest.read().await.clone();
+        let latest = self.terminal_latest.read().await.clone();
         (latest.state, latest.meta, latest.status)
+    }
+
+    pub async fn update_terminal_snapshot(&self, state: Value, meta: Value, status: Value) {
+        let mut terminal = self.terminal_latest.write().await;
+        terminal.state = state;
+        terminal.meta = meta;
+        terminal.status = status;
+        drop(terminal);
+        self.notify_terminal();
     }
 
     pub async fn trigger_action(
@@ -133,6 +186,33 @@ impl UiHub {
 
 fn sse(event: &str, data: &Value) -> String {
     format!("event: {event}\ndata: {data}\n\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn terminal_subscribers_wake_for_fast_snapshots() {
+        let hub = UiHub::new();
+        let mut updates = hub.subscribe_terminal_updates();
+
+        hub.update_terminal_snapshot(
+            json!({ "vehicle": { "health": 0.5 } }),
+            json!({ "source": "live" }),
+            json!({ "code": "connected" }),
+        )
+        .await;
+
+        timeout(Duration::from_millis(100), updates.changed())
+            .await
+            .expect("terminal update should wake subscribers")
+            .expect("terminal update channel should stay open");
+        let (state, meta, status) = hub.terminal_snapshot().await;
+        assert_eq!(state["vehicle"]["health"], 0.5);
+        assert_eq!(meta["source"], "live");
+        assert_eq!(status["code"], "connected");
+    }
 }
 
 pub async fn serve(listener: TcpListener, hub: UiHub) {
