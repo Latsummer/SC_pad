@@ -7,7 +7,7 @@
 namespace sc_pad {
 namespace terminal {
 
-// Opens the USB-to-UART bridge as a binary terminal link.
+// Opens the native USB CDC interface as a binary terminal link.
 bool begin_terminal_transport(uint32_t baud_rate);
 
 // Drains received state frames, applies the newest complete state, and sends

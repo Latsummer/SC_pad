@@ -7,8 +7,8 @@
 namespace sc_pad {
 namespace terminal {
 
-// Starts the board's native USB port as a HID keyboard. This is independent
-// from the USB-to-UART bridge used by the terminal protocol.
+// Starts the shared native USB device after the board has selected USB. The
+// transport registers CDC on the same TinyUSB device.
 void begin_native_hid();
 
 // True for actions that must reach the game as real keyboard input because

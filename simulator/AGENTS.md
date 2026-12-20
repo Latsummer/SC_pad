@@ -9,6 +9,6 @@
 
 终端布局、交互和协议分别改在 `src/sc_pad_terminal_ui.cpp`、`src/sc_pad_terminal_protocol.*`，后端差异改在 `main.cpp` / `main_sdl.cpp` 或 CMake 配置。保留 Windows 与 macOS 两种后端，不用平台独有行为替代共用 UI。
 
-固件入口 `src/main.cpp` 已使用新版终端界面，并通过 `src/sc_pad_terminal_transport.*` 在 USB TO UART 串口上跑同一套帧协议；桌面模拟器继续走 TCP。改协议或状态字段时同时保持串口和 TCP 两种传输兼容。
+固件入口 `src/main.cpp` 已使用新版终端界面，并通过 `src/sc_pad_terminal_transport.*` 在原生 USB CDC 串口上跑同一套帧协议；桌面模拟器继续走 TCP。改协议或状态字段时同时保持串口和 TCP 两种传输兼容。
 
-`build/` 是忽略的构建产物，不提交。模拟器只能验证布局、主题、字体、动画和按钮状态；真实 LCD 色彩、性能、内存、触摸和 USB TO UART 串口链路需开发板确认。
+`build/` 是忽略的构建产物，不提交。模拟器只能验证布局、主题、字体、动画和按钮状态；真实 LCD 色彩、性能、内存、触摸和原生 USB 复合设备链路需开发板确认。

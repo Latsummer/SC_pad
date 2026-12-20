@@ -1,6 +1,7 @@
 #include "sc_pad_terminal_transport.h"
 
 #include <Arduino.h>
+#include <USBCDC.h>
 
 #include <string.h>
 
@@ -23,6 +24,7 @@ size_t receive_length = 0;
 uint32_t next_request_id = 1;
 uint32_t next_sequence = 1;
 QueueHandle_t action_queue = nullptr;
+USBCDC usb_serial(0);
 
 void consume_received(size_t count)
 {
@@ -110,7 +112,7 @@ void flush_action_queue()
         const size_t length =
             encode_action_frame(action, next_request_id++, frame, sizeof(frame), &next_sequence);
         if (length > 0) {
-            Serial.write(frame, length);
+            usb_serial.write(frame, length);
         }
     }
 }
@@ -122,8 +124,8 @@ bool begin_terminal_transport(uint32_t baud_rate)
     if (action_queue == nullptr) {
         action_queue = xQueueCreate(kActionQueueDepth, sizeof(Action));
     }
-    Serial.setRxBufferSize(4096);
-    Serial.begin(baud_rate);
+    usb_serial.setRxBufferSize(4096);
+    usb_serial.begin(baud_rate);
     receive_length = 0;
     return action_queue != nullptr;
 }
@@ -131,8 +133,8 @@ bool begin_terminal_transport(uint32_t baud_rate)
 bool poll_terminal_transport(TerminalState &state)
 {
     bool updated = false;
-    while (Serial.available() > 0) {
-        const int value = Serial.read();
+    while (usb_serial.available() > 0) {
+        const int value = usb_serial.read();
         if (value < 0) {
             break;
         }

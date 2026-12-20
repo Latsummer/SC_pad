@@ -10,8 +10,8 @@
 
 namespace {
 
-// Telemetry uses the board's USB TO UART bridge. The native USB port is kept
-// as a real HID keyboard for game actions that the action API cannot perform.
+// The native USB port carries both the terminal's CDC serial link and the HID
+// keyboard used for game actions that the action API cannot perform.
 constexpr uint32_t kTerminalBaudRate = 921600;
 constexpr uint32_t kTerminalLinkTimeoutMs = 1500;
 
@@ -34,12 +34,12 @@ void setup()
     static esp_lcd_panel_handle_t panel_handle = nullptr;
     static esp_lcd_touch_handle_t touch_handle = nullptr;
 
-    sc_pad::terminal::begin_terminal_transport(kTerminalBaudRate);
-
     touch_handle = touch_gt911_init();
 
-    // GPIO19/20 are shared by USB and CAN. Keep the USB path selected.
+    // GPIO19/20 are shared by USB and CAN. Select USB before starting either
+    // TinyUSB interface.
     IO_EXTENSION_Output(IO_EXTENSION_IO_5, 0);
+    sc_pad::terminal::begin_terminal_transport(kTerminalBaudRate);
     sc_pad::terminal::begin_native_hid();
 
     panel_handle = waveshare_esp32_s3_rgb_lcd_init();

@@ -10,12 +10,12 @@
                         官方遥测/动作通道 -> 游戏
                                 ^
                                 |
-GT911 触摸屏 -> ESP32-S3 LVGL 终端界面 <- USB TO UART 串口 -> PC 控制端
-                         |
-                         +-- 原生 USB HID 键盘 -> 游戏
+GT911 触摸屏 -> ESP32-S3 LVGL 终端界面 <- 原生 USB CDC 串口 -> PC 控制端
+                         ^
+                         +-- 同一原生 USB 口：HID 键盘 -> 游戏
 ```
 
-界面包含飞船状态、告警灯、操作模式和行走状态页面，状态全部来自控制端推送的遥测，界面高亮不代表本地猜测。页面会按遥测的坐席/步行状态自动切换飞船页和行走页。英文与数字使用 JetBrains Mono，中文使用嵌入式 Noto Sans SC 16px 字库，动态中文通过字体回退显示。普通按钮由控制端交给游戏官方动作通道；导弹模式、定速巡航和量子按键由板载原生 USB 作为真实 HID 键盘发送，避免 Windows 软件注入被游戏忽略。
+界面包含飞船状态、告警灯、操作模式和行走状态页面，状态全部来自控制端推送的遥测，界面高亮不代表本地猜测。页面会按遥测的坐席/步行状态自动切换飞船页和行走页。英文与数字使用 JetBrains Mono，中文使用嵌入式 Noto Sans SC 16px 字库，动态中文通过字体回退显示。普通按钮由控制端交给游戏官方动作通道；导弹模式、定速巡航和量子按键由同一原生 USB 口上的 HID 键盘发送，避免 Windows 软件注入被游戏忽略。
 
 ## 开发环境
 
@@ -27,21 +27,32 @@ GT911 触摸屏 -> ESP32-S3 LVGL 终端界面 <- USB TO UART 串口 -> PC 控制
 
 ## 编译与烧录
 
-烧录时将数据线连接到开发板的 `USB TO UART` 接口，并把 UART 选择开关拨到 `UART1`：
+当前固件把板载原生 `USB` 口枚举成一个复合设备，里面同时有 CDC 串口和 HID 键盘。只连接原生 `USB` Type-C 口即可，不需要连接 `USB TO UART`，也不需要插两根线。UART 选择开关只影响 `USB TO UART` 桥接器，使用原生 USB 时不用拨动。
+
+准备一根支持数据传输的 USB 线，连接开发板的原生 `USB` Type-C 口。如果板子还在运行旧的 UART/HID-only 固件，或 PlatformIO 无法自动复位，先让板子进入下载模式：
+
+1. 断开原生 `USB` 线。
+2. 按住开发板 `BOOT` 键，再插上原生 `USB` 线。
+3. 松开 `BOOT` 键，在设备管理器确认出现了下载端口。
+4. 烧录完成且进度到 100% 后，按一次 `RESET` 键运行新固件。
+
+Windows 用 `pio device list` 或设备管理器确认实际端口，然后构建和烧录：
 
 ```powershell
 pio run
 pio run --target upload
 ```
 
-当前 `platformio.ini` 使用 `COM8`。如果系统分配了其他端口，请修改：
+`platformio.ini` 里的 `COM8` 只是本机配置示例。原生 USB 在不同电脑上通常分配不同的 `COMx`；下面的 `--upload-port` 会覆盖配置，无需先改 `platformio.ini`：
 
-```ini
-upload_port = COM8
-monitor_port = COM8
+```powershell
+pio run
+pio run --target upload --upload-port COM实际端口
 ```
 
-烧录完成后保持数据线连接在 `USB TO UART` 接口。新固件通过同一个串口桥接器与控制端通信，默认 `921600` 波特率。原生 `USB` 接口继续不参与终端通信；真机使用导弹、定速巡航或量子按钮时，再把原生 `USB` 接口也连接到电脑，系统会把它识别成 HID 键盘。两个接口同时连接即可一边通信一边发送真实按键。
+烧录后保持数据线连接在原生 `USB` 接口并重启。Windows 会把同一个物理设备识别为一个 CDC 串口和一个 HID 键盘：串口用于终端控制端，键盘供游戏接收导弹、定速巡航和量子按键。控制端仍使用原来的 `--terminal-serial COMx` 命令和 `921600` 配置；原生 USB CDC 的实际吞吐由 USB 决定，不需要改成 UART 口。
+
+单线复合 USB 固件已经完成编译和本机符号检查，确认同时编入 `USBCDC` 与 `USBHIDKeyboard`。Windows 枚举、串口往返、游戏内按键和长时间稳定性仍需在真机上验收。
 
 先用官方模拟遥测验证真机屏幕、触摸和串口往返（Windows 示例，端口按实际修改）：
 
@@ -88,8 +99,8 @@ lib/                          LCD、GT911、IO 扩展器和 LVGL 相关驱动
 src/main.cpp                  ESP32 硬件入口与新版终端界面
 src/sc_pad_terminal_ui.cpp    新版终端界面（固件与模拟器共用）
 src/sc_pad_terminal_protocol.* 控制端与终端之间的帧协议与状态解码
-src/sc_pad_terminal_transport.* ESP32 USB TO UART 串口终端传输
-src/sc_pad_native_hid.*       真机原生 USB HID 按键（导弹、巡航、量子）
+src/sc_pad_terminal_transport.* ESP32 原生 USB CDC 串口终端传输
+src/sc_pad_native_hid.*       同一原生 USB 设备上的 HID 按键（导弹、巡航、量子）
 src/sc_pad_ui.cpp             旧版界面（当前固件未调用）
 src/sc_pad_font_source_*.c    精简中文字体
 simulator/                    Windows/macOS 桌面模拟器

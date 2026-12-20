@@ -55,17 +55,17 @@ cargo run --locked --manifest-path tools/telemetry-capture/Cargo.toml -- --mock 
 
 接真实游戏时去掉 `--mock`，并设置游戏内遥测口令 `SC_TELEMETRY_PASSPHRASE`。终端服务默认监听 `127.0.0.1:3950`，可用 `--terminal-port PORT` 修改，只会接收本机回环连接。
 
-真机终端通过 USB TO UART 串口使用同一套帧协议，默认 `921600` 波特率：
+真机终端通过板载原生 USB 的 CDC 串口使用同一套帧协议，默认 `921600` 波特率：
 
 ```bash
 cargo run --locked --manifest-path tools/telemetry-capture/Cargo.toml -- --mock --terminal-serial /dev/cu.usbserial-XXXX
 ```
 
-Windows 下把端口写成 `COM8` 等实际值。`--terminal-serial PORT` 可单独使用，也可与 `--terminal` 同时开启；`--terminal-baud RATE` 可改串口速率。串口拔出或设备重启时控制端会重新打开端口，设备超过 1.5 秒没有收到状态帧会回到 `OFFLINE`。
+Windows 下把端口写成原生 USB 复合设备枚举出的 `COMx` 实际值。`--terminal-serial PORT` 可单独使用，也可与 `--terminal` 同时开启；`--terminal-baud RATE` 可改串口速率。串口拔出或设备重启时控制端会重新打开端口，设备超过 1.5 秒没有收到状态帧会回到 `OFFLINE`。
 
 控制端约每 50ms 刷新终端状态，终端展示所需字段变化时立即推送完整状态帧，空闲时每 500ms 发送一次心跳帧。接收终端发回的逻辑动作后由独立工作队列顺序交给官方动作通道执行，等待动作 RPC 不会阻塞状态推送。帧头包含协议版本、帧类型、负载长度、序号和 CRC16；状态负载使用 TLV 字段。模拟器终端实现见 `simulator/terminal_client.cpp`，ESP32 实现见 `src/sc_pad_terminal_transport.cpp`，共用协议编解码在 `src/sc_pad_terminal_protocol.cpp`。
 
-真机固件通过板载原生 USB HID 发送导弹（`Ctrl+G`）、定速巡航（左 `Alt+C`）和量子（长按默认绑定 `B` 1.5 秒）三个按键，并把动作帧保留给控制端记录日志。串口控制端看到这类动作会打印 `handled by device native USB HID`，不会再次执行官方动作或 Windows 注入。终端综合 `actor.state.operator_mode` 和 `vehicle.quantum_travel.state` 显示量子卡片，处于 `QUANTUM_NAVIGATION` 且驱动为 `IDLE` 时显示 `READY` 并高亮；真实量子跃迁仍需要游戏内先选择目的地。
+真机固件通过同一原生 USB 复合设备上的 HID 键盘发送导弹（`Ctrl+G`）、定速巡航（左 `Alt+C`）和量子（长按默认绑定 `B` 1.5 秒）三个按键，并把动作帧保留给控制端记录日志。串口控制端看到这类动作会打印 `handled by device native USB HID`，不会再次执行官方动作或 Windows 注入。终端综合 `actor.state.operator_mode` 和 `vehicle.quantum_travel.state` 显示量子卡片，处于 `QUANTUM_NAVIGATION` 且驱动为 `IDLE` 时显示 `READY` 并高亮；真实量子跃迁仍需要游戏内先选择目的地。
 
 `sc-5.0.4` 动作表中的 `v_set_quantum_mode` 和 `v_toggle_qdrive_engagement` 可能返回 `Ok` 但游戏内不产生实际变化，因此真机量子按钮改为硬件 HID。桌面模拟器通过 TCP 连接时没有板载 HID，Windows 控制端仍会对导弹和定速巡航尝试 `SendInput`，量子继续走官方动作；mock 模式或未连接游戏时不会向桌面发送按键。按钮状态仍只看遥测：导弹以 `operator_mode == "MISSILE"` 为准，定速巡航以 `vehicle.flight.settings.ifcs_cruise_mode` 为准。非 Windows 构建只记录键盘模拟不可用，不执行注入。
 
