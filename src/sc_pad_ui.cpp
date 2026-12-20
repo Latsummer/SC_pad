@@ -1441,31 +1441,116 @@ void create_ship_control_button(
 
 void create_ship_page(lv_obj_t *page)
 {
-    constexpr int kSectionWidth = 479;
-    constexpr int kSectionGap = 18;
+    auto create_panel = [](lv_obj_t *parent, int x, int y, int width, int height, const char *title) {
+        lv_obj_t *panel = lv_obj_create(parent);
+        lv_obj_set_pos(panel, x, y);
+        lv_obj_set_size(panel, width, height);
+        lv_obj_clear_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_style_radius(panel, theme().action_radius, 0);
+        lv_obj_set_style_bg_color(panel, color(theme().accent_surface), 0);
+        lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_width(panel, 1, 0);
+        lv_obj_set_style_border_color(panel, color(theme().border), 0);
+        lv_obj_set_style_shadow_width(panel, 0, 0);
+        lv_obj_set_style_pad_all(panel, 0, 0);
+        if (use_neumorphic_ui()) {
+            lv_obj_set_style_bg_color(panel, color(theme().screen), 0);
+        }
 
-    lv_obj_t *shields = create_control_section(page, 24, "SHIELD DISTRIBUTION");
-    // Keep every direction the same physical size while preserving its place
-    // around the hull: front/back vertical, left/right lateral, reset core.
-    constexpr int kShieldButtonWidth = 137;
-    constexpr int kShieldButtonHeight = 100;
-    constexpr int kShieldColumnX[] = {24, 171, 318};
-    constexpr int kShieldRowY[] = {55, 165, 275};
-    create_ship_control_button(shields, 0, Command::ShieldUp, "UP +", kShieldColumnX[0], kShieldRowY[0], kShieldButtonWidth, kShieldButtonHeight);
-    create_ship_control_button(shields, 1, Command::ShieldFront, "FRONT +", kShieldColumnX[1], kShieldRowY[0], kShieldButtonWidth, kShieldButtonHeight);
-    create_ship_control_button(shields, 2, Command::ShieldLeft, "LEFT +", kShieldColumnX[0], kShieldRowY[1], kShieldButtonWidth, kShieldButtonHeight);
-    create_ship_control_button(shields, 3, Command::ResetShields, "RESET", kShieldColumnX[1], kShieldRowY[1], kShieldButtonWidth, kShieldButtonHeight);
-    create_ship_control_button(shields, 4, Command::ShieldRight, "RIGHT +", kShieldColumnX[2], kShieldRowY[1], kShieldButtonWidth, kShieldButtonHeight);
-    create_ship_control_button(shields, 5, Command::ShieldRear, "REAR +", kShieldColumnX[1], kShieldRowY[2], kShieldButtonWidth, kShieldButtonHeight);
-    create_ship_control_button(shields, 6, Command::ShieldDown, "DOWN +", kShieldColumnX[2], kShieldRowY[2], kShieldButtonWidth, kShieldButtonHeight);
+        lv_obj_t *heading = lv_label_create(panel);
+        lv_label_set_text(heading, title);
+        lv_obj_set_pos(heading, 14, 10);
+        lv_obj_set_style_text_color(heading, accent_on(theme().screen), 0);
+        lv_obj_set_style_text_font(heading, &sc_pad_font_jetbrains_mono_12, 0);
+        return panel;
+    };
 
-    lv_obj_t *power = create_control_section(page, 24 + kSectionWidth + kSectionGap, "POWER DISTRIBUTION");
-    constexpr int kPowerButtonWidth = 137;
-    constexpr int kPowerButtonHeight = 120;
-    create_ship_control_button(power, 7, Command::PowerWeapons, "WEAPONS +", 15, 65, kPowerButtonWidth, kPowerButtonHeight);
-    create_ship_control_button(power, 8, Command::PowerEngines, "ENGINES +", 171, 65, kPowerButtonWidth, kPowerButtonHeight);
-    create_ship_control_button(power, 9, Command::PowerShields, "SHIELDS +", 327, 65, kPowerButtonWidth, kPowerButtonHeight);
-    create_ship_control_button(power, 10, Command::ResetPower, "RESET POWER", 171, 230, kPowerButtonWidth, kPowerButtonHeight);
+    auto create_text = [](lv_obj_t *parent, const char *text, int x, int y, const lv_font_t *font, lv_color_t text_color) {
+        lv_obj_t *label = lv_label_create(parent);
+        lv_label_set_text(label, text);
+        lv_obj_set_pos(label, x, y);
+        lv_obj_set_style_text_color(label, text_color, 0);
+        lv_obj_set_style_text_font(label, font, 0);
+        return label;
+    };
+
+    // The top strip carries only compact indicators. The telemetry view will
+    // replace these demo values without changing the visual hierarchy.
+    lv_obj_t *status = create_panel(page, 24, 14, 976, 46, "SHIP");
+    create_text(status, "ONLINE", 90, 13, &sc_pad_font_jetbrains_mono_16, color(theme().primary));
+    create_text(status, "SCM", 232, 13, &sc_pad_font_jetbrains_mono_16, color(theme().text));
+    create_text(status, "GEAR DOWN", 310, 13, &sc_pad_font_jetbrains_mono_16, color(theme().text));
+    create_text(status, "LIGHTS ON", 478, 13, &sc_pad_font_jetbrains_mono_16, color(theme().text));
+    create_text(status, "DOORS LOCKED", 638, 13, &sc_pad_font_jetbrains_mono_16, color(theme().text));
+    create_text(status, "ALERT CLEAR", 830, 13, &sc_pad_font_jetbrains_mono_16, color(theme().primary));
+
+    lv_obj_t *shields = create_panel(page, 24, 74, 590, 330, "SHIELD STATUS");
+    create_text(shields, "BUBBLE SHIELD", 18, 42, &sc_pad_font_jetbrains_mono_12, color(theme().muted_text));
+    create_text(shields, "100%", 18, 62, &sc_pad_font_jetbrains_mono_20, color(theme().primary));
+    create_text(shields, "QUADRANT DATA", 460, 42, &sc_pad_font_jetbrains_mono_12, color(theme().muted_text));
+    create_text(shields, "4 FACES", 474, 60, &sc_pad_font_jetbrains_mono_12, color(theme().primary));
+
+    // A simple top-down hull silhouette keeps the direction model legible.
+    lv_obj_t *hull = lv_obj_create(shields);
+    lv_obj_set_pos(hull, 244, 100);
+    lv_obj_set_size(hull, 118, 145);
+    lv_obj_clear_flag(hull, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_radius(hull, 18, 0);
+    lv_obj_set_style_bg_color(hull, color(theme().screen), 0);
+    lv_obj_set_style_bg_opa(hull, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(hull, 2, 0);
+    lv_obj_set_style_border_color(hull, color(theme().primary), 0);
+    lv_obj_set_style_pad_all(hull, 0, 0);
+    create_text(hull, "SHIP", 31, 42, &sc_pad_font_jetbrains_mono_16, color(theme().text));
+    create_text(hull, "100%", 25, 72, &sc_pad_font_jetbrains_mono_20, color(theme().primary));
+    create_text(hull, "HULL", 38, 103, &sc_pad_font_jetbrains_mono_12, color(theme().muted_text));
+
+    create_text(shields, "FRONT", 280, 66, &sc_pad_font_jetbrains_mono_12, color(theme().muted_text));
+    create_text(shields, "100%", 280, 82, &sc_pad_font_jetbrains_mono_12, color(theme().primary));
+    create_text(shields, "LEFT", 144, 145, &sc_pad_font_jetbrains_mono_12, color(theme().muted_text));
+    create_text(shields, "100%", 144, 184, &sc_pad_font_jetbrains_mono_12, color(theme().primary));
+    create_text(shields, "RIGHT", 401, 145, &sc_pad_font_jetbrains_mono_12, color(theme().muted_text));
+    create_text(shields, "100%", 401, 184, &sc_pad_font_jetbrains_mono_12, color(theme().primary));
+    create_text(shields, "REAR", 280, 246, &sc_pad_font_jetbrains_mono_12, color(theme().muted_text));
+    create_text(shields, "100%", 280, 264, &sc_pad_font_jetbrains_mono_12, color(theme().primary));
+    create_text(shields, "UP", 497, 83, &sc_pad_font_jetbrains_mono_12, color(theme().muted_text));
+    create_text(shields, "DOWN", 486, 217, &sc_pad_font_jetbrains_mono_12, color(theme().muted_text));
+
+    create_ship_control_button(shields, 0, Command::ShieldUp, "+", 510, 99, 54, 32);
+    create_ship_control_button(shields, 1, Command::ShieldFront, "+", 276, 54, 54, 28);
+    create_ship_control_button(shields, 2, Command::ShieldLeft, "+", 174, 158, 54, 32);
+    create_ship_control_button(shields, 3, Command::ResetShields, "RESET", 474, 42, 76, 28);
+    create_ship_control_button(shields, 4, Command::ShieldRight, "+", 368, 158, 54, 32);
+    create_ship_control_button(shields, 5, Command::ShieldRear, "+", 276, 292, 54, 28);
+    create_ship_control_button(shields, 6, Command::ShieldDown, "+", 510, 233, 54, 32);
+
+    lv_obj_t *readouts = create_panel(page, 632, 74, 368, 330, "SYSTEM READOUT");
+    create_text(readouts, "ALERTS", 16, 42, &sc_pad_font_jetbrains_mono_12, color(theme().muted_text));
+    lv_obj_t *alert_led = lv_obj_create(readouts);
+    lv_obj_set_pos(alert_led, 16, 66);
+    lv_obj_set_size(alert_led, 14, 14);
+    lv_obj_set_style_radius(alert_led, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(alert_led, color(theme().primary), 0);
+    lv_obj_set_style_border_width(alert_led, 0, 0);
+    create_text(readouts, "CLEAR", 40, 62, &sc_pad_font_jetbrains_mono_16, color(theme().primary));
+    create_text(readouts, "No active annunciators", 16, 88, &sc_pad_font_jetbrains_mono_12, color(theme().muted_text));
+    create_text(readouts, "HULL", 16, 116, &sc_pad_font_jetbrains_mono_12, color(theme().muted_text));
+    create_text(readouts, "100%", 286, 112, &sc_pad_font_jetbrains_mono_20, color(theme().primary));
+    create_text(readouts, "POWER", 16, 145, &sc_pad_font_jetbrains_mono_12, color(theme().muted_text));
+    create_text(readouts, "WEAPONS  33%", 16, 168, &sc_pad_font_jetbrains_mono_12, color(theme().text));
+    create_text(readouts, "ENGINES  33%", 16, 190, &sc_pad_font_jetbrains_mono_12, color(theme().text));
+    create_text(readouts, "SHIELDS  34%", 16, 212, &sc_pad_font_jetbrains_mono_12, color(theme().text));
+    create_text(readouts, "QUANTUM", 16, 240, &sc_pad_font_jetbrains_mono_12, color(theme().muted_text));
+    create_text(readouts, "READY", 286, 236, &sc_pad_font_jetbrains_mono_16, color(theme().primary));
+    create_text(readouts, "ETA  --:--", 16, 264, &sc_pad_font_jetbrains_mono_12, color(theme().text));
+    create_text(readouts, "VTOL OFF   LANDED YES", 16, 286, &sc_pad_font_jetbrains_mono_12, color(theme().muted_text));
+
+    // Keep the established command surface available, but make it subordinate
+    // to the telemetry readouts instead of turning the whole page into a grid.
+    create_ship_control_button(readouts, 7, Command::PowerWeapons, "WPN +", 16, 306, 76, 24);
+    create_ship_control_button(readouts, 8, Command::PowerEngines, "ENG +", 102, 306, 76, 24);
+    create_ship_control_button(readouts, 9, Command::PowerShields, "SHD +", 188, 306, 76, 24);
+    create_ship_control_button(readouts, 10, Command::ResetPower, "RESET", 274, 306, 78, 24);
 }
 
 void create_system_page(lv_obj_t *page)

@@ -1,10 +1,11 @@
 mod server;
 mod telemetry;
+mod terminal;
 
 use std::collections::VecDeque;
 use std::error::Error;
 use std::fs::File;
-use std::io::{self, BufWriter, Write};
+use std::io::{self, BufRead, BufReader, BufWriter, Write};
 use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -29,38 +30,79 @@ struct Cli {
     mock: bool,
     ui: bool,
     port: u16,
+    terminal: bool,
+    terminal_port: u16,
+    terminal_serial: Option<String>,
+    terminal_baud: u32,
     record: Option<PathBuf>,
+    decode_record: Option<PathBuf>,
 }
 
 fn parse_args() -> Result<Option<Cli>, Box<dyn Error>> {
     let mut mock = false;
     let mut ui = false;
     let mut port = 3942;
+    let mut terminal = false;
+    let mut terminal_port = 3950;
+    let mut terminal_serial = None;
+    let mut terminal_baud = 921600;
     let mut record = None;
+    let mut decode_record = None;
     let mut args = std::env::args().skip(1);
 
     while let Some(argument) = args.next() {
         match argument.as_str() {
             "--mock" => mock = true,
             "--ui" => ui = true,
+            "--terminal" => terminal = true,
             "--port" => {
                 let value = args.next().ok_or("--port requires a port number")?;
                 port = value
                     .parse()
                     .map_err(|_| format!("Invalid port: {value}"))?;
             }
+            "--terminal-port" => {
+                terminal = true;
+                let value = args
+                    .next()
+                    .ok_or("--terminal-port requires a port number")?;
+                terminal_port = value
+                    .parse()
+                    .map_err(|_| format!("Invalid terminal port: {value}"))?;
+            }
+            "--terminal-serial" => {
+                terminal_serial = Some(
+                    args.next()
+                        .ok_or("--terminal-serial requires a port name")?,
+                );
+            }
+            "--terminal-baud" => {
+                let value = args.next().ok_or("--terminal-baud requires a rate")?;
+                terminal_baud = value
+                    .parse()
+                    .map_err(|_| format!("Invalid terminal baud rate: {value}"))?;
+            }
             "--record" => {
                 record = Some(PathBuf::from(
                     args.next().ok_or("--record requires a file path")?,
+                ));
+            }
+            "--decode-record" => {
+                decode_record = Some(PathBuf::from(
+                    args.next().ok_or("--decode-record requires a file path")?,
                 ));
             }
             "--help" | "-h" => {
                 println!(
                     "Usage:\n  \
                      sc-pad-telemetry-capture [--mock]\n  \
-                     sc-pad-telemetry-capture [--mock] --ui [--port PORT] [--record FILE]\n\n\
+                     sc-pad-telemetry-capture [--mock] (--ui | --terminal) [--port PORT] [--terminal-port PORT] [--terminal-serial PORT] [--terminal-baud RATE] [--record FILE]\n\n\
+                     sc-pad-telemetry-capture --decode-record FILE\n\n\
                      Without --ui, JSONL frames are written to stdout.\n\
                      With --ui, a read-only page listens on 127.0.0.1:PORT (default 3942).\n\
+                     With --terminal, the SC Pad terminal protocol listens on 127.0.0.1:PORT (default 3950).\n\
+                     With --terminal-serial, the terminal protocol is bridged over USB serial (default 921600 baud).\n\
+                     With --decode-record, raw JSONL frames are decoded into prototype-ready snapshots on stdout.\n\
                      Live mode reads SC_TELEMETRY_PASSPHRASE."
                 );
                 return Ok(None);
@@ -72,13 +114,75 @@ fn parse_args() -> Result<Option<Cli>, Box<dyn Error>> {
     if record.is_some() && !ui {
         return Err("--record requires --ui; without --ui, redirect stdout instead".into());
     }
+    if decode_record.is_some()
+        && (mock || ui || terminal || terminal_serial.is_some() || record.is_some())
+    {
+        return Err("--decode-record cannot be combined with capture options".into());
+    }
+    if terminal_baud == 0 {
+        return Err("--terminal-baud must be greater than zero".into());
+    }
 
     Ok(Some(Cli {
         mock,
         ui,
         port,
+        terminal,
+        terminal_port,
+        terminal_serial,
+        terminal_baud,
         record,
+        decode_record,
     }))
+}
+
+fn decode_record(path: &PathBuf) -> Result<(), Box<dyn Error>> {
+    let input = File::open(path)?;
+    let mut output = BufWriter::new(io::stdout().lock());
+
+    for (index, line) in BufReader::new(input).lines().enumerate() {
+        let line = line?;
+        if line.trim().is_empty() {
+            continue;
+        }
+        let record: Value = serde_json::from_str(&line)
+            .map_err(|error| format!("{}:{}: {error}", path.display(), index + 1))?;
+        if record.get("record_type").is_some() {
+            continue;
+        }
+        let encoded = record
+            .get("protobuf_base64")
+            .and_then(Value::as_str)
+            .ok_or_else(|| format!("{}:{}: missing protobuf_base64", path.display(), index + 1))?;
+        let raw = STANDARD.decode(encoded).map_err(|error| {
+            format!(
+                "{}:{}: invalid protobuf_base64: {error}",
+                path.display(),
+                index + 1
+            )
+        })?;
+        let frame = TelemetryStreamResponse::decode(raw.as_slice()).map_err(|error| {
+            format!(
+                "{}:{}: invalid telemetry frame: {error}",
+                path.display(),
+                index + 1
+            )
+        })?;
+        let mut snapshot = snapshot_json(&frame, None, &[]);
+        if let Some(object) = snapshot.as_object_mut() {
+            if let Some(received_at) = record.get("received_at_unix_ms") {
+                object.insert("received_at_unix_ms".into(), received_at.clone());
+            }
+            if let Some(sequence) = record.get("sequence") {
+                object.insert("sequence".into(), sequence.clone());
+            }
+        }
+        serde_json::to_writer(&mut output, &snapshot)?;
+        writeln!(output)?;
+    }
+
+    output.flush()?;
+    Ok(())
 }
 
 fn gauge_json(gauge: Option<&Gauge>) -> Option<Value> {
@@ -280,18 +384,37 @@ async fn run_ui(
     passphrase: Passphrase,
     source: &str,
 ) -> Result<(), Box<dyn Error>> {
-    let listener = TcpListener::bind(("127.0.0.1", cli.port)).await?;
-    let local_addr = listener.local_addr()?;
     let hub = UiHub::new();
-    let server_hub = hub.clone();
-    tokio::spawn(async move {
-        server::serve(listener, server_hub).await;
-    });
+    if cli.ui {
+        let listener = TcpListener::bind(("127.0.0.1", cli.port)).await?;
+        let local_addr = listener.local_addr()?;
+        let server_hub = hub.clone();
+        tokio::spawn(async move {
+            server::serve(listener, server_hub).await;
+        });
+        println!("Telemetry UI: http://{local_addr}");
+    }
+    if cli.terminal {
+        let listener = TcpListener::bind(("127.0.0.1", cli.terminal_port)).await?;
+        let local_addr = listener.local_addr()?;
+        let terminal_hub = hub.clone();
+        tokio::spawn(async move {
+            terminal::serve(listener, terminal_hub).await;
+        });
+        println!("SC Pad terminal: tcp://{local_addr}");
+    }
+    if let Some(port_name) = &cli.terminal_serial {
+        let serial_hub = hub.clone();
+        let port_name = port_name.clone();
+        let baud_rate = cli.terminal_baud;
+        tokio::spawn(async move {
+            terminal::serve_serial(serial_hub, port_name, baud_rate).await;
+        });
+    }
 
     let initial_status = status_json(&ConnectionStatus::Connecting);
     hub.update_status(initial_status.clone(), json!({})).await;
-    println!("Telemetry UI: http://{local_addr}");
-    eprintln!("Streaming {source} telemetry from {addr} to the local page. Press Ctrl+C to stop.");
+    eprintln!("Streaming {source} telemetry from {addr}. Press Ctrl+C to stop.");
 
     let mut record = match &cli.record {
         Some(path) => Some(BufWriter::new(File::create(path)?)),
@@ -489,6 +612,9 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let Some(cli) = parse_args()? else {
         return Ok(());
     };
+    if let Some(path) = &cli.decode_record {
+        return decode_record(path);
+    }
 
     let _mock = if cli.mock {
         Some(
@@ -514,7 +640,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     };
     let passphrase = Passphrase::parse(&passphrase)?.ok_or("The game passphrase is empty.")?;
 
-    if cli.ui {
+    if cli.ui || cli.terminal || cli.terminal_serial.is_some() {
         run_ui(&cli, addr, passphrase, source).await
     } else {
         run_capture(&addr, &passphrase, source).await

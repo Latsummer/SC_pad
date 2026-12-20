@@ -1,24 +1,23 @@
-name: Sync main to Gitee
+name: Sync branches to Gitee
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: sync-gitee-main
+  group: sync-gitee
   cancel-in-progress: false
 
 jobs:
   sync:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Sync GitHub main to Gitee main
+      - name: Mirror all GitHub branches to Gitee
         shell: bash
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
@@ -32,7 +31,7 @@ jobs:
 
           sync_dir="$(mktemp -d)"
           trap 'rm -rf "$sync_dir"' EXIT
-          git clone --bare --single-branch --branch main \
+          git clone --bare \
             https://github.com/Latsummer/SC_pad.git "$sync_dir/repo.git"
 
           cat > "$sync_dir/askpass" <<'ASKPASS'
@@ -45,6 +44,6 @@ jobs:
           ASKPASS
           chmod 700 "$sync_dir/askpass"
           export GIT_ASKPASS="$sync_dir/askpass"
-          git -C "$sync_dir/repo.git" push --force \
+          git -C "$sync_dir/repo.git" push --force --prune \
             https://gitee.com/latsummer/sc_pad.git \
-            refs/heads/main:refs/heads/main
+            'refs/heads/*:refs/heads/*'

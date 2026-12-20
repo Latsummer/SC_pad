@@ -2,14 +2,13 @@
 #include <windowsx.h>
 
 #include <algorithm>
-#include <array>
 #include <cstdint>
 #include <iostream>
 #include <vector>
 
 #include "lvgl.h"
-#include "sc_pad_keymap.h"
-#include "sc_pad_ui.h"
+#include "sc_pad_terminal_ui.h"
+#include "terminal_session.h"
 
 namespace {
 
@@ -129,29 +128,6 @@ bool create_window(HINSTANCE instance)
     return true;
 }
 
-void print_command(sc_pad::Command command, void *)
-{
-    // Match the firmware envelope: ATTACH OFF drops every host-bound command.
-    if (!sc_pad::attach_enabled()) {
-        return;
-    }
-    constexpr std::array<const char *, static_cast<std::size_t>(sc_pad::Command::Count)> names = {
-        "GEAR", "DOORS", "MINING MODE", "MISSILE MODE", "LIGHTS", "QUANTUM",
-        "SCAN", "MAP", "POWER", "ENGINES", "REQUEST ATC", "LEAVE SEAT",
-        "SHIELD UP", "SHIELD FRONT", "SHIELD LEFT", "RESET SHIELDS",
-        "SHIELD RIGHT", "SHIELD REAR", "SHIELD DOWN", "POWER WEAPONS",
-        "POWER ENGINES", "POWER SHIELDS", "RESET POWER",
-        "LASER POWER -", "LASER POWER +", "MINING MODULE 1", "MINING MODULE 2",
-        "MINING MODULE 3", "COLLECT MODE", "EXIT MINING", "TOGGLE ORIENTATION",
-        "AFK SPACE", "AFK Q", "AFK E", "AFK W", "AFK A", "AFK S", "AFK D",
-    };
-    const auto index = static_cast<std::size_t>(command);
-    const sc_pad::KeyBinding &binding = sc_pad::key_binding_for(command);
-    std::cout << "[SC PAD] command: " << names.at(index)
-              << " [" << sc_pad::input_mode_name(binding.mode)
-              << " " << binding.display_name << "]" << std::endl;
-}
-
 } // namespace
 
 int main()
@@ -181,7 +157,10 @@ int main()
     pointer_driver.read_cb = read_pointer;
     lv_indev_drv_register(&pointer_driver);
 
-    sc_pad::create_ui(print_command);
+    sc_pad_simulator::TerminalSession session;
+    sc_pad::terminal::create_terminal_ui(
+        sc_pad_simulator::TerminalSession::action_callback, &session);
+    session.initialize();
 
     DWORD previous_tick = GetTickCount();
     while (running) {
@@ -192,6 +171,7 @@ int main()
         }
 
         const DWORD current_tick = GetTickCount();
+        session.update(current_tick);
         lv_tick_inc(current_tick - previous_tick);
         previous_tick = current_tick;
         lv_timer_handler();

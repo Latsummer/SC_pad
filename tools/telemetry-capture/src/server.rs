@@ -109,6 +109,26 @@ impl UiHub {
         });
         let _ = self.events.send(sse("heartbeat", &payload));
     }
+
+    pub async fn terminal_snapshot(&self) -> (Value, Value, Value) {
+        let latest = self.latest.read().await.clone();
+        (latest.state, latest.meta, latest.status)
+    }
+
+    pub async fn trigger_action(
+        &self,
+        action_name: &str,
+        hold_ms: Option<u32>,
+    ) -> Result<String, String> {
+        let link = self.link.read().await.clone();
+        let Some(link) = link else {
+            return Err("game telemetry is not connected".to_owned());
+        };
+        trigger_game_action(&link, action_name, hold_ms)
+            .await
+            .map(|status| format!("{status:?}"))
+            .map_err(|error| error.to_string())
+    }
 }
 
 fn sse(event: &str, data: &Value) -> String {
