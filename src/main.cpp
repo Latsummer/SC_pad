@@ -3,14 +3,15 @@
 #include "io_extension.h"
 #include "lvgl_port.h"
 #include "sc_pad_config.h"
+#include "sc_pad_native_hid.h"
 #include "sc_pad_terminal_protocol.h"
 #include "sc_pad_terminal_transport.h"
 #include "sc_pad_terminal_ui.h"
 
 namespace {
 
-// Uses the board's USB TO UART bridge, so the native USB port is not needed
-// for telemetry or actions.
+// Telemetry uses the board's USB TO UART bridge. The native USB port is kept
+// as a real HID keyboard for game actions that the action API cannot perform.
 constexpr uint32_t kTerminalBaudRate = 921600;
 constexpr uint32_t kTerminalLinkTimeoutMs = 1500;
 
@@ -39,6 +40,7 @@ void setup()
 
     // GPIO19/20 are shared by USB and CAN. Keep the USB path selected.
     IO_EXTENSION_Output(IO_EXTENSION_IO_5, 0);
+    sc_pad::terminal::begin_native_hid();
 
     panel_handle = waveshare_esp32_s3_rgb_lcd_init();
     wavesahre_rgb_lcd_bl_on();
@@ -56,6 +58,8 @@ void setup()
 
 void loop()
 {
+    sc_pad::terminal::poll_native_hid();
+
     if (sc_pad::terminal::poll_terminal_transport(terminal_state)) {
         last_state_frame_ms = millis();
         has_received_state = true;

@@ -7,6 +7,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 
+#include "sc_pad_native_hid.h"
+
 namespace sc_pad {
 namespace terminal {
 namespace {
@@ -101,6 +103,9 @@ void flush_action_queue()
     }
     Action action = Action::Count;
     while (xQueueReceive(action_queue, &action, 0) == pdTRUE) {
+        if (uses_native_hid(action)) {
+            submit_native_hid(action);
+        }
         uint8_t frame[kActionFrameSize] = {};
         const size_t length =
             encode_action_frame(action, next_request_id++, frame, sizeof(frame), &next_sequence);

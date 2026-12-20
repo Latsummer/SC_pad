@@ -1657,16 +1657,27 @@ void build_ship_view()
 
     const char *alert_names[10] = {
         "电源", "武器", "推进", "护盾", "冷却", "量子", "雷达", "近距", "命中", "导弹"};
-    const lv_coord_t grid_x = 92;
+    constexpr lv_coord_t kAlertWidth = 68;
+    constexpr lv_coord_t kAlertHeight = 56;
+    constexpr lv_coord_t kAlertGapX = 10;
+    constexpr lv_coord_t kAlertGapY = 8;
+    constexpr lv_coord_t kAlertColumns = 5;
+    constexpr lv_coord_t kAlertGridWidth =
+        kAlertColumns * kAlertWidth + (kAlertColumns - 1) * kAlertGapX;
+    const lv_coord_t grid_x = (496 - kAlertGridWidth) / 2;
     const lv_coord_t grid_y = 388;
     for (int index = 0; index < 10; ++index) {
-        const int column = index % 5;
-        const int row = index / 5;
+        const int column = index % kAlertColumns;
+        const int row = index / kAlertColumns;
         lv_obj_t *button =
-            make_object(status, grid_x + column * 64, grid_y + row * 64, 56, 56);
+            make_object(status,
+                        grid_x + column * (kAlertWidth + kAlertGapX),
+                        grid_y + row * (kAlertHeight + kAlertGapY),
+                        kAlertWidth, kAlertHeight);
         ui.alert_objects[index] = button;
         ui.alert_labels[index] =
-            make_label(button, alert_names[index], sans(), kDim, 0, 18, 56, 20,
+            make_label(button, alert_names[index], sans(), kDim, 0, 18,
+                       kAlertWidth, 20,
                        LV_TEXT_ALIGN_CENTER);
         lv_obj_add_event_cb(button, draw_alert_button, LV_EVENT_DRAW_MAIN,
                             &ui.alerts[index]);

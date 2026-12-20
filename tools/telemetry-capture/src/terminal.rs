@@ -39,6 +39,12 @@ const ACTION_SHIELD_POWER_TOGGLE: u16 = 10;
 const ACTION_ENGINE_POWER_TOGGLE: u16 = 11;
 const ACTION_WEAPON_POWER_TOGGLE: u16 = 12;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ActionSource {
+    TcpSimulator,
+    SerialDevice,
+}
+
 const TAG_CONNECTION: u16 = 2;
 const TAG_SHIELD_FACES: u16 = 10;
 const TAG_SHIELD_VALUES: u16 = 11;
@@ -702,7 +708,7 @@ async fn handle_connection(stream: TcpStream, hub: UiHub) {
     let action_hub = hub.clone();
     let action_task = tokio::spawn(async move {
         while let Some((action, request_id)) = actions.recv().await {
-            handle_action(&action_hub, action, request_id).await;
+            handle_action(&action_hub, action, request_id, ActionSource::TcpSimulator).await;
         }
     });
 
@@ -738,7 +744,15 @@ async fn handle_connection(stream: TcpStream, hub: UiHub) {
     action_task.abort();
 }
 
-async fn handle_action(hub: &UiHub, action: u16, request_id: u32) {
+async fn handle_action(hub: &UiHub, action: u16, request_id: u32, source: ActionSource) {
+    if source == ActionSource::SerialDevice && device_hid_handles(action) {
+        eprintln!(
+            "Terminal action #{request_id}: {} handled by device native USB HID",
+            device_hid_action_name(action)
+        );
+        return;
+    }
+
     match action {
         ACTION_MISSILE_MODE => {
             if let Err(error) = keyboard_input_available(hub).await {
@@ -825,6 +839,22 @@ fn quantum_action_name(operator_mode: &str) -> &'static str {
         "v_toggle_qdrive_engagement"
     } else {
         "v_set_quantum_mode"
+    }
+}
+
+fn device_hid_handles(action: u16) -> bool {
+    matches!(
+        action,
+        ACTION_MISSILE_MODE | ACTION_CRUISE_TOGGLE | ACTION_QUANTUM_TOGGLE
+    )
+}
+
+fn device_hid_action_name(action: u16) -> &'static str {
+    match action {
+        ACTION_MISSILE_MODE => "MISSILE",
+        ACTION_CRUISE_TOGGLE => "CRUISE",
+        ACTION_QUANTUM_TOGGLE => "QUANTUM",
+        _ => "UNKNOWN",
     }
 }
 
@@ -993,7 +1023,7 @@ async fn run_serial_connection(
     let action_hub = hub.clone();
     let action_task = tokio::spawn(async move {
         while let Some((action, request_id)) = actions.recv().await {
-            handle_action(&action_hub, action, request_id).await;
+            handle_action(&action_hub, action, request_id, ActionSource::SerialDevice).await;
         }
     });
     let mut updates = hub.subscribe_terminal_updates();
