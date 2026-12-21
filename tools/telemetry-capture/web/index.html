@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SC Pad · 实时遥测观察台</title>
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="/observer/styles.css">
 </head>
 <body>
   <header class="topbar">
@@ -17,6 +17,7 @@
         </div>
       </div>
       <div class="top-stats">
+        <a class="observer-switch" href="/">遥测控制面</a>
         <div class="status-pill connecting" id="statusPill">
           <span class="status-dot"></span>
           <span id="statusText">连接游戏</span>
@@ -260,6 +261,6 @@
     <span>SDK <strong>sc-5.0.4</strong> · 仅监听本机回环地址</span>
   </footer>
 
-  <script src="./app.js"></script>
+  <script src="/observer/app.js"></script>
 </body>
 </html>

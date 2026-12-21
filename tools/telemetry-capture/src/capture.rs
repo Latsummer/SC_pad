@@ -1,0 +1,187 @@
+use std::fs::{self, File};
+use std::io::{self, BufWriter, Write};
+use std::path::{Path, PathBuf};
+
+use serde_json::{json, Value};
+
+pub const MIN_SEGMENT_MB: u64 = 50;
+pub const MAX_SEGMENT_MB: u64 = 80;
+pub const DEFAULT_SEGMENT_MB: u64 = 64;
+const BYTES_PER_MB: u64 = 1024 * 1024;
+
+#[derive(Debug)]
+pub struct WriteOutcome {
+    pub rotated: bool,
+}
+
+pub struct RecordingWriter {
+    base_path: PathBuf,
+    segment_mb: u64,
+    max_bytes: u64,
+    file: BufWriter<File>,
+    current_path: PathBuf,
+    current_bytes: u64,
+    segment_index: u32,
+    frames: u64,
+    lines: u64,
+}
+
+impl RecordingWriter {
+    pub fn create(path: &Path, segment_mb: u64) -> io::Result<Self> {
+        Self::create_internal(path, segment_mb, segment_mb.saturating_mul(BYTES_PER_MB))
+    }
+
+    #[cfg(test)]
+    fn create_with_limit(path: &Path, max_bytes: u64) -> io::Result<Self> {
+        Self::create_internal(path, 1, max_bytes)
+    }
+
+    fn create_internal(path: &Path, segment_mb: u64, max_bytes: u64) -> io::Result<Self> {
+        if let Some(parent) = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        {
+            fs::create_dir_all(parent)?;
+        }
+        let file = File::create(path)?;
+        Ok(Self {
+            base_path: path.to_path_buf(),
+            segment_mb,
+            max_bytes: max_bytes.max(1),
+            file: BufWriter::new(file),
+            current_path: path.to_path_buf(),
+            current_bytes: 0,
+            segment_index: 1,
+            frames: 0,
+            lines: 0,
+        })
+    }
+
+    pub fn write_value(&mut self, value: &Value) -> io::Result<WriteOutcome> {
+        let mut line = serde_json::to_vec(value)
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+        line.push(b'\n');
+
+        let mut rotated = false;
+        if self.current_bytes > 0
+            && self.current_bytes.saturating_add(line.len() as u64) > self.max_bytes
+        {
+            self.rotate()?;
+            rotated = true;
+        }
+
+        self.file.write_all(&line)?;
+        self.file.flush()?;
+        self.current_bytes = self.current_bytes.saturating_add(line.len() as u64);
+        self.lines = self.lines.saturating_add(1);
+        if value.get("record_type").is_none() {
+            self.frames = self.frames.saturating_add(1);
+        }
+        Ok(WriteOutcome { rotated })
+    }
+
+    fn rotate(&mut self) -> io::Result<()> {
+        self.file.flush()?;
+        self.segment_index = self.segment_index.saturating_add(1);
+        let next_path = segmented_path(&self.base_path, self.segment_index);
+        let file = File::create(&next_path)?;
+        self.file = BufWriter::new(file);
+        self.current_path = next_path;
+        self.current_bytes = 0;
+        Ok(())
+    }
+
+    pub fn status(&self) -> Value {
+        json!({
+            "active": true,
+            "base_path": self.base_path,
+            "current_file": self.current_path,
+            "segment_mb": self.segment_mb,
+            "current_bytes": self.current_bytes,
+            "segment_index": self.segment_index,
+            "frames": self.frames,
+            "lines": self.lines,
+        })
+    }
+}
+
+pub fn segmented_path(base: &Path, index: u32) -> PathBuf {
+    if index <= 1 {
+        return base.to_path_buf();
+    }
+    let parent = base.parent().unwrap_or_else(|| Path::new(""));
+    let stem = base
+        .file_stem()
+        .and_then(|value| value.to_str())
+        .unwrap_or("recording");
+    let extension = base.extension().and_then(|value| value.to_str());
+    let file_name = match extension {
+        Some(extension) if !extension.is_empty() => {
+            format!("{stem}.part{index:04}.{extension}")
+        }
+        _ => format!("{stem}.part{index:04}"),
+    };
+    parent.join(file_name)
+}
+
+pub fn validate_segment_mb(segment_mb: u64) -> Result<u64, String> {
+    if (MIN_SEGMENT_MB..=MAX_SEGMENT_MB).contains(&segment_mb) {
+        Ok(segment_mb)
+    } else {
+        Err(format!(
+            "单片大小需要在 {MIN_SEGMENT_MB}～{MAX_SEGMENT_MB} MB 之间"
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_path(name: &str) -> PathBuf {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos();
+        std::env::temp_dir().join(format!(
+            "sc-pad-capture-{name}-{}-{nonce}",
+            std::process::id()
+        ))
+    }
+
+    #[test]
+    fn segments_use_the_requested_base_for_the_first_file() {
+        let base = PathBuf::from("/tmp/flight.jsonl");
+        assert_eq!(segmented_path(&base, 1), base);
+        assert_eq!(
+            segmented_path(&base, 2),
+            PathBuf::from("/tmp/flight.part0002.jsonl")
+        );
+    }
+
+    #[test]
+    fn rotates_before_a_line_would_exceed_the_limit() {
+        let path = temp_path("rotate").join("flight.jsonl");
+        let mut writer = RecordingWriter::create_with_limit(&path, 220).expect("writer");
+        let value = json!({"value": "0123456789012345678901234567890123456789"});
+        let mut rotated = false;
+        for _ in 0..12 {
+            rotated |= writer.write_value(&value).expect("write").rotated;
+        }
+        assert!(rotated);
+        assert!(path.is_file());
+        assert!(segmented_path(&path, 2).is_file());
+        assert!(writer.current_bytes <= 220);
+
+        fs::remove_dir_all(path.parent().expect("parent")).expect("cleanup");
+    }
+
+    #[test]
+    fn segment_validation_stays_within_fifty_to_eighty_mb() {
+        assert!(validate_segment_mb(49).is_err());
+        assert_eq!(validate_segment_mb(50), Ok(50));
+        assert_eq!(validate_segment_mb(80), Ok(80));
+        assert!(validate_segment_mb(81).is_err());
+    }
+}

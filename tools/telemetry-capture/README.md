@@ -16,7 +16,7 @@ cargo run --locked --manifest-path tools\telemetry-capture\Cargo.toml > tools\te
 
 每行记录一帧，包含接收时间、序号、生命体征和飞行状态摘要。未提供的区段或可选字段为 `null`。起落架和 VTOL 使用官方 Protobuf 枚举编号。完整的已解码消息重新编码为 Protobuf，保存在 `protobuf_base64`，可用同版本 SDK 解读其他字段。采集文件会包含游戏数据，口令只用于认证。
 
-## 本地实时观察页
+## 本机控制面与局域网展示页
 
 在 macOS 上用官方模拟数据启动本地页面：
 
@@ -24,26 +24,36 @@ cargo run --locked --manifest-path tools\telemetry-capture\Cargo.toml > tools\te
 cargo run --locked --manifest-path tools/telemetry-capture/Cargo.toml -- --mock --ui
 ```
 
-在 Windows 游戏机上先设置游戏内口令，再启动采集和本地页面：
+在 Windows 游戏机上启动实时遥测和页面：
 
 ```bat
-set "SC_TELEMETRY_PASSPHRASE=你的口令"
 cargo run --locked --manifest-path tools\telemetry-capture\Cargo.toml -- --ui
 ```
 
-终端会输出页面地址，默认是 `http://127.0.0.1:3942`。页面只监听本机回环地址，展示当前 SDK 可提供的全部解码字段，可用 `--port PORT` 换端口。
+启动后有两个互相隔离的页面入口：
+
+- 本机控制面：`http://127.0.0.1:21818`，只监听本机回环地址。用于输入游戏遥测口令、连接实时或模拟数据、录制、上传录制文件以及回放管理。
+- 飞船 / 步行展示页：局域网监听 `0.0.0.0:21919`，本机打开 `http://127.0.0.1:21919`，其他平板或手机使用 `http://<宿主机局域网 IP>:21919`。这个页面只保留 RSI 飞船 / 步行界面和状态展示，不包含录制、回放管理入口。
+
+`--control-port PORT` 和 `--display-port PORT` 可分别修改两个端口，`--port PORT` 保留为 `--display-port` 的兼容写法，两个端口不能相同。启用 `--mock` 时可以在控制面切换模拟源；未启用时不会显示模拟源按钮。实时模式可在控制面输入游戏内设置的遥测口令，设置 `SC_TELEMETRY_PASSPHRASE` 环境变量则会在启动时直接连接。
+
+控制面里的 `SC Pad 观察台` 位于 `http://127.0.0.1:21818/observer/`，展示当前 SDK 可提供的全部解码字段。观察台和两个管理入口都不会在 `21919` 展示页开放；展示页仍保留原有的飞船控制按钮与快捷键能力，用于在局域网设备上操作飞船。
 
 采集器仍以游戏遥测流的约 20Hz 接收数据，先在宿主机归一化并比较展示状态。网页连上时收到一份完整快照，之后只接收变化补丁，补丁最多每 0.5 秒合并推送一次，另外每 5 秒发送一次连接心跳。相同帧不会重复推送。
 
-需要同时保存原始 JSONL 时给 `--ui` 加上 `--record`：
+## 录制、上传与回放
+
+控制面的“录制”区可以直接指定保存目录、文件名和单片大小。单片大小限制为 50–80 MB，默认 64 MB；写入下一条会超过上限时自动切分，例如 `flight.jsonl`、`flight.part0002.jsonl`。录制文件写在指定目录，每行是原始遥测 JSONL，包含 `protobuf_base64` 和 `received_at_unix_ms`。动作 allowlist 变化也会写入同一个 JSONL，记录类型为 `triggerable_actions`。
+
+也可以在启动时指定初始录制文件，或通过 `--record-dir DIR`、`--record-segment-mb 50..80` 设置控制面的默认值：
 
 ```bat
 cargo run --locked --manifest-path tools\telemetry-capture\Cargo.toml -- --ui --record tools\telemetry-capture\live.jsonl
 ```
 
-页面和采集器都只读取遥测，不调用游戏动作。
+浏览器不能直接读取本机任意路径，所以控制面的“录制回放”提供“上传文件”按钮：一次可选择一个或多个原始 `.jsonl` 分段，上传到当前“保存目录”，完成后自动刷新并选中文件。单个上传文件上限 128 MB，目录中已有同名文件时会拒绝覆盖。需要上传的是采集器生成的原始录制（例如 `live2.jsonl`），不是展开后的 `live2.decoded.jsonl`。
 
-启用 `--record` 时，动作 allowlist 变化也会写入同一个 JSONL 文件，记录类型为 `triggerable_actions`。这样可以比较主菜单、驾驶座、炮塔或其他游戏状态下，官方允许的动作集合如何变化。
+在控制面选中录制后可载入回放。回放支持播放 / 暂停、拖动进度到任意帧、0.5x–32x 倍速，以及按自动识别的阶段跳转（上座、离座、起落架、舱门、量子预热 / 校准 / 航行 / 冷却、飞行模式等）。播放到末尾会显示“重播”，从第一帧重新开始。载入回放会断开当前遥测并停止录制，退出回放后需要重新连接遥测源或模拟源。
 
 ## SC PAD 终端服务
 

@@ -56,6 +56,23 @@ const QUANTUM_ROUTE = {
   distanceMeters: 1840000,
 };
 
+let liveTelemetry = false;
+let transportState = {};
+let transportMeta = {};
+let transportStatus = { code: 'idle', error: null };
+let telemetryRuntime = {
+  source: { mode: 'idle', label: '未连接', connected: false },
+  recording: { active: false },
+  replay: { active: false },
+  defaults: { record_directory: 'recordings', segment_mb: 64, mock_available: false },
+  error: null,
+};
+let transportRevision = -1;
+let allowedActionNames = [];
+let telemetryEventSource = null;
+let telemetryFeedback = '';
+let telemetryFeedbackTimer = null;
+
 const dashboardState = {
   damaged: false,
   controls: { ...INITIAL_CONTROLS },
@@ -76,6 +93,11 @@ const dashboardState = {
   quantumCalibrationStartedAt: 0,
   quantumAfterCooldown: 'spooling',
   quantumFrame: null,
+  quantumRoute: { ...QUANTUM_ROUTE },
+  telemetryAnnunciators: null,
+  telemetryOperatorMode: 'COMBAT',
+  telemetryVehicle: null,
+  telemetryIntermediate: new Set(),
   flight: { ...INITIAL_FLIGHT },
 };
 
@@ -119,6 +141,7 @@ const walkState = {
   uecBalance: 19329820,
   contract: { ...WALK_DEMO_CONTRACT },
   contractTracked: true,
+  autoSuggestedView: 'ship',
 };
 
 const SHIELD_EXPONENT = 4.2;
@@ -169,20 +192,12 @@ const shieldDynamics = {
 };
 
 const shieldSegments = new Map();
-let manualDynamicsLoop = false;
 let shieldRenderer = null;
 let shieldScene = null;
 let shieldCamera = null;
 let shipGroup = null;
 let shieldRenderPending = false;
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const pressedKeys = new Set();
-const manualDynamics = {
-  pitch: 0,
-  lateral: 0,
-  targetPitch: 0,
-  targetLateral: 0,
-};
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -949,79 +964,11 @@ function applyShieldDynamics({ pitch = 0, lateral = 0 } = {}) {
   shieldDynamics.pitch = clamp(pitch, -1, 1);
   shieldDynamics.lateral = clamp(lateral, -1, 1);
   requestShieldRender();
-  updateDebugReadout();
 }
 
 function updateShieldDynamics(values = {}) {
   applyShieldDynamics(values);
 }
-
-function updateDebugReadout() {
-  const debug = document.querySelector('#shield-debug');
-  if (!debug) return;
-  const pitch = shieldDynamics.pitch.toFixed(2);
-  const lateral = shieldDynamics.lateral.toFixed(2);
-  const pitchText = Number(pitch) > 0 ? `+${pitch}` : pitch;
-  const lateralText = Number(lateral) > 0 ? `+${lateral}` : lateral;
-  debug.textContent = `方向键：↑↓ 前后 · ←→ 横向  |  俯仰 ${pitchText}  横向 ${lateralText}`;
-}
-
-function updateManualTargets() {
-  manualDynamics.targetPitch =
-    (pressedKeys.has('ArrowUp') ? 1 : 0) - (pressedKeys.has('ArrowDown') ? 1 : 0);
-  manualDynamics.targetLateral =
-    (pressedKeys.has('ArrowRight') ? 1 : 0) - (pressedKeys.has('ArrowLeft') ? 1 : 0);
-}
-
-function runManualDynamics() {
-  if (manualDynamicsLoop) return;
-  manualDynamicsLoop = true;
-  const step = () => {
-    manualDynamics.pitch += (manualDynamics.targetPitch - manualDynamics.pitch) * 0.18;
-    manualDynamics.lateral += (manualDynamics.targetLateral - manualDynamics.lateral) * 0.18;
-    applyShieldDynamics({
-      pitch: manualDynamics.pitch,
-      lateral: manualDynamics.lateral,
-    });
-    const settled =
-      pressedKeys.size === 0 &&
-      Math.abs(manualDynamics.pitch) < 0.002 &&
-      Math.abs(manualDynamics.lateral) < 0.002;
-    if (settled) {
-      manualDynamics.pitch = 0;
-      manualDynamics.lateral = 0;
-      applyShieldDynamics({ pitch: 0, lateral: 0 });
-      manualDynamicsLoop = false;
-      return;
-    }
-    requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
-
-const debugKeys = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
-
-window.addEventListener('keydown', (event) => {
-  if (!debugKeys.has(event.key)) return;
-  event.preventDefault();
-  pressedKeys.add(event.key);
-  updateManualTargets();
-  runManualDynamics();
-});
-
-window.addEventListener('keyup', (event) => {
-  if (!debugKeys.has(event.key)) return;
-  event.preventDefault();
-  pressedKeys.delete(event.key);
-  updateManualTargets();
-  runManualDynamics();
-});
-
-window.addEventListener('blur', () => {
-  pressedKeys.clear();
-  updateManualTargets();
-  runManualDynamics();
-});
 
 function renderShield(ratios = healthDisplayState) {
   SHIELD_SEGMENTS.forEach(({ key }) => {
@@ -1161,6 +1108,30 @@ function render() {
 }
 
 function getAlertStatuses() {
+  if (liveTelemetry) {
+    const raw = dashboardState.telemetryAnnunciators;
+    if (raw) {
+      const severity = (value) => {
+        const state = String(value || 'OFF').toUpperCase();
+        if (state.startsWith('MAJOR')) return 'major';
+        if (state.startsWith('MINOR')) return 'minor';
+        if (state === 'NOMINAL') return 'nominal';
+        return 'off';
+      };
+      return {
+        power: severity(raw.pwr),
+        weapons: severity(raw.wpn),
+        engines: severity(raw.thr),
+        shields: severity(raw.shld),
+        coolers: severity(raw.cool),
+        quantum: severity(raw.qdrv),
+        radar: severity(raw.radr),
+        proximity: severity(raw.prox),
+        hit: severity(raw.hit),
+        missile: severity(raw.misl),
+      };
+    }
+  }
   const powerplants = dashboardState.powers.powerplants;
   const shieldMinimum = Math.min(
     state.front,
@@ -1194,8 +1165,25 @@ function getAlertStatuses() {
 function renderAlerts() {
   const grid = document.querySelector('#alert-grid');
   const statuses = getAlertStatuses();
+  const rawAnnunciators = liveTelemetry ? dashboardState.telemetryAnnunciators : null;
+  const rawFor = {
+    power: 'pwr',
+    weapons: 'wpn',
+    engines: 'thr',
+    shields: 'shld',
+    coolers: 'cool',
+    quantum: 'qdrv',
+    radar: 'radr',
+    proximity: 'prox',
+    hit: 'hit',
+    missile: 'misl',
+  };
   grid.innerHTML = ALERT_DEFINITIONS.map(({ key, name }) => (
-    `<div class="annunciator ${statuses[key]}${statuses[key] === 'major' ? ' flashing' : ''}">` +
+    `<div class="annunciator ${statuses[key]}${(
+      rawAnnunciators
+        ? String(rawAnnunciators[rawFor[key]] || '').endsWith('_FLASHING')
+        : statuses[key] === 'major'
+    ) ? ' flashing' : ''}">` +
       `<span>${name}</span>` +
     '</div>'
   )).join('');
@@ -1227,6 +1215,18 @@ function initializePowerControls() {
     (group === 'primary' ? primaryHost : secondaryHost).append(button);
     if (!readonly) {
       button.addEventListener('click', () => {
+        if (liveTelemetry) {
+          const telemetryActions = {
+            powerplants: 'v_power_toggle',
+            shield_generators: 'v_power_toggle_shields',
+            engines: 'v_power_toggle_thrusters',
+            weapons: 'v_power_toggle_weapons',
+          };
+          if (telemetryActions[key]) {
+            triggerTelemetryAction(telemetryActions[key]);
+          }
+          return;
+        }
         dashboardState.powers[key] = !dashboardState.powers[key];
         renderPower();
         renderAlerts();
@@ -1309,13 +1309,23 @@ function renderQuantum() {
   let travelProgress = 1;
   if (thermalPhase === 'traveling') travelProgress = 1 - thermalProgress;
   if (thermalPhase === 'cooling') travelProgress = 0;
-  document.querySelector('#quantum-destination').textContent = QUANTUM_ROUTE.destination;
-  document.querySelector('#quantum-eta').textContent =
-    formatQuantumEta(QUANTUM_ROUTE.etaSeconds * travelProgress);
-  document.querySelector('#quantum-distance').textContent =
-    formatQuantumDistance(QUANTUM_ROUTE.distanceMeters * travelProgress);
+  const route = dashboardState.quantumRoute || QUANTUM_ROUTE;
+  document.querySelector('#quantum-destination').textContent = route.destination;
+  if (liveTelemetry) {
+    document.querySelector('#quantum-eta').textContent =
+      route.etaSeconds == null ? '—' : formatQuantumEta(route.etaSeconds);
+    document.querySelector('#quantum-distance').textContent =
+      route.distanceMeters == null ? '—' : formatQuantumDistance(route.distanceMeters);
+  } else {
+    document.querySelector('#quantum-eta').textContent =
+      formatQuantumEta(QUANTUM_ROUTE.etaSeconds * travelProgress);
+    document.querySelector('#quantum-distance').textContent =
+      formatQuantumDistance(QUANTUM_ROUTE.distanceMeters * travelProgress);
+  }
 
-  modeToggle.disabled = false;
+  const commandAvailable =
+    !liveTelemetry || ['live', 'mock'].includes(telemetryRuntime.source?.mode);
+  modeToggle.disabled = !commandAvailable;
   modeToggle.setAttribute('aria-pressed', String(thermalPhase !== 'off'));
   modeToggle.setAttribute(
     'aria-label',
@@ -1324,7 +1334,7 @@ function renderQuantum() {
 
   const showFlightAction = ready || thermalPhase === 'traveling';
   const cancelTravel = thermalPhase === 'traveling';
-  startButton.disabled = !showFlightAction;
+  startButton.disabled = !showFlightAction || !commandAvailable;
   startButton.tabIndex = showFlightAction ? 0 : -1;
   startButton.setAttribute('aria-hidden', String(!showFlightAction));
   startButton.textContent = cancelTravel ? '取消' : '启动';
@@ -1482,7 +1492,9 @@ function getControlVisual(key) {
   if (key === 'gear' || key === 'doors') {
     return {
       active: Boolean(dashboardState.controls[key]),
-      busy: dashboardState.controlPending.has(key),
+      busy:
+        dashboardState.controlPending.has(key) ||
+        dashboardState.telemetryIntermediate.has(key),
     };
   }
   if (key === 'lights' || key === 'coupled') {
@@ -1556,6 +1568,55 @@ function scheduleControlFinish(key, callback, delay = 620) {
 }
 
 function handleControlAction(key) {
+  if (liveTelemetry) {
+    if (!['live', 'mock'].includes(telemetryRuntime.source?.mode)) return;
+    if (key === 'atc') {
+      triggerTelemetryAction('v_atc_request');
+      return;
+    }
+    if (key === 'gear' || key === 'doors') {
+      if (dashboardState.controlPending.has(key)) return;
+      dashboardState.controlPending.set(key, !dashboardState.controls[key]);
+      renderControls();
+      scheduleControlFinish(
+        key,
+        () => {
+          dashboardState.controlPending.delete(key);
+        },
+        GEAR_DOOR_TRANSITION_TIMEOUT_MS,
+      );
+      triggerTelemetryAction(key === 'gear' ? 'v_toggle_landing_system' : 'v_toggle_all_doors');
+      return;
+    }
+    if (key === 'missile' || key === 'cruise') {
+      triggerTelemetryHotkey(key);
+      return;
+    }
+    if (key === 'coupled') {
+      triggerTelemetryAction('v_ifcs_vector_decoupling_toggle');
+      return;
+    }
+    if (key === 'lights') {
+      triggerTelemetryAction('v_lights');
+      return;
+    }
+    if (key === 'extraction') {
+      triggerTelemetryAction(
+        dashboardState.telemetryOperatorMode === 'MINING'
+          ? 'v_set_salvage_mode'
+          : 'v_set_mining_mode',
+      );
+      return;
+    }
+    if (key === 'scan') {
+      triggerTelemetryActionFromCandidates([
+        'v_toggle_scan_mode',
+        'v_set_scan_mode',
+        'v_scan_mode_toggle',
+      ]);
+    }
+    return;
+  }
   if (key === 'atc') {
     if (dashboardState.atcState === 'sending') return;
     dashboardState.atcState = 'sending';
@@ -1617,18 +1678,25 @@ function renderFuels() {
 
 function renderFlight() {
   const { speed, radarAltitude, verticalSpeed, gLoad, heading } = dashboardState.flight;
+  const numberText = (value, digits, fallback = '—') =>
+    Number.isFinite(value) ? value.toFixed(digits) : fallback;
   const verticalSign = verticalSpeed >= 0 ? '+' : '−';
-  const roundedHeading = Math.round(heading) % 360;
-  document.querySelector('#speed').textContent = Math.round(speed);
-  document.querySelector('#flight-altitude').textContent = radarAltitude.toFixed(1);
+  const roundedHeading = Number.isFinite(heading) ? Math.round(heading) % 360 : null;
+  document.querySelector('#speed').textContent = Number.isFinite(speed) ? Math.round(speed) : '—';
+  document.querySelector('#flight-altitude').textContent = numberText(radarAltitude, 1);
   document.querySelector('#flight-vsi').textContent =
-    `${verticalSign}${Math.abs(verticalSpeed).toFixed(1)}`;
-  document.querySelector('#flight-g').textContent = gLoad.toFixed(1);
+    Number.isFinite(verticalSpeed)
+      ? `${verticalSign}${Math.abs(verticalSpeed).toFixed(1)}`
+      : '—';
+  document.querySelector('#flight-g').textContent = numberText(gLoad, 1);
   document.querySelector('#flight-heading').textContent =
-    String(roundedHeading < 0 ? roundedHeading + 360 : roundedHeading).padStart(3, '0');
+    roundedHeading == null
+      ? '—'
+      : String(roundedHeading < 0 ? roundedHeading + 360 : roundedHeading).padStart(3, '0');
 }
 
 function updateFlightDemo() {
+  if (liveTelemetry) return;
   const time = performance.now() / 1000;
   const damaged = dashboardState.damaged;
   const altitudeBase = damaged ? 18.6 : 24.8;
@@ -1653,7 +1721,7 @@ function renderTopbar() {
 
   if (walkState.view === 'walk') {
     title.textContent = '个人终端';
-    subtitle.textContent = walkState.playerName;
+    subtitle.textContent = walkState.playerName || '未知角色';
     metricLabel.textContent = '行动状态';
     masterMode.textContent = walkState.locomotion === 'EVA' ? 'EVA' : '步行';
     document.title = 'SC Pad · RSI 个人终端';
@@ -1662,15 +1730,19 @@ function renderTopbar() {
 
   const cruiseMode =
     dashboardState.quantumThermalPhase !== 'off' ||
-    (dashboardState.controls.coupled && dashboardState.controls.cruise);
+    (!liveTelemetry && dashboardState.controls.coupled && dashboardState.controls.cruise);
   const operatorMode = cruiseMode ? '巡航' : '战斗';
   const modeElement = document.querySelector('#operator-mode');
   modeElement.textContent = operatorMode;
   modeElement.closest('.flight-mode').classList.toggle('is-cruise', cruiseMode);
   title.textContent = '飞船控制台';
-  subtitle.textContent = '宙斯 Mk II ES';
+  subtitle.textContent = liveTelemetry
+    ? String(dashboardState.telemetryVehicle?.name || '等待飞船数据').split(/\r?\n/)[0]
+    : '宙斯 Mk II ES';
   metricLabel.textContent = '主模式';
-  masterMode.textContent = 'SCM';
+  masterMode.textContent = liveTelemetry
+    ? String(dashboardState.telemetryVehicle?.master_mode?.mode || '—')
+    : 'SCM';
   document.title = 'SC Pad · RSI 飞船控制台';
 }
 
@@ -1817,7 +1889,9 @@ function renderWalkContract() {
   document.querySelector('#walk-contract-fraction').textContent = `${completed} / ${total}`;
   document.querySelector('#walk-contract-progress-bar').style.width = `${progress * 100}%`;
   document.querySelector('#walk-contract-remaining').textContent = formatContractCountdown(
-    contract.remainingSeconds,
+    contract.endsAtUnixMs
+      ? Math.max(0, (contract.endsAtUnixMs - telemetryNowMs()) / 1000)
+      : contract.remainingSeconds,
   );
   status.textContent = finished ? '目标完成' : '进行中';
 }
@@ -1869,10 +1943,11 @@ function renderView() {
   document.querySelector('#footer-caption').textContent =
     view === 'walk'
       ? '模拟数据 · 步行状态与追踪合约'
-      : '模拟数据 · 方向键可测试护盾随动';
+      : '模拟数据';
 
   renderTopbar();
   renderFooterState();
+  if (liveTelemetry) updateFooterCaption();
 }
 
 function resetWalkingEnvironment() {
@@ -1917,6 +1992,7 @@ function toggleWalkEva() {
 }
 
 function tickWalkContract() {
+  if (liveTelemetry) return;
   if (!walkState.contractTracked || !walkState.contract || walkState.contract.remainingSeconds <= 0) {
     return;
   }
@@ -1992,6 +2068,12 @@ function simulateDamage() {
 function initializeDashboard() {
   initializePowerControls();
   document.querySelector('#quantum-mode-toggle').addEventListener('click', () => {
+    if (liveTelemetry) {
+      if (['live', 'mock'].includes(telemetryRuntime.source?.mode)) {
+        triggerTelemetryAction('v_set_quantum_mode');
+      }
+      return;
+    }
     if (dashboardState.quantumThermalPhase === 'off') {
       enableQuantumMode();
     } else {
@@ -1999,6 +2081,12 @@ function initializeDashboard() {
     }
   });
   document.querySelector('#quantum-start').addEventListener('click', () => {
+    if (liveTelemetry) {
+      if (['live', 'mock'].includes(telemetryRuntime.source?.mode)) {
+        triggerTelemetryAction('v_toggle_qdrive_engagement');
+      }
+      return;
+    }
     if (isQuantumReady()) {
       startQuantumTravel();
     } else if (dashboardState.quantumThermalPhase === 'traveling') {
@@ -2009,14 +2097,35 @@ function initializeDashboard() {
     button.addEventListener('click', () => handleControlAction(button.dataset.controlAction));
   });
   document.querySelector('[data-lock-toggle]').addEventListener('click', () => {
+    if (liveTelemetry) {
+      triggerTelemetryActionFromCandidates([
+        'v_toggle_all_door_locks',
+        'v_toggle_all_doors_lock',
+        'v_toggle_door_locks',
+        'v_toggle_door_lock',
+      ]);
+      return;
+    }
     dashboardState.controls['door-lock'] = !dashboardState.controls['door-lock'];
     renderControls();
   });
   document.querySelector('[data-light-amp-toggle]').addEventListener('click', () => {
+    if (liveTelemetry) {
+      triggerTelemetryActionFromCandidates([
+        'v_toggle_light_amplification',
+        'v_toggle_flight_light_amplification',
+        'v_lights_amplification',
+      ]);
+      return;
+    }
     dashboardState.controls['light-amp'] = !dashboardState.controls['light-amp'];
     renderControls();
   });
   document.querySelector('[data-cruise-toggle]').addEventListener('click', () => {
+    if (liveTelemetry) {
+      if (dashboardState.controls.coupled) triggerTelemetryHotkey('cruise');
+      return;
+    }
     if (!dashboardState.controls.coupled) return;
     dashboardState.controls.cruise = !dashboardState.controls.cruise;
     renderControls();
@@ -2034,6 +2143,546 @@ function updateClock() {
   tickWalkContract();
 }
 
+function isObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function finiteNumber(value) {
+  if (value == null || value === '' || typeof value === 'boolean') return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function telemetryNowMs() {
+  if (liveTelemetry && telemetryRuntime.replay?.active) {
+    const replayTimestamp = finiteNumber(transportMeta.received_at_unix_ms);
+    if (replayTimestamp != null) return replayTimestamp;
+  }
+  return Date.now();
+}
+
+function ratio01(value, fallback = 0) {
+  if (isObject(value)) {
+    const current = finiteNumber(value.current);
+    const max = finiteNumber(value.max);
+    if (current == null) return fallback;
+    if (max != null && max > 0) return clamp(current / max, 0, 1);
+    return clamp(current > 1 ? current / 100 : current, 0, 1);
+  }
+  const number = finiteNumber(value);
+  if (number == null) return fallback;
+  return clamp(number > 1 ? number / 100 : number, 0, 1);
+}
+
+function mergeTransportPatch(target, patch) {
+  if (!isObject(patch)) return target;
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === null) {
+      delete target[key];
+    } else if (isObject(value)) {
+      if (!isObject(target[key])) target[key] = {};
+      mergeTransportPatch(target[key], value);
+    } else {
+      target[key] = Array.isArray(value) ? value.map((item) => (isObject(item) ? { ...item } : item)) : value;
+    }
+  }
+  return target;
+}
+
+function telemetrySourceCommandable() {
+  return liveTelemetry && ['live', 'mock'].includes(telemetryRuntime.source?.mode);
+}
+
+function showTelemetryFeedback(message) {
+  telemetryFeedback = String(message || '');
+  updateFooterCaption();
+  if (telemetryFeedbackTimer) clearTimeout(telemetryFeedbackTimer);
+  telemetryFeedbackTimer = setTimeout(() => {
+    telemetryFeedback = '';
+    updateFooterCaption();
+  }, 3200);
+}
+
+async function postJson(url, payload) {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload || {}),
+  });
+  let data = {};
+  try {
+    data = await response.json();
+  } catch {
+    data = {};
+  }
+  if (!response.ok || data.ok === false) {
+    throw new Error(data.error || `请求失败 (${response.status})`);
+  }
+  return data;
+}
+
+async function triggerTelemetryAction(actionName, holdMs) {
+  if (!telemetrySourceCommandable()) {
+    showTelemetryFeedback('当前数据源不能下发控制指令');
+    return false;
+  }
+  try {
+    const result = await postJson('/api/actions/trigger', {
+      action_name: actionName,
+      ...(holdMs == null ? {} : { hold_ms: holdMs }),
+    });
+    if (!result.ok) {
+      showTelemetryFeedback(result.error || '指令未执行');
+      return false;
+    }
+    return true;
+  } catch (error) {
+    showTelemetryFeedback(error.message || String(error));
+    return false;
+  }
+}
+
+async function triggerTelemetryHotkey(name) {
+  if (!telemetrySourceCommandable()) {
+    showTelemetryFeedback('当前数据源不能下发控制指令');
+    return false;
+  }
+  try {
+    await postJson('/api/hotkeys', { name });
+    return true;
+  } catch (error) {
+    showTelemetryFeedback(error.message || String(error));
+    return false;
+  }
+}
+
+async function loadAllowedActions() {
+  if (!liveTelemetry) return allowedActionNames;
+  try {
+    const response = await fetch('/api/actions');
+    if (response.ok) {
+      const actions = await response.json();
+      if (Array.isArray(actions)) {
+        allowedActionNames = actions.map((action) => action.action_name).filter(Boolean);
+      }
+    }
+  } catch {
+    // The connection status rendered above already exposes telemetry failures.
+  }
+  return allowedActionNames;
+}
+
+let allowedActionsLoadedFor = '';
+async function triggerTelemetryActionFromCandidates(candidates) {
+  if (!telemetrySourceCommandable()) {
+    showTelemetryFeedback('当前数据源不能下发控制指令');
+    return false;
+  }
+  if (!allowedActionNames.length) await loadAllowedActions();
+  const actionName = candidates.find((candidate) => allowedActionNames.includes(candidate));
+  if (!actionName) {
+    showTelemetryFeedback('当前游戏未提供这项指令');
+    return false;
+  }
+  return triggerTelemetryAction(actionName);
+}
+
+function clearTelemetryPending(key) {
+  dashboardState.controlPending.delete(key);
+  const timer = dashboardState.controlTimers.get(key);
+  if (timer) clearTimeout(timer);
+  dashboardState.controlTimers.delete(key);
+}
+
+function reconcileTelemetryTransition(key, finalValue, reached) {
+  if (reached) {
+    clearTelemetryPending(key);
+    return;
+  }
+  if (!dashboardState.controlPending.has(key)) return;
+  const desired = dashboardState.controlPending.get(key);
+  if (desired === finalValue) clearTelemetryPending(key);
+}
+
+function mapTelemetryVehicle(vehicle) {
+  if (!isObject(vehicle)) return;
+  dashboardState.telemetryVehicle = vehicle;
+  const faces = Array.isArray(vehicle.shields?.faces) ? vehicle.shields.faces : [];
+  if (faces.length >= 4) {
+    state.front = ratio01(faces[0], state.front);
+    state.right = ratio01(faces[1], state.right);
+    state.back = ratio01(faces[2], state.back);
+    state.left = ratio01(faces[3], state.left);
+  } else if (vehicle.shields?.level != null) {
+    const level = ratio01(vehicle.shields.level, state.front);
+    state.front = level;
+    state.right = level;
+    state.back = level;
+    state.left = level;
+  }
+  if (vehicle.health != null) state.hull = ratio01(vehicle.health, state.hull);
+
+  const instruments = vehicle.flight?.instruments;
+  if (isObject(instruments)) {
+    const speed = finiteNumber(instruments.speed);
+    const altitude = finiteNumber(instruments.radar_altitude ?? instruments.altitude);
+    const vertical = finiteNumber(instruments.vertical_speed_indicator);
+    const gRaw = finiteNumber(instruments.g_meter?.current);
+    const heading = finiteNumber(instruments.heading);
+    if (speed != null) dashboardState.flight.speed = speed;
+    if (altitude != null) dashboardState.flight.radarAltitude = altitude;
+    if (vertical != null) dashboardState.flight.verticalSpeed = vertical;
+    if (gRaw != null) {
+      dashboardState.flight.gLoad = gRaw > 15 ? dashboardState.flight.gLoad : Math.max(0, gRaw);
+    }
+    if (heading != null) dashboardState.flight.heading = ((heading % 360) + 360) % 360;
+    if (instruments.hydrogen_fuel != null) {
+      dashboardState.hydrogenFuel = ratio01(instruments.hydrogen_fuel, dashboardState.hydrogenFuel);
+    }
+    if (instruments.quantum_fuel != null) {
+      dashboardState.quantumFuel = ratio01(instruments.quantum_fuel, dashboardState.quantumFuel);
+    }
+  }
+
+  const power = vehicle.power;
+  if (isObject(power)) {
+    POWER_DEFINITIONS.forEach(({ key }) => {
+      if (typeof power[key] === 'boolean') dashboardState.powers[key] = power[key];
+    });
+  }
+
+  const gear = String(vehicle.flight?.state?.gear || '').toUpperCase();
+  dashboardState.telemetryIntermediate.delete('gear');
+  if (gear === 'DEPLOYED' || gear === 'RETRACTED') {
+    dashboardState.controls.gear = gear === 'DEPLOYED';
+    reconcileTelemetryTransition('gear', dashboardState.controls.gear, true);
+  } else if (gear === 'DEPLOYING' || gear === 'RETRACTING') {
+    const desired = gear === 'DEPLOYING';
+    dashboardState.telemetryIntermediate.add('gear');
+    dashboardState.controls.gear = desired;
+    reconcileTelemetryTransition('gear', desired, true);
+  }
+
+  const doorOpen = String(vehicle.doors?.open_state || '').toUpperCase();
+  dashboardState.telemetryIntermediate.delete('doors');
+  if (doorOpen === 'OPENED' || doorOpen === 'CLOSED') {
+    dashboardState.controls.doors = doorOpen === 'OPENED';
+    reconcileTelemetryTransition('doors', dashboardState.controls.doors, true);
+  } else if (doorOpen === 'OPENING' || doorOpen === 'CLOSING') {
+    const desired = doorOpen === 'OPENING';
+    dashboardState.telemetryIntermediate.add('doors');
+    dashboardState.controls.doors = desired;
+    reconcileTelemetryTransition('doors', desired, true);
+  }
+  const doorLock = String(vehicle.doors?.lock_state || '').toUpperCase();
+  if (doorLock === 'LOCKED' || doorLock === 'UNLOCKED') {
+    dashboardState.controls['door-lock'] = doorLock === 'LOCKED';
+  }
+
+  const settings = vehicle.flight?.settings;
+  const availability = (entry) => {
+    if (!isObject(entry)) return null;
+    if (typeof entry.active === 'boolean') return entry.active;
+    if (typeof entry.enabled === 'boolean') return entry.enabled;
+    return null;
+  };
+  if (settings) {
+    const coupled = availability(settings.ifcs_coupled);
+    if (coupled != null) dashboardState.controls.coupled = coupled;
+    const cruise = availability(settings.ifcs_cruise_mode);
+    if (cruise != null) dashboardState.controls.cruise = cruise;
+    if (typeof settings.flight_light_amplification === 'boolean') {
+      dashboardState.controls['light-amp'] = settings.flight_light_amplification;
+    }
+  }
+  if (typeof vehicle.lights_enabled === 'boolean') {
+    dashboardState.controls.lights = vehicle.lights_enabled;
+  }
+  if (isObject(vehicle.annunciators)) {
+    dashboardState.telemetryAnnunciators = vehicle.annunciators;
+  }
+}
+
+function mapTelemetryQuantum(actorState, vehicle) {
+  const quantum = isObject(vehicle?.quantum_travel) ? vehicle.quantum_travel : {};
+  const stateName = String(quantum.state || 'OFF').toUpperCase();
+  const operator = String(actorState?.operator_mode || dashboardState.telemetryOperatorMode || '').toUpperCase();
+  const active =
+    operator === 'QUANTUM_NAVIGATION' ||
+    ['ALIGNING', 'TRAVELING', 'COOLDOWN'].includes(stateName);
+  const spool = clamp(finiteNumber(quantum.spool_ratio) ?? 0, 0, 1);
+  const calibration = clamp(finiteNumber(quantum.calibration_ratio) ?? 0, 0, 1);
+
+  dashboardState.quantumRoute = {
+    destination: quantum.destination?.display_name || '未选择目的地',
+    etaSeconds: finiteNumber(quantum.eta_seconds),
+    distanceMeters: finiteNumber(quantum.remaining_distance_m),
+  };
+  if (!active) {
+    dashboardState.quantumThermalPhase = 'off';
+    dashboardState.quantumThermalProgress = 0;
+    dashboardState.quantumCalibrationActive = false;
+    dashboardState.quantumCalibrationProgress = 0;
+    return;
+  }
+  if (stateName === 'TRAVELING') {
+    dashboardState.quantumThermalPhase = 'traveling';
+    dashboardState.quantumThermalProgress = 0;
+  } else if (stateName === 'COOLDOWN') {
+    dashboardState.quantumThermalPhase = 'cooling';
+    // The SDK exposes only the cooldown state, without a remaining ratio.
+    dashboardState.quantumThermalProgress = 0;
+  } else if (spool >= 0.999) {
+    dashboardState.quantumThermalPhase = 'spooled';
+    dashboardState.quantumThermalProgress = 1;
+  } else {
+    dashboardState.quantumThermalPhase = 'spooling';
+    dashboardState.quantumThermalProgress = spool;
+  }
+  dashboardState.quantumCalibrationActive = calibration > 0 && calibration < 0.999;
+  dashboardState.quantumCalibrationProgress = calibration;
+}
+
+function mapTelemetryActor(actor) {
+  if (!isObject(actor)) return;
+  const actorState = actor.state;
+  if (isObject(actorState)) {
+    if (actorState.player_name) walkState.playerName = actorState.player_name;
+    if (actorState.uec_balance != null) {
+      const balance = finiteNumber(actorState.uec_balance);
+      if (balance != null) walkState.uecBalance = balance;
+    }
+    if (actorState.locomotion) {
+      walkState.locomotion = actorState.locomotion;
+      const suggested = ['ON_FOOT', 'EVA'].includes(actorState.locomotion)
+        ? 'walk'
+        : actorState.locomotion === 'SEATED'
+          ? 'ship'
+          : null;
+      if (suggested && suggested !== walkState.autoSuggestedView) {
+        walkState.autoSuggestedView = suggested;
+        walkState.manualView = null;
+      }
+      if (suggested) walkState.occupancy = suggested === 'ship' ? 'ship' : 'walk';
+    }
+    if (actorState.operator_mode) {
+      dashboardState.telemetryOperatorMode = String(actorState.operator_mode).toUpperCase();
+      dashboardState.operatorMode = dashboardState.telemetryOperatorMode.toLowerCase();
+    }
+    const location = actorState.location;
+    if (isObject(location) && Array.isArray(location.hierarchy) && location.hierarchy.length) {
+      const names = location.hierarchy.map((entry) => entry?.display_name || entry?.id || '').filter(Boolean);
+      const last = location.hierarchy[location.hierarchy.length - 1];
+      walkState.location = {
+        path: names.slice(0, -1).join(' / '),
+        name: last?.display_name || last?.id || '未知地点',
+        english: String(last?.id || '').replaceAll('_', ' '),
+      };
+      walkState.jurisdiction = location.jurisdiction?.display_name || '无管辖';
+      walkState.armisticeZone = Boolean(location.armistice_zone);
+    }
+    const tracked = actorState.tracked_contract;
+    if (tracked && isObject(tracked.details)) {
+      const details = tracked.details;
+      walkState.contractTracked = true;
+      walkState.contract = {
+        title: details.title || '未命名合约',
+        giver: details.giver_name || '未知发布人',
+        objective: details.current_objective?.text || '无当前目标',
+        completed: Math.max(0, Math.floor(finiteNumber(details.objectives_completed) ?? 0)),
+        total: Math.max(0, Math.floor(finiteNumber(details.objectives_total) ?? 0)),
+        endsAtUnixMs: finiteNumber(details.ends_at_unix_ms),
+        remainingSeconds: 0,
+      };
+    } else if (!tracked) {
+      walkState.contractTracked = false;
+    }
+  }
+  const vitals = actor.vitals;
+  if (isObject(vitals)) {
+    if (vitals.health != null) walkState.vitals.health = ratio01(vitals.health, walkState.vitals.health);
+    if (vitals.oxygen != null) walkState.vitals.oxygen = ratio01(vitals.oxygen, walkState.vitals.oxygen);
+    if (vitals.hunger != null) walkState.vitals.hunger = ratio01(vitals.hunger, walkState.vitals.hunger);
+    if (vitals.thirst != null) walkState.vitals.thirst = ratio01(vitals.thirst, walkState.vitals.thirst);
+    const bodyTemperature = finiteNumber(vitals.body_temperature?.current ?? vitals.body_temperature);
+    if (bodyTemperature != null) walkState.vitals.bodyTemperature = bodyTemperature;
+    const heartRate = finiteNumber(vitals.heart_rate);
+    if (heartRate != null) walkState.vitals.heartRate = heartRate;
+    const gravity = finiteNumber(vitals.gravity);
+    if (gravity != null) walkState.environment.gravity = gravity;
+    const pressure = finiteNumber(vitals.pressure);
+    if (pressure != null) walkState.environment.pressure = pressure;
+  }
+  const environment = actor.environment;
+  if (isObject(environment)) {
+    const temperature = finiteNumber(environment.external_temperature);
+    if (temperature != null) walkState.environment.temperature = temperature;
+    const radiation = finiteNumber(environment.ambient_radiation_rate);
+    if (radiation != null) walkState.environment.radiation = radiation;
+    if (typeof environment.breathable_atmosphere === 'boolean') {
+      walkState.environment.breathable = environment.breathable_atmosphere;
+    }
+  }
+}
+
+function applyTelemetryState() {
+  const root = isObject(transportState) ? transportState : {};
+  const actor = isObject(root.actor) ? root.actor : null;
+  const vehicle = isObject(root.vehicle) ? root.vehicle : null;
+  if (vehicle) mapTelemetryVehicle(vehicle);
+  if (actor) mapTelemetryActor(actor);
+  mapTelemetryQuantum(actor?.state, vehicle || dashboardState.telemetryVehicle);
+  render();
+  renderWalk();
+  renderDashboard();
+  renderView();
+  renderTelemetryRuntime();
+}
+
+function updateFooterCaption() {
+  const caption = document.querySelector('#footer-caption');
+  if (!liveTelemetry) return;
+  if (telemetryFeedback) {
+    caption.textContent = telemetryFeedback;
+    return;
+  }
+  if (telemetryRuntime.replay?.active) {
+    caption.textContent = `回放 · ${telemetryRuntime.replay.name || ''}`;
+    return;
+  }
+  const source = telemetryRuntime.source || {};
+  if (source.mode === 'live') {
+    caption.textContent = source.connected ? '实时遥测' : '实时遥测未连接';
+  } else if (source.mode === 'mock') {
+    caption.textContent = '模拟遥测';
+  } else {
+    caption.textContent = '等待遥测连接';
+  }
+}
+
+function renderTelemetryRuntime() {
+  if (!liveTelemetry) return;
+  telemetryRuntime = isObject(telemetryRuntime) ? telemetryRuntime : {};
+  const source = telemetryRuntime.source || {};
+  const label = document.querySelector('#connection-label');
+  const dot = document.querySelector('#connection-dot');
+  dot.classList.remove('is-live', 'is-mock', 'is-replay', 'is-offline', 'is-error');
+  if (source.mode === 'live') {
+    const code = source.status?.code || transportStatus?.code;
+    if (source.connected) {
+      label.textContent = '实时遥测';
+      dot.classList.add('is-live');
+    } else if (code === 'unauthenticated') {
+      label.textContent = '口令被拒绝';
+      dot.classList.add('is-error');
+    } else if (code === 'connecting') {
+      label.textContent = '连接中';
+      dot.classList.add('is-live');
+    } else {
+      label.textContent = '实时遥测离线';
+      dot.classList.add('is-offline');
+    }
+  } else if (source.mode === 'mock') {
+    label.textContent = '模拟遥测';
+    dot.classList.add('is-mock');
+  } else if (source.mode === 'replay') {
+    label.textContent = '回放';
+    dot.classList.add('is-replay');
+  } else {
+    label.textContent = '未连接';
+    dot.classList.add('is-offline');
+  }
+
+  updateFooterCaption();
+  if (source.connected && allowedActionsLoadedFor !== `${source.mode}:${source.status?.code}`) {
+    allowedActionsLoadedFor = `${source.mode}:${source.status?.code}`;
+    loadAllowedActions();
+  }
+  if (source.mode !== 'live' && source.mode !== 'mock') allowedActionsLoadedFor = '';
+}
+
+function connectTelemetryEvents() {
+  telemetryEventSource = new EventSource('/events');
+  telemetryEventSource.addEventListener('snapshot', (event) => {
+    try {
+      const payload = JSON.parse(event.data);
+      const revision = Number(payload.revision || 0);
+      if (revision < transportRevision) return;
+      transportRevision = revision;
+      transportState = isObject(payload.state) ? payload.state : {};
+      transportMeta = isObject(payload.meta) ? payload.meta : {};
+      transportStatus = isObject(payload.status) ? payload.status : transportStatus;
+      applyTelemetryState();
+    } catch (error) {
+      console.warn('Invalid telemetry snapshot', error);
+    }
+  });
+  telemetryEventSource.addEventListener('patch', (event) => {
+    try {
+      const payload = JSON.parse(event.data);
+      const revision = Number(payload.revision || 0);
+      if (revision <= transportRevision) return;
+      transportRevision = revision;
+      mergeTransportPatch(transportState, payload.patch);
+      if (isObject(payload.meta)) Object.assign(transportMeta, payload.meta);
+      applyTelemetryState();
+    } catch (error) {
+      console.warn('Invalid telemetry patch', error);
+    }
+  });
+  const updateStatus = (event) => {
+    try {
+      const payload = JSON.parse(event.data);
+      if (isObject(payload.status)) transportStatus = payload.status;
+      if (isObject(payload.meta)) Object.assign(transportMeta, payload.meta);
+      renderTelemetryRuntime();
+    } catch (error) {
+      console.warn('Invalid telemetry status', error);
+    }
+  };
+  telemetryEventSource.addEventListener('status', updateStatus);
+  telemetryEventSource.addEventListener('heartbeat', updateStatus);
+  telemetryEventSource.addEventListener('runtime', (event) => {
+    try {
+      telemetryRuntime = JSON.parse(event.data);
+      renderTelemetryRuntime();
+    } catch (error) {
+      console.warn('Invalid runtime event', error);
+    }
+  });
+  telemetryEventSource.onopen = () => renderTelemetryRuntime();
+  telemetryEventSource.onerror = () => {
+    document.querySelector('#connection-label').textContent = '页面已断开';
+    document.querySelector('#connection-dot').className = 'live-dot is-error';
+  };
+}
+
+async function initializeTelemetryBackend() {
+  let session;
+  try {
+    const response = await fetch('/api/session');
+    if (!response.ok) return;
+    session = await response.json();
+  } catch {
+    return;
+  }
+  if (!isObject(session?.runtime)) return;
+  liveTelemetry = true;
+  stopQuantumFrame();
+  dashboardState.controlPending.clear();
+  dashboardState.controlTimers.forEach((timer) => clearTimeout(timer));
+  dashboardState.controlTimers.clear();
+  document.querySelector('.footer-actions').hidden = true;
+  telemetryRuntime = session.runtime;
+  transportRevision = Number(session.revision || 0);
+  transportState = isObject(session.state) ? session.state : {};
+  transportMeta = isObject(session.meta) ? session.meta : {};
+  transportStatus = isObject(session.status) ? session.status : transportStatus;
+  connectTelemetryEvents();
+  await loadAllowedActions();
+  applyTelemetryState();
+}
+
 initializeDashboard();
 initializeWalk();
 createShieldScene();
@@ -2042,6 +2691,7 @@ renderWalk();
 renderView();
 updateClock();
 window.updateShieldDynamics = updateShieldDynamics;
+initializeTelemetryBackend();
 
 setInterval(updateClock, 1000);
 setInterval(updateFlightDemo, 850);

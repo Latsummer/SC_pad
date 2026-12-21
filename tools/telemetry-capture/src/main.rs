@@ -1,4 +1,6 @@
+mod capture;
 mod keyboard;
+mod replay;
 mod server;
 mod telemetry;
 mod terminal;
@@ -8,48 +10,65 @@ use std::error::Error;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, BufWriter, Write};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use base64::{engine::general_purpose::STANDARD, Engine};
+use capture::RecordingWriter;
 use prost::Message;
 use sc_telemetry_client::stream;
-use sc_telemetry_client::{connect, service_client, ConnectionStatus, Dial, Passphrase};
+use sc_telemetry_client::{
+    connect, service_client, ConnectionStatus, ContractLatch, Dial, Link, Passphrase,
+    TrackedContract,
+};
 use sc_telemetry_mock::{sample_frames, MockServer};
-use sc_telemetry_proto::v1::{Gauge, TelemetryStreamRequest, TelemetryStreamResponse};
+use sc_telemetry_proto::v1::{
+    Gauge, TelemetryStreamRequest, TelemetryStreamResponse, TriggerableAction,
+};
 use serde_json::{json, Value};
-use server::UiHub;
+use server::{ControlCommand, UiHub};
 use telemetry::{frame_events, merge_patch, meta_json, snapshot_json};
 use tokio::net::TcpListener;
+use tokio::sync::mpsc;
 use tokio::time::MissedTickBehavior;
 
 const MIN_PUBLISH_INTERVAL: Duration = Duration::from_millis(500);
+const REPLAY_PUBLISH_INTERVAL: Duration = Duration::from_millis(40);
 const TERMINAL_STATE_INTERVAL: Duration = Duration::from_millis(50);
 const FLUSH_TICK_INTERVAL: Duration = Duration::from_millis(20);
 const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(5);
 const RECENT_EVENT_LIMIT: usize = 30;
 const FPS_WINDOW: Duration = Duration::from_secs(2);
+const REPLAY_TICK_INTERVAL: Duration = Duration::from_millis(5);
+const REPLAY_MAX_STEPS_PER_TICK: usize = 128;
 
 struct Cli {
     mock: bool,
     ui: bool,
-    port: u16,
+    control_port: u16,
+    display_port: u16,
     terminal: bool,
     terminal_port: u16,
     terminal_serial: Option<String>,
     terminal_baud: u32,
     record: Option<PathBuf>,
+    record_dir: PathBuf,
+    record_segment_mb: u64,
     decode_record: Option<PathBuf>,
 }
 
 fn parse_args() -> Result<Option<Cli>, Box<dyn Error>> {
     let mut mock = false;
     let mut ui = false;
-    let mut port = 3942;
+    let mut control_port = 21818;
+    let mut display_port = 21919;
     let mut terminal = false;
     let mut terminal_port = 3950;
     let mut terminal_serial = None;
     let mut terminal_baud = 921600;
     let mut record = None;
+    let mut record_dir = PathBuf::from("recordings");
+    let mut record_segment_mb = capture::DEFAULT_SEGMENT_MB;
     let mut decode_record = None;
     let mut args = std::env::args().skip(1);
 
@@ -58,11 +77,17 @@ fn parse_args() -> Result<Option<Cli>, Box<dyn Error>> {
             "--mock" => mock = true,
             "--ui" => ui = true,
             "--terminal" => terminal = true,
-            "--port" => {
-                let value = args.next().ok_or("--port requires a port number")?;
-                port = value
+            "--control-port" => {
+                let value = args.next().ok_or("--control-port requires a port number")?;
+                control_port = value
                     .parse()
-                    .map_err(|_| format!("Invalid port: {value}"))?;
+                    .map_err(|_| format!("Invalid control port: {value}"))?;
+            }
+            "--display-port" | "--port" => {
+                let value = args.next().ok_or("--display-port requires a port number")?;
+                display_port = value
+                    .parse()
+                    .map_err(|_| format!("Invalid display port: {value}"))?;
             }
             "--terminal-port" => {
                 terminal = true;
@@ -90,6 +115,19 @@ fn parse_args() -> Result<Option<Cli>, Box<dyn Error>> {
                     args.next().ok_or("--record requires a file path")?,
                 ));
             }
+            "--record-dir" => {
+                record_dir = PathBuf::from(
+                    args.next()
+                        .ok_or("--record-dir requires a directory path")?,
+                );
+            }
+            "--record-segment-mb" => {
+                let value = args.next().ok_or("--record-segment-mb requires a number")?;
+                record_segment_mb = value
+                    .parse()
+                    .map_err(|_| format!("Invalid segment size: {value}"))?;
+                capture::validate_segment_mb(record_segment_mb)?;
+            }
             "--decode-record" => {
                 decode_record = Some(PathBuf::from(
                     args.next().ok_or("--decode-record requires a file path")?,
@@ -99,14 +137,14 @@ fn parse_args() -> Result<Option<Cli>, Box<dyn Error>> {
                 println!(
                     "Usage:\n  \
                      sc-pad-telemetry-capture [--mock]\n  \
-                     sc-pad-telemetry-capture [--mock] (--ui | --terminal) [--port PORT] [--terminal-port PORT] [--terminal-serial PORT] [--terminal-baud RATE] [--record FILE]\n\n\
+                     sc-pad-telemetry-capture [--mock] (--ui | --terminal) [--control-port PORT] [--display-port PORT] [--terminal-port PORT] [--terminal-serial PORT] [--terminal-baud RATE] [--record FILE] [--record-dir DIR] [--record-segment-mb 50..80]\n\n\
                      sc-pad-telemetry-capture --decode-record FILE\n\n\
                      Without --ui, JSONL frames are written to stdout.\n\
-                     With --ui, a read-only page listens on 127.0.0.1:PORT (default 3942).\n\
+                     With --ui, the local control plane listens on 127.0.0.1:21818 and the RSI page listens on 0.0.0.0:21919 by default.\n\
                      With --terminal, the SC Pad terminal protocol listens on 127.0.0.1:PORT (default 3950).\n\
                      With --terminal-serial, the terminal protocol is bridged over USB serial (default 921600 baud).\n\
                      With --decode-record, raw JSONL frames are decoded into prototype-ready snapshots on stdout.\n\
-                     Live mode reads SC_TELEMETRY_PASSPHRASE."
+                     Live mode reads SC_TELEMETRY_PASSPHRASE, or accepts the passphrase on the UI page."
                 );
                 return Ok(None);
             }
@@ -125,16 +163,25 @@ fn parse_args() -> Result<Option<Cli>, Box<dyn Error>> {
     if terminal_baud == 0 {
         return Err("--terminal-baud must be greater than zero".into());
     }
+    if control_port == 0 || display_port == 0 {
+        return Err("Ports must be greater than zero".into());
+    }
+    if control_port == display_port {
+        return Err("--control-port and --display-port must be different".into());
+    }
 
     Ok(Some(Cli {
         mock,
         ui,
-        port,
+        control_port,
+        display_port,
         terminal,
         terminal_port,
         terminal_serial,
         terminal_baud,
         record,
+        record_dir,
+        record_segment_mb,
         decode_record,
     }))
 }
@@ -313,8 +360,13 @@ async fn flush_pending(
     ui_updates: &mut u64,
 ) -> Result<(), Box<dyn Error>> {
     let now = Instant::now();
+    let publish_interval = if status.get("code").and_then(Value::as_str) == Some("replay") {
+        REPLAY_PUBLISH_INTERVAL
+    } else {
+        MIN_PUBLISH_INTERVAL
+    };
     let broadcast_due = pending.is_some()
-        && last_publish_at.is_none_or(|at| now.duration_since(at) >= MIN_PUBLISH_INTERVAL);
+        && last_publish_at.is_none_or(|at| now.duration_since(at) >= publish_interval);
     let terminal_due = terminal_pending.is_some()
         && last_terminal_update_at
             .is_none_or(|at| now.duration_since(at) >= TERMINAL_STATE_INTERVAL);
@@ -372,6 +424,257 @@ async fn flush_pending(
     Ok(())
 }
 
+#[derive(Clone)]
+struct MockEndpoint {
+    addr: String,
+    passphrase: Passphrase,
+}
+
+enum SourceEvent {
+    Frame {
+        generation: u64,
+        received_at_unix_ms: u64,
+        frame: Arc<TelemetryStreamResponse>,
+        contract: Option<TrackedContract>,
+    },
+    Status {
+        generation: u64,
+        status: ConnectionStatus,
+    },
+    Actions {
+        generation: u64,
+        actions: Vec<TriggerableAction>,
+    },
+    Link {
+        generation: u64,
+        link: Option<Link>,
+    },
+}
+
+struct ActiveStream {
+    generation: u64,
+    game: stream::GameTask,
+    producer: tokio::task::JoinHandle<()>,
+}
+
+impl ActiveStream {
+    fn abort(self) {
+        self.game.abort();
+        self.producer.abort();
+    }
+}
+
+fn spawn_stream_source(
+    addr: String,
+    passphrase: Passphrase,
+    generation: u64,
+    events: mpsc::UnboundedSender<SourceEvent>,
+) -> ActiveStream {
+    let (senders, mut receivers) = stream::channels();
+    let game = stream::spawn(
+        Dial {
+            addr,
+            passphrase: Some(passphrase),
+            after_rejection: false,
+            fast_until: None,
+        },
+        senders,
+    );
+    let mut status_receiver = receivers.status.clone();
+    let mut actions_receiver = receivers.actions.clone();
+    let mut link_receiver = receivers.channel.clone();
+    let producer = tokio::spawn(async move {
+        let _ = events.send(SourceEvent::Status {
+            generation,
+            status: status_receiver.borrow().clone(),
+        });
+        let _ = events.send(SourceEvent::Actions {
+            generation,
+            actions: actions_receiver
+                .borrow()
+                .as_ref()
+                .map(|items| items.iter().cloned().collect())
+                .unwrap_or_default(),
+        });
+        let _ = events.send(SourceEvent::Link {
+            generation,
+            link: link_receiver.borrow().clone(),
+        });
+        let mut contract = ContractLatch::default();
+        loop {
+            tokio::select! {
+                result = status_receiver.changed() => {
+                    if result.is_err() {
+                        break;
+                    }
+                    let status = status_receiver.borrow_and_update().clone();
+                    if events.send(SourceEvent::Status { generation, status }).is_err() {
+                        break;
+                    }
+                }
+                result = actions_receiver.changed() => {
+                    if result.is_err() {
+                        break;
+                    }
+                    let actions = actions_receiver
+                        .borrow_and_update()
+                        .as_ref()
+                        .map(|items| items.iter().cloned().collect())
+                        .unwrap_or_default();
+                    if events.send(SourceEvent::Actions { generation, actions }).is_err() {
+                        break;
+                    }
+                }
+                result = link_receiver.changed() => {
+                    if result.is_err() {
+                        break;
+                    }
+                    let link = link_receiver.borrow_and_update().clone();
+                    if events.send(SourceEvent::Link { generation, link }).is_err() {
+                        break;
+                    }
+                }
+                result = receivers.frames.changed() => {
+                    if result.is_err() {
+                        break;
+                    }
+                    let frame = receivers.frames.borrow_and_update().clone();
+                    let Some(frame) = frame else {
+                        continue;
+                    };
+                    contract.absorb(&frame);
+                    let event = SourceEvent::Frame {
+                        generation,
+                        received_at_unix_ms: unix_ms(),
+                        frame: Arc::new(frame),
+                        contract: contract.current().cloned(),
+                    };
+                    if events.send(event).is_err() {
+                        break;
+                    }
+                }
+            }
+        }
+    });
+    ActiveStream {
+        generation,
+        game,
+        producer,
+    }
+}
+
+struct ReplayRuntime {
+    recording: replay::ReplayRecording,
+    position: usize,
+    playing: bool,
+    speed: f64,
+    ended: bool,
+    recent_events: Vec<Value>,
+    next_due: Option<Instant>,
+}
+
+impl ReplayRuntime {
+    fn new(recording: replay::ReplayRecording, speed: f64) -> Self {
+        Self {
+            recording,
+            position: 0,
+            playing: false,
+            speed,
+            ended: false,
+            recent_events: Vec::new(),
+            next_due: None,
+        }
+    }
+
+    fn summary(&self) -> Value {
+        self.recording
+            .summary(self.position, self.playing, self.speed, self.ended)
+    }
+
+    fn delay_after_current(&self) -> Duration {
+        let Some(next) = self.recording.frames.get(self.position + 1) else {
+            return Duration::from_millis(1);
+        };
+        let current = &self.recording.frames[self.position];
+        let recorded_ms = next
+            .received_at_unix_ms
+            .saturating_sub(current.received_at_unix_ms)
+            .clamp(1, 5_000);
+        Duration::from_secs_f64(recorded_ms as f64 / 1000.0 / self.speed)
+            .max(Duration::from_millis(1))
+    }
+
+    fn snapshot_at_position(&mut self) -> (Value, Value) {
+        let index = self
+            .position
+            .min(self.recording.frames.len().saturating_sub(1));
+        let (frame, received_at, contract) = {
+            let entry = &self.recording.frames[index];
+            (
+                Arc::clone(&entry.frame),
+                entry.received_at_unix_ms,
+                entry.contract.clone(),
+            )
+        };
+        self.recent_events
+            .extend(frame_events(frame.as_ref(), received_at));
+        if self.recent_events.len() > RECENT_EVENT_LIMIT {
+            let overflow = self.recent_events.len() - RECENT_EVENT_LIMIT;
+            self.recent_events.drain(..overflow);
+        }
+        let snapshot = snapshot_json(frame.as_ref(), contract.as_ref(), &self.recent_events);
+        let mut meta = meta_json(Some(frame.as_ref()), "replay", Some(received_at));
+        if let Some(map) = meta.as_object_mut() {
+            map.insert("replay_position".into(), json!(index));
+            map.insert(
+                "replay_frame_count".into(),
+                json!(self.recording.frames.len()),
+            );
+        }
+        (snapshot, meta)
+    }
+}
+
+fn runtime_json(
+    mode: &str,
+    label: &str,
+    connected: bool,
+    status: &Value,
+    recording: &Value,
+    replay: &Value,
+    default_record_dir: &str,
+    default_segment_mb: u64,
+    default_display_port: u16,
+    mock_available: bool,
+    error: Option<&str>,
+) -> Value {
+    json!({
+        "source": {
+            "mode": mode,
+            "label": label,
+            "connected": connected,
+            "status": status,
+        },
+        "recording": recording,
+        "replay": replay,
+        "defaults": {
+            "record_directory": default_record_dir,
+            "segment_mb": default_segment_mb,
+            "display_port": default_display_port,
+            "mock_available": mock_available,
+        },
+        "error": error,
+    })
+}
+
+fn idle_status_json() -> Value {
+    json!({ "code": "idle", "error": null })
+}
+
+fn replay_status_json() -> Value {
+    json!({ "code": "replay", "error": null })
+}
+
 async fn run_capture(
     addr: &str,
     passphrase: &Passphrase,
@@ -403,7 +706,8 @@ async fn run_capture(
     }
 }
 
-async fn run_ui(
+#[allow(dead_code)]
+async fn run_ui_legacy(
     cli: &Cli,
     addr: String,
     passphrase: Passphrase,
@@ -411,11 +715,11 @@ async fn run_ui(
 ) -> Result<(), Box<dyn Error>> {
     let hub = UiHub::new();
     if cli.ui {
-        let listener = TcpListener::bind(("127.0.0.1", cli.port)).await?;
+        let listener = TcpListener::bind(("127.0.0.1", cli.display_port)).await?;
         let local_addr = listener.local_addr()?;
         let server_hub = hub.clone();
         tokio::spawn(async move {
-            server::serve(listener, server_hub).await;
+            server::serve_display(listener, server_hub).await;
         });
         println!("Telemetry UI: http://{local_addr}");
     }
@@ -642,6 +946,697 @@ async fn run_ui(
     Ok(())
 }
 
+fn stop_recording(recorder: &mut Option<RecordingWriter>, status: &mut Value) {
+    if let Some(writer) = recorder.take() {
+        let mut stopped = writer.status();
+        if let Some(map) = stopped.as_object_mut() {
+            map.insert("active".into(), json!(false));
+            map.insert("stopped".into(), json!(true));
+        }
+        *status = stopped;
+    }
+}
+
+async fn run_ui(
+    cli: &Cli,
+    mock_endpoint: Option<MockEndpoint>,
+    env_passphrase: Option<Passphrase>,
+) -> Result<(), Box<dyn Error>> {
+    let hub = UiHub::new();
+    let mut controls = hub
+        .take_control_receiver()
+        .ok_or("telemetry control receiver was already taken")?;
+    if cli.ui {
+        let control_listener = TcpListener::bind(("127.0.0.1", cli.control_port)).await?;
+        let display_listener = TcpListener::bind(("0.0.0.0", cli.display_port)).await?;
+        let control_addr = control_listener.local_addr()?;
+        let display_addr = display_listener.local_addr()?;
+        let control_hub = hub.clone();
+        tokio::spawn(async move {
+            server::serve_control(control_listener, control_hub).await;
+        });
+        let display_hub = hub.clone();
+        tokio::spawn(async move {
+            server::serve_display(display_listener, display_hub).await;
+        });
+        let display_port = display_addr.port();
+        println!("Control plane (localhost only): http://{control_addr}");
+        println!("RSI console (LAN): http://127.0.0.1:{display_port}  |  http://<本机局域网 IP>:{display_port}");
+        println!("SC Pad observer: http://{control_addr}/observer/");
+    }
+    if cli.terminal {
+        let listener = TcpListener::bind(("127.0.0.1", cli.terminal_port)).await?;
+        let local_addr = listener.local_addr()?;
+        let terminal_hub = hub.clone();
+        tokio::spawn(async move {
+            terminal::serve(listener, terminal_hub).await;
+        });
+        println!("SC Pad terminal: tcp://{local_addr}");
+    }
+    if let Some(port_name) = &cli.terminal_serial {
+        let serial_hub = hub.clone();
+        let port_name = port_name.clone();
+        let baud_rate = cli.terminal_baud;
+        tokio::spawn(async move {
+            terminal::serve_serial(serial_hub, port_name, baud_rate).await;
+        });
+    }
+
+    let default_record_directory = if let Some(path) = &cli.record {
+        path.parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .unwrap_or(&cli.record_dir)
+            .to_string_lossy()
+            .into_owned()
+    } else {
+        cli.record_dir.to_string_lossy().into_owned()
+    };
+    let default_segment_mb = cli.record_segment_mb;
+    let default_display_port = cli.display_port;
+    let mock_available = mock_endpoint.is_some();
+    let (source_tx, mut source_rx) = mpsc::unbounded_channel::<SourceEvent>();
+    let mut active: Option<ActiveStream> = None;
+    let mut replay: Option<ReplayRuntime> = None;
+    let mut recorder: Option<RecordingWriter> = None;
+    let mut recording_status = json!({ "active": false });
+    let mut mode = "idle".to_owned();
+    let mut source_label = "未连接".to_owned();
+    let mut current_status = idle_status_json();
+    let mut current_meta = meta_json(None, "idle", None);
+    let mut last_error: Option<String> = None;
+    let mut generation = 0_u64;
+
+    if let Some(path) = &cli.record {
+        let writer = RecordingWriter::create(path, default_segment_mb)?;
+        recording_status = writer.status();
+        recorder = Some(writer);
+        eprintln!("Recording telemetry to {}.", path.display());
+    }
+
+    if let Some(mock) = mock_endpoint.clone() {
+        generation = generation.wrapping_add(1);
+        active = Some(spawn_stream_source(
+            mock.addr,
+            mock.passphrase,
+            generation,
+            source_tx.clone(),
+        ));
+        mode = "mock".to_owned();
+        source_label = "模拟遥测".to_owned();
+        current_status = status_json(&ConnectionStatus::Connecting);
+        current_meta = meta_json(None, "mock", None);
+    } else if let Some(passphrase) = env_passphrase {
+        generation = generation.wrapping_add(1);
+        active = Some(spawn_stream_source(
+            "127.0.0.1:2942".to_owned(),
+            passphrase,
+            generation,
+            source_tx.clone(),
+        ));
+        mode = "live".to_owned();
+        source_label = "实时遥测".to_owned();
+        current_status = status_json(&ConnectionStatus::Connecting);
+        current_meta = meta_json(None, "live", None);
+    }
+    hub.update_status(current_status.clone(), current_meta.clone())
+        .await;
+    eprintln!("Telemetry control UI is ready. Press Ctrl+C to stop.");
+
+    let mut recent_events: Vec<Value> = Vec::new();
+    let mut frame_times = VecDeque::new();
+    let mut frames_received = 0_u64;
+    let mut ui_updates = 0_u64;
+    let mut last_frame_at: Option<Instant> = None;
+    let mut published_snapshot: Option<Value> = None;
+    let mut pending_snapshot: Option<Value> = None;
+    let mut terminal_pending_snapshot: Option<Value> = None;
+    let mut last_publish_at: Option<Instant> = None;
+    let mut last_terminal_update_at: Option<Instant> = None;
+    let mut last_runtime_broadcast = Instant::now() - Duration::from_secs(1);
+
+    macro_rules! sync_runtime {
+        () => {{
+            let connected = mode == "mock"
+                || (mode == "live"
+                    && matches!(
+                        current_status.get("code").and_then(Value::as_str),
+                        Some("connected" | "stale")
+                    ));
+            let replay_summary = replay
+                .as_ref()
+                .map(ReplayRuntime::summary)
+                .unwrap_or_else(|| json!({ "active": false }));
+            hub.set_runtime(runtime_json(
+                &mode,
+                &source_label,
+                connected,
+                &current_status,
+                &recording_status,
+                &replay_summary,
+                &default_record_directory,
+                default_segment_mb,
+                default_display_port,
+                mock_available,
+                last_error.as_deref(),
+            ))
+            .await;
+        }};
+    }
+
+    sync_runtime!();
+
+    let mut flush_tick = tokio::time::interval(FLUSH_TICK_INTERVAL);
+    flush_tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    flush_tick.tick().await;
+    let mut replay_tick = tokio::time::interval(REPLAY_TICK_INTERVAL);
+    replay_tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    replay_tick.tick().await;
+    let mut heartbeat = tokio::time::interval(HEARTBEAT_INTERVAL);
+    heartbeat.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    heartbeat.tick().await;
+    let interrupt = tokio::signal::ctrl_c();
+    tokio::pin!(interrupt);
+
+    loop {
+        tokio::select! {
+            biased;
+            result = &mut interrupt => {
+                result?;
+                break;
+            }
+            command = controls.recv() => {
+                let Some(command) = command else {
+                    break;
+                };
+                match command {
+                    ControlCommand::ConnectLive { passphrase } => {
+                        if let Some(stream) = active.take() {
+                            stream.abort();
+                        }
+                        replay = None;
+                        stop_recording(&mut recorder, &mut recording_status);
+                        generation = generation.wrapping_add(1);
+                        published_snapshot = None;
+                        pending_snapshot = None;
+                        terminal_pending_snapshot = None;
+                        last_publish_at = None;
+                        last_terminal_update_at = None;
+                        recent_events.clear();
+                        frame_times.clear();
+                        frames_received = 0;
+                        last_frame_at = None;
+                        match Passphrase::parse(&passphrase) {
+                            Ok(Some(passphrase)) => {
+                                active = Some(spawn_stream_source(
+                                    "127.0.0.1:2942".to_owned(),
+                                    passphrase,
+                                    generation,
+                                    source_tx.clone(),
+                                ));
+                                mode = "live".to_owned();
+                                source_label = "实时遥测".to_owned();
+                                current_status = status_json(&ConnectionStatus::Connecting);
+                                current_meta = meta_json(None, "live", None);
+                                last_error = None;
+                                hub.set_actions(Vec::new()).await;
+                                hub.set_link(None).await;
+                                hub.update_status(current_status.clone(), current_meta.clone()).await;
+                            }
+                            Ok(None) => {
+                                mode = "idle".to_owned();
+                                source_label = "未连接".to_owned();
+                                current_status = idle_status_json();
+                                current_meta = meta_json(None, "idle", None);
+                                last_error = Some("遥测口令不能为空".to_owned());
+                                hub.update_status(current_status.clone(), current_meta.clone()).await;
+                            }
+                            Err(error) => {
+                                mode = "idle".to_owned();
+                                source_label = "未连接".to_owned();
+                                current_status = idle_status_json();
+                                current_meta = meta_json(None, "idle", None);
+                                last_error = Some(format!("遥测口令格式无效: {error}"));
+                                hub.update_status(current_status.clone(), current_meta.clone()).await;
+                            }
+                        }
+                    }
+                    ControlCommand::ConnectMock => {
+                        if let Some(mock) = mock_endpoint.clone() {
+                            if let Some(stream) = active.take() {
+                                stream.abort();
+                            }
+                            replay = None;
+                            stop_recording(&mut recorder, &mut recording_status);
+                            generation = generation.wrapping_add(1);
+                            published_snapshot = None;
+                            pending_snapshot = None;
+                            terminal_pending_snapshot = None;
+                            last_publish_at = None;
+                            last_terminal_update_at = None;
+                            recent_events.clear();
+                            frame_times.clear();
+                            frames_received = 0;
+                            last_frame_at = None;
+                            active = Some(spawn_stream_source(
+                                mock.addr,
+                                mock.passphrase,
+                                generation,
+                                source_tx.clone(),
+                            ));
+                            mode = "mock".to_owned();
+                            source_label = "模拟遥测".to_owned();
+                            current_status = status_json(&ConnectionStatus::Connecting);
+                            current_meta = meta_json(None, "mock", None);
+                            last_error = None;
+                            hub.set_actions(Vec::new()).await;
+                            hub.set_link(None).await;
+                            hub.update_status(current_status.clone(), current_meta.clone()).await;
+                        } else {
+                            last_error = Some("当前进程未启用 --mock".to_owned());
+                        }
+                    }
+                    ControlCommand::Disconnect => {
+                        if let Some(stream) = active.take() {
+                            stream.abort();
+                        }
+                        replay = None;
+                        stop_recording(&mut recorder, &mut recording_status);
+                        generation = generation.wrapping_add(1);
+                        mode = "idle".to_owned();
+                        source_label = "未连接".to_owned();
+                        current_status = idle_status_json();
+                        current_meta = meta_json(None, "idle", None);
+                        last_error = None;
+                        hub.set_actions(Vec::new()).await;
+                        hub.set_link(None).await;
+                        published_snapshot = Some(json!({}));
+                        pending_snapshot = None;
+                        terminal_pending_snapshot = None;
+                        last_publish_at = None;
+                        last_terminal_update_at = None;
+                        hub.publish_snapshot(json!({}), current_meta.clone(), current_status.clone()).await;
+                    }
+                    ControlCommand::StartReplay { path, speed } => {
+                        if let Some(stream) = active.take() {
+                            stream.abort();
+                        }
+                        stop_recording(&mut recorder, &mut recording_status);
+                        generation = generation.wrapping_add(1);
+                        pending_snapshot = None;
+                        terminal_pending_snapshot = None;
+                        last_publish_at = None;
+                        last_terminal_update_at = None;
+                        recent_events.clear();
+                        frame_times.clear();
+                        frames_received = 0;
+                        last_frame_at = None;
+                        last_error = None;
+                        hub.set_actions(Vec::new()).await;
+                        hub.set_link(None).await;
+                        match replay::load_recording(&path) {
+                            Ok(recording) => {
+                                let label = recording
+                                    .path
+                                    .file_name()
+                                    .and_then(|value| value.to_str())
+                                    .unwrap_or("recording")
+                                    .to_owned();
+                                let mut player = ReplayRuntime::new(recording, speed.clamp(0.25, 32.0));
+                                let (snapshot, meta) = player.snapshot_at_position();
+                                let frame_count = player.recording.frames.len();
+                                let stage_count = player.recording.stages.len();
+                                replay = Some(player);
+                                mode = "replay".to_owned();
+                                source_label = label.clone();
+                                current_status = replay_status_json();
+                                current_meta = meta;
+                                hub.publish_snapshot(snapshot.clone(), current_meta.clone(), current_status.clone()).await;
+                                published_snapshot = Some(snapshot);
+                                last_publish_at = Some(Instant::now());
+                                last_terminal_update_at = Some(Instant::now());
+                                eprintln!("Replay loaded: {} ({frame_count} frames, {stage_count} stages)", path.display());
+                            }
+                            Err(error) => {
+                                replay = None;
+                                mode = "idle".to_owned();
+                                source_label = "未连接".to_owned();
+                                current_status = idle_status_json();
+                                current_meta = meta_json(None, "idle", None);
+                                last_error = Some(error.clone());
+                                published_snapshot = Some(json!({}));
+                                hub.publish_snapshot(json!({}), current_meta.clone(), current_status.clone()).await;
+                            }
+                        }
+                    }
+                    ControlCommand::ReplayPlay => {
+                        if let Some(player) = replay.as_mut() {
+                            if player.ended || player.position + 1 >= player.recording.frames.len() {
+                                player.position = 0;
+                                player.ended = false;
+                                player.recent_events.clear();
+                                let (snapshot, meta) = player.snapshot_at_position();
+                                pending_snapshot = Some(snapshot);
+                                terminal_pending_snapshot = pending_snapshot.clone();
+                                current_meta = meta;
+                                last_publish_at = None;
+                            }
+                            player.playing = true;
+                            player.next_due = Some(Instant::now() + player.delay_after_current());
+                        }
+                    }
+                    ControlCommand::ReplayPause => {
+                        if let Some(player) = replay.as_mut() {
+                            player.playing = false;
+                            player.next_due = None;
+                        }
+                    }
+                    ControlCommand::ReplaySetSpeed { speed } => {
+                        if let Some(player) = replay.as_mut() {
+                            player.speed = speed.clamp(0.25, 32.0);
+                            if player.playing {
+                                player.next_due = Some(Instant::now() + player.delay_after_current());
+                            }
+                        }
+                    }
+                    ControlCommand::ReplaySeekFrame { index } => {
+                        if let Some(player) = replay.as_mut() {
+                            let maximum = player.recording.frames.len().saturating_sub(1);
+                            let target = index.min(maximum);
+                            if target != player.position {
+                                player.position = target;
+                                player.recent_events.clear();
+                                let (snapshot, meta) = player.snapshot_at_position();
+                                pending_snapshot = Some(snapshot);
+                                terminal_pending_snapshot = pending_snapshot.clone();
+                                current_meta = meta;
+                                last_publish_at = None;
+                            }
+                            player.ended = false;
+                            if player.playing {
+                                player.next_due = Some(Instant::now() + player.delay_after_current());
+                            }
+                        }
+                    }
+                    ControlCommand::ReplaySeekStage { stage } => {
+                        if let Some(player) = replay.as_mut() {
+                            if let Some(target) = player.recording.stages.get(stage).map(|stage| stage.index) {
+                                player.position = target.min(player.recording.frames.len().saturating_sub(1));
+                                player.recent_events.clear();
+                                let (snapshot, meta) = player.snapshot_at_position();
+                                pending_snapshot = Some(snapshot);
+                                terminal_pending_snapshot = pending_snapshot.clone();
+                                current_meta = meta;
+                                player.ended = false;
+                                last_publish_at = None;
+                                if player.playing {
+                                    player.next_due = Some(Instant::now() + player.delay_after_current());
+                                }
+                            }
+                        }
+                    }
+                    ControlCommand::StopReplay => {
+                        replay = None;
+                        mode = "idle".to_owned();
+                        source_label = "未连接".to_owned();
+                        current_status = idle_status_json();
+                        current_meta = meta_json(None, "idle", None);
+                        published_snapshot = Some(json!({}));
+                        pending_snapshot = None;
+                        terminal_pending_snapshot = None;
+                        last_publish_at = None;
+                        last_terminal_update_at = None;
+                        hub.publish_snapshot(json!({}), current_meta.clone(), current_status.clone()).await;
+                    }
+                    ControlCommand::StartRecording { path, segment_mb } => {
+                        if !matches!(mode.as_str(), "live" | "mock") {
+                            last_error = Some("只能在实时或模拟遥测连接时录制".to_owned());
+                        } else {
+                            stop_recording(&mut recorder, &mut recording_status);
+                            match RecordingWriter::create(&path, segment_mb) {
+                                Ok(writer) => {
+                                    recording_status = writer.status();
+                                    recorder = Some(writer);
+                                    last_error = None;
+                                    eprintln!("Recording telemetry to {}.", path.display());
+                                }
+                                Err(error) => {
+                                    recorder = None;
+                                    recording_status = json!({
+                                        "active": false,
+                                        "error": format!("{}: {error}", path.display()),
+                                    });
+                                    last_error = Some(format!("无法创建录制文件: {error}"));
+                                }
+                            }
+                        }
+                    }
+                    ControlCommand::StopRecording => {
+                        stop_recording(&mut recorder, &mut recording_status);
+                    }
+                }
+                last_runtime_broadcast = Instant::now();
+                sync_runtime!();
+            }
+            event = source_rx.recv() => {
+                let Some(event) = event else {
+                    break;
+                };
+                let active_generation = active.as_ref().map(|stream| stream.generation);
+                match event {
+                    SourceEvent::Status { generation: event_generation, status } if Some(event_generation) == active_generation => {
+                        current_status = status_json(&status);
+                        if matches!(status, ConnectionStatus::Connected) {
+                            last_error = None;
+                        } else if matches!(status, ConnectionStatus::Unauthenticated) {
+                            last_error = Some("游戏拒绝了遥测口令，请重新输入".to_owned());
+                        }
+                        let now = Instant::now();
+                        let runtime_meta = meta_with_runtime(
+                            &current_meta,
+                            frames_received,
+                            ui_updates,
+                            measured_fps(&mut frame_times, now),
+                            last_frame_at,
+                        );
+                        hub.update_status(current_status.clone(), runtime_meta).await;
+                        sync_runtime!();
+                    }
+                    SourceEvent::Actions { generation: event_generation, actions } if Some(event_generation) == active_generation => {
+                        hub.set_actions(actions.clone()).await;
+                        let entries: Vec<Value> = actions.iter().map(|action| json!({
+                            "action_name": action.action_name,
+                            "category": action.category,
+                            "holdable": action.holdable,
+                        })).collect();
+                        if let Some(writer) = recorder.as_mut() {
+                            let value = json!({
+                                "capture_version": 1,
+                                "sdk_version": "sc-5.0.4",
+                                "source": mode,
+                                "record_type": "triggerable_actions",
+                                "received_at_unix_ms": unix_ms(),
+                                "actions": entries,
+                            });
+                            match writer.write_value(&value) {
+                                Ok(outcome) => {
+                                    recording_status = writer.status();
+                                    if outcome.rotated {
+                                        sync_runtime!();
+                                    }
+                                }
+                                Err(error) => {
+                                    let last_file = writer
+                                        .status()
+                                        .get("current_file")
+                                        .cloned()
+                                        .unwrap_or(Value::Null);
+                                    recorder = None;
+                                    recording_status = json!({
+                                        "active": false,
+                                        "error": error.to_string(),
+                                        "current_file": last_file,
+                                    });
+                                    last_error = Some(format!("录制写入失败: {error}"));
+                                    eprintln!("Recording failed: {error}");
+                                    sync_runtime!();
+                                }
+                            }
+                        }
+                    }
+                    SourceEvent::Link { generation: event_generation, link } if Some(event_generation) == active_generation => {
+                        hub.set_link(link).await;
+                    }
+                    SourceEvent::Frame { generation: event_generation, received_at_unix_ms, frame, contract } if Some(event_generation) == active_generation => {
+                        let now = Instant::now();
+                        frames_received = frames_received.wrapping_add(1);
+                        last_frame_at = Some(now);
+                        frame_times.push_back(now);
+                        prune_frame_times(&mut frame_times, now);
+
+                        if let Some(writer) = recorder.as_mut() {
+                            match frame_json(frame.as_ref(), &mode) {
+                                Ok(value) => match writer.write_value(&value) {
+                                    Ok(outcome) => {
+                                        recording_status = writer.status();
+                                        if outcome.rotated {
+                                            sync_runtime!();
+                                        }
+                                    }
+                                    Err(error) => {
+                                        let last_file = writer
+                                            .status()
+                                            .get("current_file")
+                                            .cloned()
+                                            .unwrap_or(Value::Null);
+                                        recorder = None;
+                                        recording_status = json!({
+                                            "active": false,
+                                            "error": error.to_string(),
+                                            "current_file": last_file,
+                                        });
+                                        last_error = Some(format!("录制写入失败: {error}"));
+                                        eprintln!("Recording failed: {error}");
+                                        sync_runtime!();
+                                    }
+                                },
+                                Err(error) => {
+                                    last_error = Some(format!("录制编码失败: {error}"));
+                                    eprintln!("Recording encode failed: {error}");
+                                    sync_runtime!();
+                                }
+                            }
+                        }
+
+                        recent_events.extend(frame_events(frame.as_ref(), received_at_unix_ms));
+                        if recent_events.len() > RECENT_EVENT_LIMIT {
+                            let overflow = recent_events.len() - RECENT_EVENT_LIMIT;
+                            recent_events.drain(..overflow);
+                        }
+                        let snapshot = snapshot_json(frame.as_ref(), contract.as_ref(), &recent_events);
+                        pending_snapshot = Some(snapshot.clone());
+                        terminal_pending_snapshot = Some(snapshot);
+                        current_meta = meta_json(Some(frame.as_ref()), &mode, Some(received_at_unix_ms));
+                        let runtime_meta = meta_with_runtime(
+                            &current_meta,
+                            frames_received,
+                            ui_updates,
+                            measured_fps(&mut frame_times, now),
+                            last_frame_at,
+                        );
+                        flush_pending(
+                            &hub,
+                            &mut pending_snapshot,
+                            &mut terminal_pending_snapshot,
+                            &mut published_snapshot,
+                            &mut last_publish_at,
+                            &mut last_terminal_update_at,
+                            &runtime_meta,
+                            &current_status,
+                            &mut ui_updates,
+                        ).await?;
+                    }
+                    _ => {}
+                }
+            }
+            _ = replay_tick.tick(), if replay.as_ref().is_some_and(|player| player.playing) => {
+                let now = Instant::now();
+                let mut steps = 0_usize;
+                let mut ended = false;
+                while steps < REPLAY_MAX_STEPS_PER_TICK {
+                    let Some(player) = replay.as_mut() else {
+                        break;
+                    };
+                    if !player.playing {
+                        break;
+                    }
+                    let due = player.next_due.unwrap_or(now);
+                    if now < due {
+                        break;
+                    }
+                    if player.position + 1 >= player.recording.frames.len() {
+                        player.playing = false;
+                        player.ended = true;
+                        player.next_due = None;
+                        ended = true;
+                        break;
+                    }
+                    player.position += 1;
+                    let (snapshot, meta) = player.snapshot_at_position();
+                    let delay = player.delay_after_current();
+                    player.next_due = Some(due + delay);
+                    pending_snapshot = Some(snapshot.clone());
+                    terminal_pending_snapshot = Some(snapshot);
+                    current_meta = meta;
+                    last_frame_at = Some(now);
+                    steps += 1;
+                }
+                if steps > 0 || ended {
+                    last_frame_at = Some(now);
+                    let runtime_meta = meta_with_runtime(
+                        &current_meta,
+                        frames_received,
+                        ui_updates,
+                        None,
+                        last_frame_at,
+                    );
+                    flush_pending(
+                        &hub,
+                        &mut pending_snapshot,
+                        &mut terminal_pending_snapshot,
+                        &mut published_snapshot,
+                        &mut last_publish_at,
+                        &mut last_terminal_update_at,
+                        &runtime_meta,
+                        &current_status,
+                        &mut ui_updates,
+                    ).await?;
+                    if ended || last_runtime_broadcast.elapsed() >= Duration::from_millis(50) {
+                        last_runtime_broadcast = Instant::now();
+                        sync_runtime!();
+                    }
+                }
+            }
+            _ = flush_tick.tick() => {
+                let now = Instant::now();
+                let runtime_meta = meta_with_runtime(
+                    &current_meta,
+                    frames_received,
+                    ui_updates,
+                    measured_fps(&mut frame_times, now),
+                    last_frame_at,
+                );
+                flush_pending(
+                    &hub,
+                    &mut pending_snapshot,
+                    &mut terminal_pending_snapshot,
+                    &mut published_snapshot,
+                    &mut last_publish_at,
+                    &mut last_terminal_update_at,
+                    &runtime_meta,
+                    &current_status,
+                    &mut ui_updates,
+                ).await?;
+            }
+            _ = heartbeat.tick() => {
+                let now = Instant::now();
+                let runtime_meta = meta_with_runtime(
+                    &current_meta,
+                    frames_received,
+                    ui_updates,
+                    measured_fps(&mut frame_times, now),
+                    last_frame_at,
+                );
+                hub.heartbeat(runtime_meta, current_status.clone()).await;
+            }
+        }
+    }
+
+    if let Some(stream) = active.take() {
+        stream.abort();
+    }
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
     let Some(cli) = parse_args()? else {
@@ -664,20 +1659,35 @@ async fn main() -> Result<(), Box<dyn Error>> {
         None
     };
 
-    let (addr, passphrase, source) = match &_mock {
-        Some(server) => (server.addr().to_string(), "mock".to_owned(), "mock"),
-        None => (
-            "127.0.0.1:2942".to_owned(),
-            std::env::var("SC_TELEMETRY_PASSPHRASE")
-                .map_err(|_| "Set SC_TELEMETRY_PASSPHRASE to the passphrase shown in the game.")?,
-            "live",
-        ),
+    let mock_endpoint = match &_mock {
+        Some(server) => Some(MockEndpoint {
+            addr: server.addr().to_string(),
+            passphrase: Passphrase::parse("mock")?.ok_or("The mock passphrase is empty.")?,
+        }),
+        None => None,
     };
-    let passphrase = Passphrase::parse(&passphrase)?.ok_or("The game passphrase is empty.")?;
+    let env_passphrase = match &mock_endpoint {
+        Some(_) => None,
+        None => match std::env::var("SC_TELEMETRY_PASSPHRASE") {
+            Ok(value) => Passphrase::parse(&value)?,
+            Err(_) if cli.ui => None,
+            Err(_) => {
+                return Err(
+                    "Set SC_TELEMETRY_PASSPHRASE to the passphrase shown in the game, or start with --ui to enter it on the page."
+                        .into(),
+                );
+            }
+        },
+    };
 
     if cli.ui || cli.terminal || cli.terminal_serial.is_some() {
-        run_ui(&cli, addr, passphrase, source).await
+        run_ui(&cli, mock_endpoint, env_passphrase).await
+    } else if let Some(mock) = mock_endpoint {
+        run_capture(&mock.addr, &mock.passphrase, "mock").await
     } else {
-        run_capture(&addr, &passphrase, source).await
+        let passphrase = env_passphrase.ok_or(
+            "Set SC_TELEMETRY_PASSPHRASE to the passphrase shown in the game, or start with --ui to enter it on the page.",
+        )?;
+        run_capture("127.0.0.1:2942", &passphrase, "live").await
     }
 }

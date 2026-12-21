@@ -208,6 +208,8 @@ const SERVER_STATUS = {
   disconnected: { text: "连接断开", cls: "disconnected" },
   unauthenticated: { text: "口令被拒绝", cls: "danger" },
   stale: { text: "数据陈旧", cls: "disconnected" },
+  replay: { text: "录制回放", cls: "connecting" },
+  idle: { text: "等待连接", cls: "connecting" },
   preview: { text: "未连接采集器", cls: "connecting" },
 };
 

@@ -37,8 +37,8 @@
       </div>
 
       <div class="top-status">
-        <span class="live-dot"></span>
-        <span>模拟数据</span>
+        <span class="live-dot" id="connection-dot"></span>
+        <span id="connection-label">模拟数据</span>
         <b id="clock">--:--:--</b>
       </div>
     </header>
@@ -409,7 +409,7 @@
     </section>
 
     <footer class="status-footer">
-      <span id="footer-caption">模拟数据 · 方向键可测试护盾随动</span>
+      <span id="footer-caption">模拟数据</span>
       <div class="footer-actions">
         <button id="reset-demo" type="button" data-footer-view="ship">恢复正常</button>
         <button id="simulate-damage" type="button" data-footer-view="ship">模拟受损</button>
@@ -419,6 +419,7 @@
       </div>
     </footer>
   </main>
-  <script type="module" src="./app.js?v=walk-page-41"></script>
+
+  <script type="module" src="./app.js?v=walk-page-43"></script>
 </body>
 </html>

@@ -2108,6 +2108,28 @@ button.control-card:focus-visible {
   filter: brightness(1.12);
 }
 
+.live-dot.is-mock {
+  background: #fbb815;
+  box-shadow: 0 0 12px rgba(251, 184, 21, 0.8);
+}
+
+.live-dot.is-replay {
+  background: #57b9ff;
+  box-shadow: 0 0 12px rgba(87, 185, 255, 0.8);
+}
+
+.live-dot.is-offline {
+  background: #64686a;
+  box-shadow: none;
+  animation: none;
+}
+
+.live-dot.is-error {
+  background: #ff5d4d;
+  box-shadow: 0 0 12px rgba(255, 93, 77, 0.75);
+  animation: none;
+}
+
 @media (max-width: 1180px) {
   .brand-mark {
     width: 102px;

@@ -821,6 +821,18 @@ async fn keyboard_input_available(hub: &UiHub) -> Result<(), &'static str> {
     }
 }
 
+pub async fn send_web_hotkey(hub: &UiHub, name: &str) -> Result<(), String> {
+    let hotkey = match name {
+        "missile" => Hotkey::MissileMode,
+        "cruise" => Hotkey::CruiseToggle,
+        _ => return Err(format!("未知快捷键动作: {name}")),
+    };
+    keyboard_input_available(hub).await?;
+    keyboard::send(hotkey)?;
+    eprintln!("Web hotkey: {}", hotkey.description());
+    Ok(())
+}
+
 fn log_hotkey_action(request_id: u32, hotkey: Hotkey) {
     match keyboard::send(hotkey) {
         Ok(()) => eprintln!(

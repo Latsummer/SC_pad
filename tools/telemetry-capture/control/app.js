@@ -1,0 +1,440 @@
+const $ = (selector) => document.querySelector(selector);
+const MAX_UPLOAD_BYTES = 128 * 1024 * 1024;
+
+let runtime = {
+  source: { mode: 'idle', label: '未连接', connected: false, status: { code: 'idle' } },
+  recording: { active: false },
+  replay: { active: false },
+  defaults: { record_directory: 'recordings', segment_mb: 64, mock_available: false, display_port: 21919 },
+};
+let feedback = '';
+let feedbackTimer = null;
+let replayStageSignature = '';
+let scrubTimer = null;
+
+function isObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function formatClock(milliseconds) {
+  const total = Math.max(0, Math.floor((Number(milliseconds) || 0) / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const pad = (value) => String(value).padStart(2, '0');
+  return hours ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`;
+}
+
+function defaultRecordingName() {
+  const date = new Date();
+  const pad = (value) => String(value).padStart(2, '0');
+  return `flight-${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+}
+
+function showFeedback(message) {
+  feedback = String(message || '');
+  $('#feedback').textContent = feedback;
+  if (feedbackTimer) clearTimeout(feedbackTimer);
+  feedbackTimer = setTimeout(() => {
+    feedback = '';
+    $('#feedback').textContent = '';
+  }, 3600);
+}
+
+async function postJson(url, payload) {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload || {}),
+  });
+  let data = {};
+  try {
+    data = await response.json();
+  } catch {
+    data = {};
+  }
+  if (!response.ok || data.ok === false) {
+    throw new Error(data.error || `请求失败 (${response.status})`);
+  }
+  return data;
+}
+
+function sourceStateLabel(source) {
+  const code = source.status?.code || '';
+  if (source.mode === 'live') {
+    if (source.connected) return '实时遥测已连接';
+    if (code === 'unauthenticated') return '口令被拒绝';
+    if (code === 'connecting') return '正在连接游戏';
+    return '实时遥测离线';
+  }
+  if (source.mode === 'mock') return '模拟遥测';
+  if (source.mode === 'replay') return runtime.replay?.playing ? '回放播放中' : '回放已暂停';
+  return '未连接';
+}
+
+function renderConnection() {
+  const source = runtime.source || {};
+  const label = sourceStateLabel(source);
+  $('#status-label').textContent = label;
+  const dot = $('#status-dot');
+  dot.className = 'status-dot';
+  if (source.mode === 'live' && (source.connected || source.status?.code === 'connecting')) dot.classList.add('is-live');
+  else if (source.mode === 'mock') dot.classList.add('is-mock');
+  else if (source.mode === 'replay') dot.classList.add('is-replay');
+  if (source.status?.code === 'unauthenticated' || runtime.error) dot.classList.add('is-error');
+  $('#source-mode').textContent = String(source.mode || 'idle').toUpperCase();
+  $('#source-detail').textContent = source.label ? `当前来源 · ${source.label}` : '等待遥测源';
+  $('#mock-source').hidden = !runtime.defaults?.mock_available;
+  $('#disconnect-source').disabled = source.mode === 'idle';
+  const error = runtime.error || runtime.recording?.error || '';
+  $('#telemetry-error').hidden = !error;
+  $('#telemetry-error').textContent = error;
+}
+
+function renderRecording() {
+  const recording = runtime.recording || {};
+  if (recording.active) {
+    const megabytes = (Number(recording.current_bytes || 0) / 1024 / 1024).toFixed(1);
+    $('#recording-status').textContent = `录制中 · ${megabytes} MB · 第 ${recording.segment_index || 1} 段`;
+  } else if (recording.stopped) {
+    $('#recording-status').textContent = `已停止 · ${recording.frames || 0} 帧`;
+  } else {
+    $('#recording-status').textContent = '未录制';
+  }
+  const mode = runtime.source?.mode;
+  $('#recording-start').disabled = !['live', 'mock'].includes(mode) || Boolean(recording.active);
+  $('#recording-stop').disabled = !recording.active;
+}
+
+function renderReplayTransport() {
+  const replay = runtime.replay || { active: false };
+  const active = Boolean(replay.active);
+  $('#transport-empty').hidden = active;
+  $('#transport-body').hidden = !active;
+  $('#replay-exit').disabled = !active;
+  if (!active) {
+    $('#replay-filename').textContent = '未载入';
+    replayStageSignature = '';
+    return;
+  }
+
+  $('#replay-filename').textContent = replay.name || '录制';
+  const frameCount = Math.max(1, Number(replay.frame_count || 1));
+  const position = Math.max(0, Math.min(frameCount - 1, Number(replay.position || 0)));
+  const progress = $('#replay-progress');
+  progress.max = String(frameCount - 1);
+  if (!progress.matches(':active')) progress.value = String(position);
+  if (!scrubTimer) {
+    $('#replay-time').textContent = `${formatClock(replay.position_ms)} / ${formatClock(replay.duration_ms)}`;
+  }
+  $('#replay-toggle').textContent = replay.playing ? '暂停' : replay.state === 'ended' ? '重播' : '播放';
+  const speed = $('#replay-speed');
+  if (document.activeElement !== speed) speed.value = String(replay.speed || 1);
+  $('#replay-frame-info').textContent = `第 ${position + 1} / ${frameCount} 帧`;
+
+  const stages = Array.isArray(replay.stages) ? replay.stages : [];
+  const signature = JSON.stringify(stages.map((stage) => [stage.index, stage.label]));
+  const stageSelect = $('#replay-stage');
+  if (signature !== replayStageSignature) {
+    replayStageSignature = signature;
+    stageSelect.replaceChildren();
+    if (!stages.length) {
+      const option = document.createElement('option');
+      option.value = '';
+      option.textContent = '这个文件没有可跳转阶段';
+      stageSelect.append(option);
+      stageSelect.disabled = true;
+    } else {
+      stages.forEach((stage, index) => {
+        const option = document.createElement('option');
+        option.value = String(index);
+        option.textContent = `${formatClock(stage.offset_ms)} · ${stage.label}`;
+        stageSelect.append(option);
+      });
+      stageSelect.disabled = false;
+    }
+  }
+  if (stages.length) {
+    let activeStage = 0;
+    stages.forEach((stage, index) => {
+      if (Number(stage.index) <= position) activeStage = index;
+    });
+    if (document.activeElement !== stageSelect) stageSelect.value = String(activeStage);
+    $('#replay-prev-stage').disabled = !stages.some((stage) => Number(stage.index) < position);
+    $('#replay-next-stage').disabled = !stages.some((stage) => Number(stage.index) > position);
+    $('#replay-stage-info').textContent = `阶段 ${activeStage + 1} / ${stages.length}`;
+  } else {
+    $('#replay-prev-stage').disabled = true;
+    $('#replay-next-stage').disabled = true;
+    $('#replay-stage-info').textContent = '阶段 0 / 0';
+  }
+}
+
+function renderDisplayLink() {
+  const port = Number(runtime.defaults?.display_port) || 21919;
+  const host = location.hostname || '127.0.0.1';
+  const url = `${location.protocol}//${host}:${port}/`;
+  $('#display-link').href = url;
+  $('#display-endpoint').textContent = `飞船页面 · ${host}:${port}`;
+}
+
+function render() {
+  renderConnection();
+  renderRecording();
+  renderReplayTransport();
+  renderDisplayLink();
+}
+
+async function refreshRecordings(preferredPath = '') {
+  const select = $('#replay-file-select');
+  const previous = select.value;
+  const wanted = preferredPath || previous;
+  try {
+    const data = await postJson('/api/recordings', {
+      directory: $('#record-directory').value.trim(),
+    });
+    select.replaceChildren();
+    if (!data.files?.length) {
+      const option = document.createElement('option');
+      option.value = '';
+      option.textContent = '目录中没有录制文件';
+      select.append(option);
+    } else {
+      data.files.forEach((file) => {
+        const option = document.createElement('option');
+        option.value = file.path;
+        const megabytes = Math.max(0, Number(file.size_bytes || 0) / 1024 / 1024);
+        option.textContent = `${file.name} · ${megabytes.toFixed(1)} MB`;
+        select.append(option);
+      });
+      if (wanted && data.files.some((file) => file.path === wanted)) select.value = wanted;
+    }
+  } catch (error) {
+    const option = document.createElement('option');
+    option.value = '';
+    option.textContent = error.message || '读取录制目录失败';
+    select.replaceChildren(option);
+    showFeedback(option.textContent);
+  }
+  $('#replay-load').disabled = !select.value;
+}
+
+function uploadRecording(file, directory, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const query = new URLSearchParams({
+      directory,
+      filename: file.name,
+    });
+    xhr.open('POST', `/api/recordings/upload?${query}`);
+    xhr.responseType = 'json';
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    xhr.upload.addEventListener('progress', (event) => {
+      if (event.lengthComputable) onProgress(event.loaded / event.total);
+    });
+    xhr.addEventListener('load', () => {
+      const data = xhr.response || {};
+      if (xhr.status >= 200 && xhr.status < 300 && data.ok !== false) {
+        resolve(data);
+      } else {
+        reject(new Error(data.error || `上传失败 (${xhr.status})`));
+      }
+    });
+    xhr.addEventListener('error', () => reject(new Error('上传失败，请检查控制面连接')));
+    xhr.addEventListener('abort', () => reject(new Error('上传已取消')));
+    xhr.send(file);
+  });
+}
+
+function stepStage(direction) {
+  const replay = runtime.replay || {};
+  const stages = Array.isArray(replay.stages) ? replay.stages : [];
+  const position = Number(replay.position || 0);
+  const target = direction < 0
+    ? [...stages].reverse().find((stage) => Number(stage.index) < position)
+    : stages.find((stage) => Number(stage.index) > position);
+  if (!target) return;
+  postJson('/api/replay', { action: 'seek_stage', index: stages.indexOf(target) })
+    .catch((error) => showFeedback(error.message));
+}
+
+function bindControls() {
+  $('#live-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const input = $('#passphrase-input');
+    if (!input.value.trim()) {
+      showFeedback('请输入游戏遥测口令');
+      return;
+    }
+    try {
+      await postJson('/api/source/live', { passphrase: input.value });
+      input.value = '';
+      showFeedback('正在连接实时遥测');
+    } catch (error) {
+      showFeedback(error.message);
+    }
+  });
+  $('#mock-source').addEventListener('click', () => {
+    postJson('/api/source/mock')
+      .then(() => showFeedback('已切换到模拟遥测'))
+      .catch((error) => showFeedback(error.message));
+  });
+  $('#disconnect-source').addEventListener('click', () => {
+    postJson('/api/source/disconnect')
+      .then(() => showFeedback('遥测源已断开'))
+      .catch((error) => showFeedback(error.message));
+  });
+  $('#recording-start').addEventListener('click', async () => {
+    try {
+      await postJson('/api/recordings/start', {
+        directory: $('#record-directory').value.trim(),
+        name: $('#record-name').value.trim(),
+        segment_mb: Number($('#record-segment').value),
+      });
+      showFeedback('录制已开始');
+    } catch (error) {
+      showFeedback(error.message);
+    }
+  });
+  $('#recording-stop').addEventListener('click', async () => {
+    try {
+      await postJson('/api/recordings/stop');
+      await refreshRecordings();
+      showFeedback('录制已停止');
+    } catch (error) {
+      showFeedback(error.message);
+    }
+  });
+  $('#refresh-recordings').addEventListener('click', () => refreshRecordings());
+  $('#record-directory').addEventListener('change', () => refreshRecordings());
+  const uploadInput = $('#replay-upload-input');
+  const uploadButton = $('#replay-upload');
+  uploadButton.addEventListener('click', () => uploadInput.click());
+  uploadInput.addEventListener('change', async () => {
+    const files = Array.from(uploadInput.files || []);
+    uploadInput.value = '';
+    if (!files.length) return;
+    const invalid = files.find((file) => !file.name.toLowerCase().endsWith('.jsonl'));
+    if (invalid) {
+      showFeedback(`只能上传 .jsonl 文件：${invalid.name}`);
+      return;
+    }
+    const oversized = files.find((file) => file.size === 0 || file.size > MAX_UPLOAD_BYTES);
+    if (oversized) {
+      showFeedback(`${oversized.name} 是空文件或超过 128 MB`);
+      return;
+    }
+    const directory = $('#record-directory').value.trim();
+    let uploaded = 0;
+    let lastUploadedPath = '';
+    uploadButton.disabled = true;
+    try {
+      for (let index = 0; index < files.length; index += 1) {
+        const file = files[index];
+        uploadButton.textContent = `上传中 ${index + 1}/${files.length}`;
+        const result = await uploadRecording(file, directory, (ratio) => {
+          showFeedback(`正在上传 ${file.name} · ${Math.round(ratio * 100)}%`);
+        });
+        uploaded += 1;
+        lastUploadedPath = result.file?.path || '';
+      }
+      await refreshRecordings(lastUploadedPath);
+      showFeedback(`已上传 ${uploaded} 个录制文件`);
+    } catch (error) {
+      if (uploaded > 0) await refreshRecordings(lastUploadedPath);
+      showFeedback(error.message || String(error));
+    } finally {
+      uploadButton.disabled = false;
+      uploadButton.textContent = '上传文件';
+    }
+  });
+  $('#replay-file-select').addEventListener('change', (event) => {
+    $('#replay-load').disabled = !event.target.value;
+  });
+  $('#replay-load').addEventListener('click', async () => {
+    const path = $('#replay-file-select').value;
+    if (!path) return;
+    try {
+      await postJson('/api/replay', { action: 'load', path, speed: 1 });
+      showFeedback('录制已载入');
+    } catch (error) {
+      showFeedback(error.message);
+    }
+  });
+  $('#replay-exit').addEventListener('click', () => {
+    postJson('/api/replay', { action: 'stop' })
+      .then(() => showFeedback('已退出回放'))
+      .catch((error) => showFeedback(error.message));
+  });
+  $('#replay-toggle').addEventListener('click', () => {
+    postJson('/api/replay', {
+      action: runtime.replay?.playing ? 'pause' : 'play',
+    }).catch((error) => showFeedback(error.message));
+  });
+  $('#replay-speed').addEventListener('change', (event) => {
+    postJson('/api/replay', { action: 'speed', speed: Number(event.target.value) })
+      .catch((error) => showFeedback(error.message));
+  });
+  const progress = $('#replay-progress');
+  progress.addEventListener('input', () => {
+    const replay = runtime.replay || {};
+    const max = Math.max(1, Number(replay.frame_count || 1) - 1);
+    const positionMs = (Number(progress.value) / max) * Number(replay.duration_ms || 0);
+    $('#replay-time').textContent = `${formatClock(positionMs)} / ${formatClock(replay.duration_ms)}`;
+    $('#replay-frame-info').textContent = `第 ${Number(progress.value) + 1} / ${Number(replay.frame_count || 1)} 帧`;
+    if (scrubTimer) clearTimeout(scrubTimer);
+    scrubTimer = setTimeout(() => { scrubTimer = null; }, 250);
+  });
+  progress.addEventListener('change', () => {
+    if (scrubTimer) clearTimeout(scrubTimer);
+    scrubTimer = setTimeout(() => { scrubTimer = null; }, 180);
+    postJson('/api/replay', { action: 'seek_frame', index: Number(progress.value) })
+      .catch((error) => showFeedback(error.message));
+  });
+  $('#replay-stage').addEventListener('change', (event) => {
+    if (event.target.value === '') return;
+    postJson('/api/replay', { action: 'seek_stage', index: Number(event.target.value) })
+      .catch((error) => showFeedback(error.message));
+  });
+  $('#replay-prev-stage').addEventListener('click', () => stepStage(-1));
+  $('#replay-next-stage').addEventListener('click', () => stepStage(1));
+}
+
+function connectEvents() {
+  const events = new EventSource('/events');
+  events.addEventListener('runtime', (event) => {
+    try {
+      runtime = JSON.parse(event.data);
+      render();
+    } catch (error) {
+      console.warn('Invalid runtime event', error);
+    }
+  });
+  events.onerror = () => showFeedback('控制面连接中断，正在重连');
+}
+
+async function initialize() {
+  bindControls();
+  try {
+    const response = await fetch('/api/session');
+    if (!response.ok) throw new Error(`控制面不可用 (${response.status})`);
+    const session = await response.json();
+    runtime = isObject(session.runtime) ? session.runtime : runtime;
+    const defaults = runtime.defaults || {};
+    $('#record-directory').value = defaults.record_directory || 'recordings';
+    $('#record-name').value = defaultRecordingName();
+    $('#record-segment').value = String(defaults.segment_mb || 64);
+    render();
+    connectEvents();
+    await refreshRecordings();
+  } catch (error) {
+    showFeedback(error.message || String(error));
+    render();
+  }
+}
+
+window.addEventListener('beforeunload', () => {
+  if (scrubTimer) clearTimeout(scrubTimer);
+});
+
+initialize();
