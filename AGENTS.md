@@ -7,6 +7,7 @@
 - `src/`、`boards/`、`platformio.ini`：ESP32-S3 星际公民触摸控制面板。先读根目录 `README.md`。
 - `simulator/`：共用固件 UI 的桌面模拟器。遵循该目录的 `AGENTS.md`。
 - `scminer-local/`：矿物导航台，独立的纯静态网站/PWA。先读该目录的 `README.md` 和 `AGENTS.md`。
+- `sc-hub/`：官方遥测采集、本机控制面、录制回放、SC Pad 终端服务及飞船/步行展示页。先读该目录的 `README.md`。
 - `tools/`：静态站点数据处理与图形生成工具。遵循该目录的 `AGENTS.md`。
 - `erkul-calculator-zh.user.js`：独立的 Erkul 浏览器翻译脚本，不是矿物站点资源。
 

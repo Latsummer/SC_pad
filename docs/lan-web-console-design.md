@@ -1,6 +1,6 @@
 # 局域网 Web 控制台数据设计记录
 
-当前 `web/` 已完成独立的静态视觉原型，飞船页与步行页的最终布局仍在设计。这份记录基于本机真机录制 `live2.decoded.jsonl` 中确认过的事实，共 36,182 帧，约 31.7 分钟。录制文件不提交到仓库。
+当前 `sc-hub/web/` 已完成独立的静态视觉原型，飞船页与步行页的最终布局仍在设计。这份记录基于本机真机录制 `live2.decoded.jsonl` 中确认过的事实，共 36,182 帧，约 31.7 分钟。录制文件不提交到仓库。
 
 ## 已确认的页面规则
 
@@ -42,7 +42,7 @@
 - 面板和模块使用细密拉丝纹、倒角高光、暗部内阴影和嵌入式角部紧固件；不再使用三角形标题标记或三角警示灯。
 - 动效集中在连接呼吸、告警闪烁、控制反馈与量子状态光效，普通按钮不添加无意义动画。
 - 标题和数字采用 `Barlow Condensed` 与 `IBM Plex Mono` 的组合，中文正文继续使用 `Noto Sans SC`。
-- RSI 徽标使用 Star Citizen 游戏资源中提取的 SVG 矢量版本，文件位于 `web/assets/rsi-logo.svg`。主题覆盖样式独立放在 `web/themes/rsi.css`，后续 Aegis、MISC、Gatac、Argo 等厂商主题按相同方式增加，避免污染基础布局。
+- RSI 徽标使用 Star Citizen 游戏资源中提取的 SVG 矢量版本，文件位于 `sc-hub/web/assets/rsi-logo.svg`。主题覆盖样式独立放在 `sc-hub/web/themes/rsi.css`，后续 Aegis、MISC、Gatac、Argo 等厂商主题按相同方式增加，避免污染基础布局。
 
 ### 护盾随动
 
@@ -128,7 +128,7 @@
 
 ## 相关实现
 
-- 网页原型见 `web/`。
-- 遥测解码字段见 `tools/telemetry-capture/src/telemetry.rs`。
-- 本地状态与动作桥接见 `tools/telemetry-capture/src/terminal.rs`。
-- 当前 SSE 接口与控制端服务见 `tools/telemetry-capture/src/server.rs`。
+- 展示页见 `sc-hub/web/`。
+- 遥测解码字段见 `sc-hub/src/telemetry.rs`。
+- 本地状态与动作桥接见 `sc-hub/src/terminal.rs`。
+- 当前 SSE 接口与控制端服务见 `sc-hub/src/server.rs`。

@@ -14,19 +14,19 @@ use tokio::{
     time::timeout,
 };
 
-const OBSERVER_INDEX_HTML: &str = include_str!("../web/index.html");
-const OBSERVER_APP_JS: &str = include_str!("../web/app.js");
-const OBSERVER_STYLES_CSS: &str = include_str!("../web/styles.css");
+const OBSERVER_INDEX_HTML: &str = include_str!("../observer/index.html");
+const OBSERVER_APP_JS: &str = include_str!("../observer/app.js");
+const OBSERVER_STYLES_CSS: &str = include_str!("../observer/styles.css");
 const CONTROL_INDEX_HTML: &str = include_str!("../control/index.html");
 const CONTROL_APP_JS: &str = include_str!("../control/app.js");
 const CONTROL_STYLES_CSS: &str = include_str!("../control/styles.css");
-const RSI_INDEX_HTML: &str = include_str!("../../../web/index.html");
-const RSI_APP_JS: &str = include_str!("../../../web/app.js");
-const RSI_STYLES_CSS: &str = include_str!("../../../web/styles.css");
-const RSI_THEME_CSS: &str = include_str!("../../../web/themes/rsi.css");
-const RSI_LOGO_SVG: &str = include_str!("../../../web/assets/rsi-logo.svg");
-const RSI_THREE_CORE_JS: &str = include_str!("../../../web/vendor/three.core.js");
-const RSI_THREE_MODULE_JS: &str = include_str!("../../../web/vendor/three.module.min.js");
+const RSI_INDEX_HTML: &str = include_str!("../web/index.html");
+const RSI_APP_JS: &str = include_str!("../web/app.js");
+const RSI_STYLES_CSS: &str = include_str!("../web/styles.css");
+const RSI_THEME_CSS: &str = include_str!("../web/themes/rsi.css");
+const RSI_LOGO_SVG: &str = include_str!("../web/assets/rsi-logo.svg");
+const RSI_THREE_CORE_JS: &str = include_str!("../web/vendor/three.core.js");
+const RSI_THREE_MODULE_JS: &str = include_str!("../web/vendor/three.module.min.js");
 const CSP: &str = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; img-src 'self' data:";
 const MAX_REQUEST_BODY: usize = 64 * 1024;
 const MAX_UPLOAD_BODY: usize = 128 * 1024 * 1024;

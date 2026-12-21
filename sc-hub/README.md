@@ -5,13 +5,13 @@
 在仓库根目录执行以下命令即可在 macOS 上启动官方模拟服务并录制。按 Ctrl+C 停止，已写入的行可直接读取。
 
 ```sh
-cargo run --locked --manifest-path tools/telemetry-capture/Cargo.toml -- --mock > tools/telemetry-capture/mock.jsonl
+cargo run --locked --manifest-path sc-hub/Cargo.toml -- --mock > sc-hub/mock.jsonl
 ```
 
 在 Windows 游戏机上开启 Game Telemetry，将游戏设置里的口令设为 `SC_TELEMETRY_PASSPHRASE` 环境变量，再在同一环境的命令提示符中执行以下命令。采集器会连接本机 `127.0.0.1:2942`。遥测流断开时会结束采集，可重新运行开始下一次录制。
 
 ```bat
-cargo run --locked --manifest-path tools\telemetry-capture\Cargo.toml > tools\telemetry-capture\live.jsonl
+cargo run --locked --manifest-path sc-hub\Cargo.toml > sc-hub\live.jsonl
 ```
 
 每行记录一帧，包含接收时间、序号、生命体征和飞行状态摘要。未提供的区段或可选字段为 `null`。起落架和 VTOL 使用官方 Protobuf 枚举编号。完整的已解码消息重新编码为 Protobuf，保存在 `protobuf_base64`，可用同版本 SDK 解读其他字段。采集文件会包含游戏数据，口令只用于认证。
@@ -21,13 +21,13 @@ cargo run --locked --manifest-path tools\telemetry-capture\Cargo.toml > tools\te
 在 macOS 上用官方模拟数据启动本地页面：
 
 ```sh
-cargo run --locked --manifest-path tools/telemetry-capture/Cargo.toml -- --mock --ui
+cargo run --locked --manifest-path sc-hub/Cargo.toml -- --mock --ui
 ```
 
 在 Windows 游戏机上启动实时遥测和页面：
 
 ```bat
-cargo run --locked --manifest-path tools\telemetry-capture\Cargo.toml -- --ui
+cargo run --locked --manifest-path sc-hub\Cargo.toml -- --ui
 ```
 
 启动后有两个互相隔离的页面入口：
@@ -48,7 +48,7 @@ cargo run --locked --manifest-path tools\telemetry-capture\Cargo.toml -- --ui
 也可以在启动时指定初始录制文件，或通过 `--record-dir DIR`、`--record-segment-mb 50..80` 设置控制面的默认值：
 
 ```bat
-cargo run --locked --manifest-path tools\telemetry-capture\Cargo.toml -- --ui --record tools\telemetry-capture\live.jsonl
+cargo run --locked --manifest-path sc-hub\Cargo.toml -- --ui --record sc-hub\live.jsonl
 ```
 
 浏览器不能直接读取本机任意路径，所以控制面的“录制回放”提供“上传文件”按钮：一次可选择一个或多个原始 `.jsonl` 分段，上传到当前“保存目录”，完成后自动刷新并选中文件。单个上传文件上限 128 MB，目录中已有同名文件时会拒绝覆盖。需要上传的是采集器生成的原始录制（例如 `live2.jsonl`），不是展开后的 `live2.decoded.jsonl`。
@@ -60,7 +60,7 @@ cargo run --locked --manifest-path tools\telemetry-capture\Cargo.toml -- --ui --
 桌面模拟器使用本地 TCP 终端协议。启动官方模拟遥测，并同时开放 TCP 服务：
 
 ```bash
-cargo run --locked --manifest-path tools/telemetry-capture/Cargo.toml -- --mock --terminal
+cargo run --locked --manifest-path sc-hub/Cargo.toml -- --mock --terminal
 ```
 
 接真实游戏时去掉 `--mock`，并设置游戏内遥测口令 `SC_TELEMETRY_PASSPHRASE`。终端服务默认监听 `127.0.0.1:3950`，可用 `--terminal-port PORT` 修改，只会接收本机回环连接。
@@ -68,7 +68,7 @@ cargo run --locked --manifest-path tools/telemetry-capture/Cargo.toml -- --mock 
 真机终端通过板载原生 USB 的 CDC 串口使用同一套帧协议，默认 `921600` 波特率：
 
 ```bash
-cargo run --locked --manifest-path tools/telemetry-capture/Cargo.toml -- --mock --terminal-serial /dev/cu.usbserial-XXXX
+cargo run --locked --manifest-path sc-hub/Cargo.toml -- --mock --terminal-serial /dev/cu.usbserial-XXXX
 ```
 
 Windows 下把端口写成原生 USB 复合设备枚举出的 `COMx` 实际值。`--terminal-serial PORT` 可单独使用，也可与 `--terminal` 同时开启；`--terminal-baud RATE` 可改串口速率。串口拔出或设备重启时控制端会重新打开端口，设备超过 1.5 秒没有收到状态帧会回到 `OFFLINE`。

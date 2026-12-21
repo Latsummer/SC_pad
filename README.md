@@ -57,14 +57,14 @@ pio run --target upload --upload-port COM实际端口
 先用官方模拟遥测验证真机屏幕、触摸和串口往返（Windows 示例，端口按实际修改）：
 
 ```powershell
-cargo run --locked --manifest-path tools\telemetry-capture\Cargo.toml -- --mock --terminal-serial COM8
+cargo run --locked --manifest-path sc-hub\Cargo.toml -- --mock --terminal-serial COM8
 ```
 
 设备启动时显示 `OFFLINE`，收到控制端状态后变为 `MOCK DATA`。`--mock` 只有官方模拟字段，飞船状态很多会显示 `--`，用于确认文字、布局、触摸和链路。接真实游戏时设置 `SC_TELEMETRY_PASSPHRASE` 后去掉 `--mock`：
 
 ```powershell
 $env:SC_TELEMETRY_PASSPHRASE = "游戏里显示的口令"
-cargo run --locked --manifest-path tools\telemetry-capture\Cargo.toml -- --terminal-serial COM8
+cargo run --locked --manifest-path sc-hub\Cargo.toml -- --terminal-serial COM8
 ```
 
 连接成功后设备显示 `LIVE`。macOS 把 `COM8` 换成 `/dev/cu.*`，控制端默认使用 `921600`，可用 `--terminal-baud RATE` 修改。
@@ -104,6 +104,7 @@ src/sc_pad_native_hid.*       同一原生 USB 设备上的 HID 按键（导弹�
 src/sc_pad_ui.cpp             旧版界面（当前固件未调用）
 src/sc_pad_font_source_*.c    精简中文字体
 simulator/                    Windows/macOS 桌面模拟器
+sc-hub/                       遥测采集、控制面、回放与飞船/步行展示页
 platformio.ini                PlatformIO 构建配置
 ```
 

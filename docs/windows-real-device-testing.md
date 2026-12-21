@@ -96,7 +96,7 @@ pio run --target upload --upload-port COM实际端口
 先运行控制端测试：
 
 ```powershell
-cargo test --locked --manifest-path tools\telemetry-capture\Cargo.toml
+cargo test --locked --manifest-path sc-hub\Cargo.toml
 ```
 
 预期 18 项测试全部通过。
@@ -104,7 +104,7 @@ cargo test --locked --manifest-path tools\telemetry-capture\Cargo.toml
 再用官方模拟遥测驱动真机：
 
 ```powershell
-cargo run --locked --manifest-path tools\telemetry-capture\Cargo.toml -- --mock --terminal-serial COM8
+cargo run --locked --manifest-path sc-hub\Cargo.toml -- --mock --terminal-serial COM8
 ```
 
 控制端应输出：
@@ -131,14 +131,14 @@ PowerShell 设置口令并启动控制端：
 
 ```powershell
 $env:SC_TELEMETRY_PASSPHRASE = "游戏里显示的口令"
-cargo run --locked --manifest-path tools\telemetry-capture\Cargo.toml -- --terminal-serial COM8
+cargo run --locked --manifest-path sc-hub\Cargo.toml -- --terminal-serial COM8
 ```
 
 如果使用命令提示符：
 
 ```bat
 set "SC_TELEMETRY_PASSPHRASE=游戏里显示的口令"
-cargo run --locked --manifest-path tools\telemetry-capture\Cargo.toml -- --terminal-serial COM8
+cargo run --locked --manifest-path sc-hub\Cargo.toml -- --terminal-serial COM8
 ```
 
 游戏内开启遥测并进入飞船驾驶座后，设备顶部应显示 `LIVE`。
@@ -188,8 +188,8 @@ cargo run --locked --manifest-path tools\telemetry-capture\Cargo.toml -- --termi
 | `src/sc_pad_terminal_protocol.*` | 状态帧、动作帧、CRC 和 TLV 编解码 |
 | `src/sc_pad_terminal_transport.*` | ESP32 侧原生 USB CDC 收发、重同步、断线超时 |
 | `src/sc_pad_native_hid.*` | ESP32 同一原生 USB 设备上的 HID：导弹 `Ctrl+G`、巡航 `左 Alt+C`、量子长按 `B` |
-| `tools/telemetry-capture/src/terminal.rs` | 控制端 TCP 与串口终端服务、状态编码、动作映射 |
-| `tools/telemetry-capture/src/main.rs` | `--terminal`、`--terminal-serial`、`--terminal-baud` 入口 |
+| `sc-hub/src/terminal.rs` | 控制端 TCP 与串口终端服务、状态编码、动作映射 |
+| `sc-hub/src/main.rs` | `--terminal`、`--terminal-serial`、`--terminal-baud` 入口 |
 | `simulator/` | Windows/macOS 桌面预览和 TCP 联调 |
 
 ## 提交要求
@@ -198,7 +198,7 @@ Windows 上完成修改后，按仓库 `AGENTS.md` 执行：
 
 ```powershell
 pio run
-cargo test --locked --manifest-path tools\telemetry-capture\Cargo.toml
+cargo test --locked --manifest-path sc-hub\Cargo.toml
 git diff --check
 ```
 

@@ -136,9 +136,9 @@ fn parse_args() -> Result<Option<Cli>, Box<dyn Error>> {
             "--help" | "-h" => {
                 println!(
                     "Usage:\n  \
-                     sc-pad-telemetry-capture [--mock]\n  \
-                     sc-pad-telemetry-capture [--mock] (--ui | --terminal) [--control-port PORT] [--display-port PORT] [--terminal-port PORT] [--terminal-serial PORT] [--terminal-baud RATE] [--record FILE] [--record-dir DIR] [--record-segment-mb 50..80]\n\n\
-                     sc-pad-telemetry-capture --decode-record FILE\n\n\
+                     sc-hub [--mock]\n  \
+                     sc-hub [--mock] (--ui | --terminal) [--control-port PORT] [--display-port PORT] [--terminal-port PORT] [--terminal-serial PORT] [--terminal-baud RATE] [--record FILE] [--record-dir DIR] [--record-segment-mb 50..80]\n\n\
+                     sc-hub --decode-record FILE\n\n\
                      Without --ui, JSONL frames are written to stdout.\n\
                      With --ui, the local control plane listens on 127.0.0.1:21818 and the RSI page listens on 0.0.0.0:21919 by default.\n\
                      With --terminal, the SC Pad terminal protocol listens on 127.0.0.1:PORT (default 3950).\n\

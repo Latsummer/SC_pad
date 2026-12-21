@@ -47,7 +47,7 @@ SC_PAD_SIM_DEMO=1 bash simulator/run.sh
 联调控制端时，先在一个终端启动遥测与动作服务：
 
 ```bash
-cargo run --locked --manifest-path tools/telemetry-capture/Cargo.toml -- --mock --terminal
+cargo run --locked --manifest-path sc-hub/Cargo.toml -- --mock --terminal
 ```
 
 再在另一个终端正常运行模拟器：
