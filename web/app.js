@@ -1,39 +1,65 @@
 import * as THREE from './vendor/three.module.min.js';
 
-const alerts = [
-  ['电源', 'nominal'],
-  ['武器', 'minor'],
-  ['推进', 'nominal'],
-  ['护盾', 'nominal'],
-  ['冷却', 'off'],
-  ['量子', 'off'],
-  ['雷达', 'nominal'],
-  ['近距', 'major'],
-  ['命中', 'off'],
-  ['导弹', 'nominal'],
+const ALERT_DEFINITIONS = [
+  { key: 'power', name: '电源' },
+  { key: 'weapons', name: '武器' },
+  { key: 'engines', name: '推进' },
+  { key: 'shields', name: '护盾' },
+  { key: 'coolers', name: '冷却' },
+  { key: 'quantum', name: '量子' },
+  { key: 'radar', name: '雷达' },
+  { key: 'proximity', name: '近距' },
+  { key: 'hit', name: '命中' },
+  { key: 'missile', name: '导弹' },
 ];
 
-const powers = ['总电源', '护盾', '引擎', '武器'];
-const actions = [
-  ['起落架', 'GEAR', 'DEPLOYED'],
-  ['灯光', 'LIGHTS', 'ON'],
-  ['舱门', 'DOOR', 'CLOSED'],
-  ['量子', 'QUANTUM', 'IDLE'],
-  ['导弹', 'MISSILE', 'OFF'],
-  ['采矿 / 打捞', 'MINING / SALVAGE', 'OFF'],
+const POWER_DEFINITIONS = [
+  { key: 'powerplants', label: '总电源', group: 'primary', initial: true },
+  { key: 'shield_generators', label: '护盾', group: 'primary', initial: true },
+  { key: 'engines', label: '引擎', group: 'primary', initial: true },
+  { key: 'weapons', label: '武器', group: 'primary', initial: true },
+  { key: 'coolers', label: '冷却', group: 'secondary', initial: false },
+  { key: 'life_support', label: '生保', group: 'secondary', initial: true },
+  { key: 'gravity_generators', label: '重力', group: 'secondary', initial: true },
+  { key: 'sensors', label: '传感器', group: 'secondary', initial: true },
+  { key: 'shield_emitters', label: '发射器', group: 'secondary', initial: true },
 ];
 
-document.querySelector('#alert-grid').innerHTML = alerts
-  .map(([name, status]) => `<button class="alert ${status}">${name}</button>`)
-  .join('');
+const CONTROL_VALUE_IDS = {
+  gear: 'gear-value',
+  doors: 'door-value',
+  lights: 'lights-value',
+  coupled: 'coupled-value',
+  cruise: 'cruise-value',
+  missile: 'missile-value',
+  extraction: 'extraction-value',
+  atc: 'atc-value',
+};
 
-document.querySelector('#power-grid').innerHTML = powers
-  .map((name) => `<div class="power-tile"><b>${name}</b><span class="led"></span></div>`)
-  .join('');
+const INITIAL_CONTROLS = {
+  gear: true,
+  doors: false,
+  lights: true,
+  coupled: true,
+  cruise: false,
+  missile: false,
+  extraction: false,
+};
 
-document.querySelector('#actions').innerHTML = actions
-  .map(([name, english, value]) => `<button class="action"><b>${name}</b><small>${english}</small><strong>${value}</strong></button>`)
-  .join('');
+const dashboardState = {
+  damaged: false,
+  controls: { ...INITIAL_CONTROLS },
+  powers: Object.fromEntries(
+    POWER_DEFINITIONS.map(({ key, initial }) => [key, initial]),
+  ),
+  hydrogenFuel: 0.99,
+  quantumFuel: 1,
+  atcState: 'idle',
+  controlTimers: new Map(),
+  quantumPhase: 'idle',
+  quantumProgress: 0,
+  quantumFrame: null,
+};
 
 const SHIELD_EXPONENT = 4.2;
 const SHIELD_OUTER_RADIUS = 1.72;
@@ -810,6 +836,13 @@ function createShieldScene() {
     const height = Math.max(1, host.clientHeight);
     shieldRenderer.setSize(width, height, false);
     shieldCamera.aspect = width / height;
+    const halfFov = THREE.MathUtils.degToRad(shieldCamera.fov / 2);
+    const widthFittedDistance =
+      3.2 / (Math.tan(halfFov) * shieldCamera.aspect);
+    const cameraDistance = Math.max(10.57, widthFittedDistance);
+    const distanceScale = cameraDistance / 10.57;
+    shieldCamera.position.set(0, 0.88 * distanceScale, cameraDistance);
+    shieldCamera.lookAt(0, 0, 0);
     shieldCamera.updateProjectionMatrix();
     requestShieldRender();
   };
@@ -1062,18 +1095,346 @@ function render() {
   renderHealth(healthDisplayState);
 }
 
-document.querySelector('#simulate').onclick = () => {
+function getAlertStatuses() {
+  const powerplants = dashboardState.powers.powerplants;
+  const shieldMinimum = Math.min(
+    state.front,
+    state.right,
+    state.back,
+    state.left,
+  );
+  let shieldStatus = 'nominal';
+  if (!dashboardState.powers.shield_generators || shieldMinimum < 0.58) {
+    shieldStatus = 'major';
+  } else if (shieldMinimum < 0.88) {
+    shieldStatus = 'minor';
+  }
+
+  return {
+    power: powerplants ? 'nominal' : 'major',
+    weapons: dashboardState.powers.weapons
+      ? (dashboardState.damaged ? 'major' : 'minor')
+      : 'off',
+    engines: dashboardState.powers.engines ? 'nominal' : 'off',
+    shields: shieldStatus,
+    coolers: dashboardState.powers.coolers ? 'nominal' : 'off',
+    quantum: dashboardState.quantumPhase === 'idle' ? 'off' : 'nominal',
+    radar: dashboardState.powers.sensors ? 'nominal' : 'off',
+    proximity: 'major',
+    hit: dashboardState.damaged ? 'major' : 'off',
+    missile: dashboardState.controls.missile ? 'nominal' : 'off',
+  };
+}
+
+function renderAlerts() {
+  const grid = document.querySelector('#alert-grid');
+  const statuses = getAlertStatuses();
+  grid.innerHTML = ALERT_DEFINITIONS.map(({ key, name }) => (
+    `<div class="annunciator ${statuses[key]}${statuses[key] === 'major' ? ' flashing' : ''}">` +
+      '<span class="annunciator-dot"></span>' +
+      `<span>${name}</span>` +
+    '</div>'
+  )).join('');
+
+  const statusList = Object.values(statuses);
+  const activeCount = statusList.filter((status) => (
+    status === 'minor' || status === 'major'
+  )).length;
+  const summary = document.querySelector('#alert-summary');
+  summary.textContent = activeCount ? `${activeCount} 项告警` : '全部正常';
+  summary.classList.toggle('is-clear', activeCount === 0);
+  summary.classList.toggle('is-major', statusList.includes('major'));
+}
+
+function initializePowerControls() {
+  const primaryHost = document.querySelector('#power-primary');
+  const secondaryHost = document.querySelector('#power-secondary');
+  POWER_DEFINITIONS.forEach(({ key, label, group }) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.power = key;
+    button.className = group === 'primary' ? 'power-toggle' : 'power-mini';
+    if (group === 'primary') {
+      button.innerHTML =
+        '<i class="slot-led"></i>' +
+        `<span>${label}</span>` +
+        '<b></b>';
+      primaryHost.append(button);
+    } else {
+      button.innerHTML = `<i></i><span>${label}</span>`;
+      secondaryHost.append(button);
+    }
+    button.addEventListener('click', () => {
+      dashboardState.powers[key] = !dashboardState.powers[key];
+      renderPower();
+      renderAlerts();
+    });
+  });
+}
+
+function renderPower() {
+  document.querySelectorAll('[data-power]').forEach((button) => {
+    const enabled = dashboardState.powers[button.dataset.power];
+    button.classList.toggle('is-on', enabled);
+    const stateLabel = button.querySelector('b');
+    if (stateLabel) stateLabel.textContent = enabled ? '开启' : '关闭';
+  });
+}
+
+function getQuantumText() {
+  if (dashboardState.quantumPhase === 'aligning') {
+    return {
+      state: '校准中',
+      destination: '正在同步量子坐标',
+      hint: '再次点击取消',
+    };
+  }
+  if (dashboardState.quantumPhase === 'ready') {
+    return {
+      state: '就绪',
+      destination: '量子跳跃准备完成',
+      hint: '再次点击取消',
+    };
+  }
+  return {
+    state: '待机',
+    destination: '未选择目的地',
+    hint: '点击模拟',
+  };
+}
+
+function renderQuantum() {
+  const card = document.querySelector('#quantum-control');
+  const text = getQuantumText();
+  const progress = dashboardState.quantumPhase === 'ready'
+    ? 1
+    : dashboardState.quantumProgress;
+  card.classList.toggle('is-aligning', dashboardState.quantumPhase === 'aligning');
+  card.classList.toggle('is-ready', dashboardState.quantumPhase === 'ready');
+  document.querySelector('#quantum-state').textContent = text.state;
+  document.querySelector('#quantum-destination').textContent = text.destination;
+  document.querySelector('.quantum-hint').textContent = text.hint;
+  document.querySelector('#quantum-spool').textContent = `${Math.round(progress * 100)}%`;
+  document.querySelector('#quantum-progress-bar').style.width = `${progress * 100}%`;
+}
+
+function cancelQuantumAlignment() {
+  if (dashboardState.quantumFrame !== null) {
+    cancelAnimationFrame(dashboardState.quantumFrame);
+    dashboardState.quantumFrame = null;
+  }
+  dashboardState.quantumPhase = 'idle';
+  dashboardState.quantumProgress = 0;
+  renderQuantum();
+  renderAlerts();
+  updateTopMetrics();
+}
+
+function startQuantumAlignment() {
+  dashboardState.quantumPhase = 'aligning';
+  dashboardState.quantumProgress = 0;
+  renderQuantum();
+  renderAlerts();
+  updateTopMetrics();
+  const startedAt = performance.now();
+  const duration = reduceMotion ? 20 : 2200;
+
+  const step = (now) => {
+    const progress = clamp((now - startedAt) / duration, 0, 1);
+    dashboardState.quantumProgress = progress;
+    renderQuantum();
+    if (progress < 1) {
+      dashboardState.quantumFrame = requestAnimationFrame(step);
+      return;
+    }
+    dashboardState.quantumFrame = null;
+    dashboardState.quantumPhase = 'ready';
+    renderQuantum();
+    renderAlerts();
+    updateTopMetrics();
+  };
+  dashboardState.quantumFrame = requestAnimationFrame(step);
+}
+
+function getControlVisual(key) {
+  const on = dashboardState.controls[key];
+  if (key === 'gear') {
+    return { active: on, label: on ? '已展开 · 已着陆' : '已收起 · 飞行' };
+  }
+  if (key === 'doors') {
+    return { active: on, label: on ? '已打开 · 未锁定' : '已关闭 · 已锁定' };
+  }
+  if (key === 'lights') {
+    return { active: on, label: on ? '已开启' : '已关闭' };
+  }
+  if (key === 'coupled') {
+    return { active: on, label: on ? '已开启' : '已关闭' };
+  }
+  if (key === 'cruise') {
+    return { active: on, label: on ? '已开启' : '已关闭' };
+  }
+  if (key === 'missile') {
+    return { active: on, label: on ? '已开启' : '已关闭' };
+  }
+  if (key === 'extraction') {
+    return { active: on, label: on ? '已开启' : '已关闭' };
+  }
+  return {
+    active: dashboardState.atcState === 'responded',
+    busy: dashboardState.atcState === 'sending',
+    label: dashboardState.atcState === 'sending'
+      ? '请求已发送…'
+      : dashboardState.atcState === 'responded'
+        ? '空管已响应'
+        : '发送空管请求',
+  };
+}
+
+function renderControls() {
+  document.querySelectorAll('[data-control]').forEach((card) => {
+    const key = card.dataset.control;
+    const visual = getControlVisual(key);
+    card.classList.toggle('is-active', Boolean(visual.active));
+    card.classList.toggle('is-busy', Boolean(visual.busy));
+    const label = document.querySelector(`#${CONTROL_VALUE_IDS[key]}`);
+    if (label) label.textContent = visual.label;
+  });
+}
+
+function scheduleControlFinish(key, callback, delay = 620) {
+  const previous = dashboardState.controlTimers.get(key);
+  if (previous) clearTimeout(previous);
+  const timer = setTimeout(() => {
+    dashboardState.controlTimers.delete(key);
+    if (callback) callback();
+    renderControls();
+    renderAlerts();
+    updateTopMetrics();
+  }, reduceMotion ? 20 : delay);
+  dashboardState.controlTimers.set(key, timer);
+}
+
+function handleControlAction(key) {
+  if (key === 'atc') {
+    if (dashboardState.atcState === 'sending') return;
+    dashboardState.atcState = 'sending';
+    renderControls();
+    scheduleControlFinish('atc', () => {
+      dashboardState.atcState = 'responded';
+    }, 900);
+    return;
+  }
+
+  if (key === 'gear' || key === 'doors') {
+    const card = document.querySelector(`[data-control="${key}"]`);
+    if (card.classList.contains('is-busy')) return;
+    const busyLabel = key === 'gear'
+      ? (dashboardState.controls.gear ? '收起中…' : '展开中…')
+      : (dashboardState.controls.doors ? '关闭中…' : '打开中…');
+    const label = document.querySelector(`#${CONTROL_VALUE_IDS[key]}`);
+    card.classList.add('is-busy');
+    label.textContent = busyLabel;
+    dashboardState.controls[key] = !dashboardState.controls[key];
+    scheduleControlFinish(key);
+    return;
+  }
+
+  dashboardState.controls[key] = !dashboardState.controls[key];
+  renderControls();
+  renderAlerts();
+  updateTopMetrics();
+}
+
+function renderFuels() {
+  const hydrogen = clamp(dashboardState.hydrogenFuel, 0, 1);
+  const quantum = clamp(dashboardState.quantumFuel, 0, 1);
+  document.querySelector('#hydrogen-fuel-value').textContent = `${Math.round(hydrogen * 100)}%`;
+  document.querySelector('#hydrogen-fuel-bar').style.width = `${hydrogen * 100}%`;
+  document.querySelector('#quantum-fuel-value').textContent = `${Math.round(quantum * 100)}%`;
+  document.querySelector('#quantum-fuel-bar').style.width = `${quantum * 100}%`;
+}
+
+function updateTopMetrics() {
+  let operatorMode = '战斗模式';
+  if (dashboardState.quantumPhase !== 'idle') {
+    operatorMode = '量子模式';
+  } else if (dashboardState.controls.missile) {
+    operatorMode = '导弹模式';
+  } else if (dashboardState.controls.cruise) {
+    operatorMode = '巡航模式';
+  }
+  document.querySelector('#operator-mode').textContent = operatorMode;
+  document.querySelector('#master-mode').textContent = 'SCM';
+  document.querySelector('#speed').textContent = '184';
+}
+
+function renderDashboard() {
+  renderAlerts();
+  renderPower();
+  renderQuantum();
+  renderControls();
+  renderFuels();
+  updateTopMetrics();
+}
+
+function resetDemo() {
+  state.front = 1;
+  state.right = 1;
+  state.back = 1;
+  state.left = 1;
+  state.hull = 1;
+  dashboardState.damaged = false;
+  dashboardState.controls = { ...INITIAL_CONTROLS };
+  dashboardState.powers = Object.fromEntries(
+    POWER_DEFINITIONS.map(({ key, initial }) => [key, initial]),
+  );
+  dashboardState.hydrogenFuel = 0.99;
+  dashboardState.quantumFuel = 1;
+  dashboardState.atcState = 'idle';
+  dashboardState.controlTimers.forEach((timer) => clearTimeout(timer));
+  dashboardState.controlTimers.clear();
+  cancelQuantumAlignment();
+  render();
+  renderDashboard();
+}
+
+function simulateDamage() {
   state.front = 0.68;
   state.right = 0.42;
   state.hull = 0.8;
-  document.querySelector('#alert-count').textContent = '3 ACTIVE';
+  dashboardState.damaged = true;
+  dashboardState.hydrogenFuel = 0.93;
+  dashboardState.quantumFuel = 0.84;
   render();
-};
+  renderDashboard();
+}
 
+function initializeDashboard() {
+  initializePowerControls();
+  document.querySelector('#quantum-control').addEventListener('click', () => {
+    if (dashboardState.quantumPhase === 'idle') {
+      startQuantumAlignment();
+    } else {
+      cancelQuantumAlignment();
+    }
+  });
+  document.querySelectorAll('[data-control]').forEach((card) => {
+    card.addEventListener('click', () => handleControlAction(card.dataset.control));
+  });
+  document.querySelector('#reset-demo').addEventListener('click', resetDemo);
+  document.querySelector('#simulate-damage').addEventListener('click', simulateDamage);
+  renderDashboard();
+}
+
+function updateClock() {
+  document.querySelector('#clock').textContent =
+    new Date().toLocaleTimeString('zh-CN', { hour12: false });
+}
+
+initializeDashboard();
 createShieldScene();
 render();
+updateClock();
 window.updateShieldDynamics = updateShieldDynamics;
 
-setInterval(() => {
-  document.querySelector('#clock').textContent = new Date().toLocaleTimeString('zh-CN', { hour12: false });
-}, 1000);
+setInterval(updateClock, 1000);
