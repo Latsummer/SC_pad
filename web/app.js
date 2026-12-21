@@ -8,8 +8,8 @@ const ALERT_DEFINITIONS = [
   { key: 'coolers', name: '冷却' },
   { key: 'quantum', name: '量子' },
   { key: 'radar', name: '雷达' },
-  { key: 'proximity', name: '近距' },
-  { key: 'hit', name: '命中' },
+  { key: 'proximity', name: '碰撞' },
+  { key: 'hit', name: '受击' },
   { key: 'missile', name: '导弹' },
 ];
 
@@ -18,37 +18,48 @@ const POWER_DEFINITIONS = [
   { key: 'shield_generators', label: '护盾', group: 'primary', initial: true },
   { key: 'engines', label: '引擎', group: 'primary', initial: true },
   { key: 'weapons', label: '武器', group: 'primary', initial: true },
-  { key: 'coolers', label: '冷却', group: 'secondary', initial: false },
-  { key: 'life_support', label: '生保', group: 'secondary', initial: true },
-  { key: 'gravity_generators', label: '重力', group: 'secondary', initial: true },
-  { key: 'sensors', label: '传感器', group: 'secondary', initial: true },
-  { key: 'shield_emitters', label: '发射器', group: 'secondary', initial: true },
+  { key: 'coolers', label: '冷却', group: 'secondary', initial: false, readonly: true },
+  { key: 'life_support', label: '生保', group: 'secondary', initial: true, readonly: true },
+  { key: 'gravity_generators', label: '重力', group: 'secondary', initial: true, readonly: true },
+  { key: 'sensors', label: '传感器', group: 'secondary', initial: true, readonly: true },
+  { key: 'shield_emitters', label: '发射器', group: 'secondary', initial: true, readonly: true },
 ];
-
-const CONTROL_VALUE_IDS = {
-  gear: 'gear-value',
-  doors: 'door-value',
-  lights: 'lights-value',
-  coupled: 'coupled-value',
-  cruise: 'cruise-value',
-  missile: 'missile-value',
-  extraction: 'extraction-value',
-  atc: 'atc-value',
-};
 
 const INITIAL_CONTROLS = {
   gear: true,
   doors: false,
-  lights: true,
+  'door-lock': true,
   coupled: true,
+  lights: true,
+  'light-amp': false,
   cruise: false,
-  missile: false,
-  extraction: false,
+};
+
+const INITIAL_FLIGHT = {
+  speed: 184,
+  radarAltitude: 24.8,
+  verticalSpeed: 4.6,
+  gLoad: 1.2,
+  heading: 359,
+};
+
+const GEAR_DOOR_TRANSITION_TIMEOUT_MS = 15000;
+const QUANTUM_PHASE_DURATIONS = {
+  spooling: 6500,
+  calibration: 8600,
+  traveling: 6500,
+  cooling: 6500,
+};
+const QUANTUM_ROUTE = {
+  destination: '新巴贝奇',
+  etaSeconds: 42,
+  distanceMeters: 1840000,
 };
 
 const dashboardState = {
   damaged: false,
   controls: { ...INITIAL_CONTROLS },
+  operatorMode: 'combat',
   powers: Object.fromEntries(
     POWER_DEFINITIONS.map(({ key, initial }) => [key, initial]),
   ),
@@ -56,9 +67,58 @@ const dashboardState = {
   quantumFuel: 1,
   atcState: 'idle',
   controlTimers: new Map(),
-  quantumPhase: 'idle',
-  quantumProgress: 0,
+  controlPending: new Map(),
+  quantumThermalPhase: 'off',
+  quantumThermalProgress: 0,
+  quantumThermalStartedAt: 0,
+  quantumCalibrationActive: false,
+  quantumCalibrationProgress: 0,
+  quantumCalibrationStartedAt: 0,
+  quantumAfterCooldown: 'spooling',
   quantumFrame: null,
+  flight: { ...INITIAL_FLIGHT },
+};
+
+const WALK_DEMO_CONTRACT = {
+  title: '回收被窃取的数据',
+  giver: 'Covalex 物流',
+  objective: '将回收的货物运送至区域 18 的交货终端',
+  completed: 3,
+  total: 5,
+  remainingSeconds: 754,
+};
+
+const walkState = {
+  occupancy: 'ship',
+  manualView: null,
+  view: 'ship',
+  locomotion: 'ON_FOOT',
+  playerName: 'LeozoeL',
+  vitals: {
+    health: 1,
+    oxygen: 1,
+    hunger: 0.92,
+    thirst: 1,
+    bodyTemperature: 36.5,
+    heartRate: 61,
+  },
+  environment: {
+    temperature: 21,
+    gravity: 1,
+    pressure: 1,
+    radiation: 0,
+    breathable: true,
+  },
+  location: {
+    path: '尼克斯星系 / 尼克斯',
+    name: '斯坦顿星门',
+    english: 'STANTON GATEWAY',
+  },
+  jurisdiction: 'UEE',
+  armisticeZone: false,
+  uecBalance: 19329820,
+  contract: { ...WALK_DEMO_CONTRACT },
+  contractTracked: true,
 };
 
 const SHIELD_EXPONENT = 4.2;
@@ -633,7 +693,7 @@ function createDirectionTitle(title) {
   return createCanvasLabelMesh({
     text: title,
     font: '600 72px "Noto Sans SC", sans-serif',
-    drawColor: '#8fa7b3',
+    drawColor: '#aaa394',
     planeWidth: 0.86,
     planeHeight: 0.23,
     canvasWidth: 384,
@@ -673,7 +733,7 @@ function createShieldHealthLabels() {
   const hullTitle = createCanvasLabelMesh({
     text: '船体',
     font: '600 72px "Noto Sans SC", sans-serif',
-    drawColor: '#8fa7b3',
+    drawColor: '#aaa394',
     planeWidth: 0.86,
     planeHeight: 0.23,
     canvasWidth: 384,
@@ -791,7 +851,9 @@ function createShieldScene() {
     return;
   }
   shieldRenderer.setClearColor(0x000000, 0);
-  shieldRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  shieldRenderer.setPixelRatio(
+    Math.min(3, Math.max(window.devicePixelRatio || 1, 2)),
+  );
   shieldRenderer.outputColorSpace = THREE.SRGBColorSpace;
   shieldRenderer.toneMapping = THREE.NoToneMapping;
 
@@ -834,6 +896,9 @@ function createShieldScene() {
   const resize = () => {
     const width = Math.max(1, host.clientWidth);
     const height = Math.max(1, host.clientHeight);
+    shieldRenderer.setPixelRatio(
+      Math.min(3, Math.max(window.devicePixelRatio || 1, 2)),
+    );
     shieldRenderer.setSize(width, height, false);
     shieldCamera.aspect = width / height;
     const halfFov = THREE.MathUtils.degToRad(shieldCamera.fov / 2);
@@ -1118,11 +1183,11 @@ function getAlertStatuses() {
     engines: dashboardState.powers.engines ? 'nominal' : 'off',
     shields: shieldStatus,
     coolers: dashboardState.powers.coolers ? 'nominal' : 'off',
-    quantum: dashboardState.quantumPhase === 'idle' ? 'off' : 'nominal',
+    quantum: dashboardState.quantumThermalPhase === 'off' ? 'off' : 'nominal',
     radar: dashboardState.powers.sensors ? 'nominal' : 'off',
     proximity: 'major',
     hit: dashboardState.damaged ? 'major' : 'off',
-    missile: dashboardState.controls.missile ? 'nominal' : 'off',
+    missile: dashboardState.operatorMode === 'missile' ? 'nominal' : 'off',
   };
 }
 
@@ -1131,7 +1196,6 @@ function renderAlerts() {
   const statuses = getAlertStatuses();
   grid.innerHTML = ALERT_DEFINITIONS.map(({ key, name }) => (
     `<div class="annunciator ${statuses[key]}${statuses[key] === 'major' ? ' flashing' : ''}">` +
-      '<span class="annunciator-dot"></span>' +
       `<span>${name}</span>` +
     '</div>'
   )).join('');
@@ -1149,26 +1213,25 @@ function renderAlerts() {
 function initializePowerControls() {
   const primaryHost = document.querySelector('#power-primary');
   const secondaryHost = document.querySelector('#power-secondary');
-  POWER_DEFINITIONS.forEach(({ key, label, group }) => {
+  POWER_DEFINITIONS.forEach(({ key, label, group, readonly = false }) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.power = key;
     button.className = group === 'primary' ? 'power-toggle' : 'power-mini';
-    if (group === 'primary') {
-      button.innerHTML =
-        '<i class="slot-led"></i>' +
-        `<span>${label}</span>` +
-        '<b></b>';
-      primaryHost.append(button);
-    } else {
-      button.innerHTML = `<i></i><span>${label}</span>`;
-      secondaryHost.append(button);
+    button.innerHTML = `<span>${label}</span>`;
+    button.disabled = readonly;
+    if (readonly) {
+      button.classList.add('is-readonly');
+      button.title = '仅显示状态';
     }
-    button.addEventListener('click', () => {
-      dashboardState.powers[key] = !dashboardState.powers[key];
-      renderPower();
-      renderAlerts();
-    });
+    (group === 'primary' ? primaryHost : secondaryHost).append(button);
+    if (!readonly) {
+      button.addEventListener('click', () => {
+        dashboardState.powers[key] = !dashboardState.powers[key];
+        renderPower();
+        renderAlerts();
+      });
+    }
   });
 }
 
@@ -1176,117 +1239,268 @@ function renderPower() {
   document.querySelectorAll('[data-power]').forEach((button) => {
     const enabled = dashboardState.powers[button.dataset.power];
     button.classList.toggle('is-on', enabled);
-    const stateLabel = button.querySelector('b');
-    if (stateLabel) stateLabel.textContent = enabled ? '开启' : '关闭';
+    button.setAttribute('aria-pressed', String(enabled));
   });
 }
 
-function getQuantumText() {
-  if (dashboardState.quantumPhase === 'aligning') {
-    return {
-      state: '校准中',
-      destination: '正在同步量子坐标',
-      hint: '再次点击取消',
-    };
-  }
-  if (dashboardState.quantumPhase === 'ready') {
-    return {
-      state: '就绪',
-      destination: '量子跳跃准备完成',
-      hint: '再次点击取消',
-    };
-  }
-  return {
-    state: '待机',
-    destination: '未选择目的地',
-    hint: '点击模拟',
-  };
+function formatQuantumEta(seconds) {
+  const totalSeconds = Math.max(0, Math.ceil(seconds));
+  const minutes = Math.floor(totalSeconds / 60);
+  return `${String(minutes).padStart(2, '0')}:${String(totalSeconds % 60).padStart(2, '0')}`;
+}
+
+function formatQuantumDistance(meters) {
+  if (meters >= 1000000) return `${(meters / 1000000).toFixed(2)} Mm`;
+  if (meters >= 10000) return `${Math.round(meters / 1000)} km`;
+  if (meters >= 1000) return `${(meters / 1000).toFixed(1)} km`;
+  return `${Math.max(0, Math.round(meters))} m`;
+}
+
+function getQuantumDuration(kind) {
+  return reduceMotion ? 20 : QUANTUM_PHASE_DURATIONS[kind];
+}
+
+function isQuantumReady() {
+  return (
+    dashboardState.quantumThermalPhase === 'spooled' &&
+    !dashboardState.quantumCalibrationActive &&
+    dashboardState.quantumCalibrationProgress >= 1
+  );
 }
 
 function renderQuantum() {
   const card = document.querySelector('#quantum-control');
-  const text = getQuantumText();
-  const progress = dashboardState.quantumPhase === 'ready'
-    ? 1
-    : dashboardState.quantumProgress;
-  card.classList.toggle('is-aligning', dashboardState.quantumPhase === 'aligning');
-  card.classList.toggle('is-ready', dashboardState.quantumPhase === 'ready');
-  document.querySelector('#quantum-state').textContent = text.state;
-  document.querySelector('#quantum-destination').textContent = text.destination;
-  document.querySelector('.quantum-hint').textContent = text.hint;
-  document.querySelector('#quantum-spool').textContent = `${Math.round(progress * 100)}%`;
-  document.querySelector('#quantum-progress-bar').style.width = `${progress * 100}%`;
+  const modeToggle = document.querySelector('#quantum-mode-toggle');
+  const startButton = document.querySelector('#quantum-start');
+  const thermalPhase = dashboardState.quantumThermalPhase;
+  const thermalProgress = dashboardState.quantumThermalProgress;
+  const calibrationProgress = dashboardState.quantumCalibrationProgress;
+  const calibrating = dashboardState.quantumCalibrationActive;
+  const calibrationComplete =
+    calibrationProgress >= 1 && thermalPhase !== 'off';
+  const ready = isQuantumReady();
+  const visualPhase = ready ? 'ready' : thermalPhase;
+
+  ['off', 'spooling', 'spooled', 'traveling', 'cooling', 'ready'].forEach((name) => {
+    card.classList.toggle(`is-${name}`, visualPhase === name);
+  });
+  card.classList.toggle('is-calibrating', calibrating);
+  card.classList.toggle('is-calibrated', calibrationComplete);
+  card.dataset.phase = visualPhase;
+  card.dataset.calibration = calibrating
+    ? 'calibrating'
+    : calibrationComplete
+      ? 'calibrated'
+      : 'idle';
+
+  let fill = 0;
+  if (thermalPhase === 'spooling') fill = thermalProgress * 100;
+  if (thermalPhase === 'spooled') fill = 100;
+  card.style.setProperty('--quantum-fill', `${fill}%`);
+  card.style.setProperty(
+    '--quantum-calibration-sweep',
+    `${calibrationProgress * 100}%`,
+  );
+  card.style.setProperty(
+    '--quantum-fade',
+    `${thermalPhase === 'cooling' ? 1 - thermalProgress : 0}`,
+  );
+
+  let travelProgress = 1;
+  if (thermalPhase === 'traveling') travelProgress = 1 - thermalProgress;
+  if (thermalPhase === 'cooling') travelProgress = 0;
+  document.querySelector('#quantum-destination').textContent = QUANTUM_ROUTE.destination;
+  document.querySelector('#quantum-eta').textContent =
+    formatQuantumEta(QUANTUM_ROUTE.etaSeconds * travelProgress);
+  document.querySelector('#quantum-distance').textContent =
+    formatQuantumDistance(QUANTUM_ROUTE.distanceMeters * travelProgress);
+
+  modeToggle.disabled = false;
+  modeToggle.setAttribute('aria-pressed', String(thermalPhase !== 'off'));
+  modeToggle.setAttribute(
+    'aria-label',
+    thermalPhase === 'off' ? '量子航行' : '关闭量子模式',
+  );
+
+  const showFlightAction = ready || thermalPhase === 'traveling';
+  const cancelTravel = thermalPhase === 'traveling';
+  startButton.disabled = !showFlightAction;
+  startButton.tabIndex = showFlightAction ? 0 : -1;
+  startButton.setAttribute('aria-hidden', String(!showFlightAction));
+  startButton.textContent = cancelTravel ? '取消' : '启动';
+  startButton.setAttribute(
+    'aria-label',
+    cancelTravel ? '取消量子航行' : '启动量子航行',
+  );
 }
 
-function cancelQuantumAlignment() {
+function startThermalPhase(phase, startedAt = performance.now()) {
+  dashboardState.quantumThermalPhase = phase;
+  dashboardState.quantumThermalProgress = 0;
+  dashboardState.quantumThermalStartedAt = startedAt;
+}
+
+function startCalibrationPhase(startedAt = performance.now()) {
+  dashboardState.quantumCalibrationActive = true;
+  dashboardState.quantumCalibrationProgress = 0;
+  dashboardState.quantumCalibrationStartedAt = startedAt;
+}
+
+function ensureQuantumFrame() {
+  if (dashboardState.quantumFrame === null) {
+    dashboardState.quantumFrame = requestAnimationFrame(stepQuantum);
+  }
+}
+
+function stopQuantumFrame() {
   if (dashboardState.quantumFrame !== null) {
     cancelAnimationFrame(dashboardState.quantumFrame);
     dashboardState.quantumFrame = null;
   }
-  dashboardState.quantumPhase = 'idle';
-  dashboardState.quantumProgress = 0;
+}
+
+function cancelQuantumSequence() {
+  stopQuantumFrame();
+  dashboardState.quantumThermalPhase = 'off';
+  dashboardState.quantumThermalProgress = 0;
+  dashboardState.quantumThermalStartedAt = 0;
+  dashboardState.quantumCalibrationActive = false;
+  dashboardState.quantumCalibrationProgress = 0;
+  dashboardState.quantumCalibrationStartedAt = 0;
   renderQuantum();
   renderAlerts();
   updateTopMetrics();
 }
 
-function startQuantumAlignment() {
-  dashboardState.quantumPhase = 'aligning';
-  dashboardState.quantumProgress = 0;
+function enableQuantumMode() {
+  const now = performance.now();
+  startThermalPhase('spooling', now);
+  startCalibrationPhase(now);
   renderQuantum();
   renderAlerts();
   updateTopMetrics();
-  const startedAt = performance.now();
-  const duration = reduceMotion ? 20 : 2200;
+  ensureQuantumFrame();
+}
 
-  const step = (now) => {
-    const progress = clamp((now - startedAt) / duration, 0, 1);
-    dashboardState.quantumProgress = progress;
-    renderQuantum();
-    if (progress < 1) {
-      dashboardState.quantumFrame = requestAnimationFrame(step);
-      return;
+function startQuantumTravel() {
+  if (!isQuantumReady()) return;
+  stopQuantumFrame();
+  startThermalPhase('traveling');
+  renderQuantum();
+  renderAlerts();
+  updateTopMetrics();
+  ensureQuantumFrame();
+}
+
+function cancelQuantumTravel() {
+  if (dashboardState.quantumThermalPhase !== 'traveling') return;
+  stopQuantumFrame();
+  startThermalPhase('spooled');
+  dashboardState.quantumThermalProgress = 1;
+  renderQuantum();
+  renderAlerts();
+  updateTopMetrics();
+}
+
+function beginQuantumCooling(now) {
+  startThermalPhase('cooling', now);
+  startCalibrationPhase(now);
+}
+
+function finishQuantumCooling(now) {
+  if (dashboardState.quantumAfterCooldown === 'spooling') {
+    startThermalPhase('spooling', now);
+  } else if (dashboardState.quantumAfterCooldown === 'ready') {
+    startThermalPhase('spooled', now);
+    dashboardState.quantumThermalProgress = 1;
+    dashboardState.quantumCalibrationActive = false;
+    dashboardState.quantumCalibrationProgress = 1;
+  } else {
+    cancelQuantumSequence();
+  }
+}
+
+function stepQuantum(now) {
+  const thermalStartedAt = dashboardState.quantumThermalStartedAt;
+
+  if (dashboardState.quantumThermalPhase === 'spooling') {
+    const progress = clamp(
+      (now - thermalStartedAt) / getQuantumDuration('spooling'),
+      0,
+      1,
+    );
+    dashboardState.quantumThermalProgress = progress;
+    if (progress >= 1) {
+      dashboardState.quantumThermalPhase = 'spooled';
+      dashboardState.quantumThermalProgress = 1;
     }
+  } else if (dashboardState.quantumThermalPhase === 'traveling') {
+    const progress = clamp(
+      (now - thermalStartedAt) / getQuantumDuration('traveling'),
+      0,
+      1,
+    );
+    dashboardState.quantumThermalProgress = progress;
+    if (progress >= 1) beginQuantumCooling(now);
+  } else if (dashboardState.quantumThermalPhase === 'cooling') {
+    const progress = clamp(
+      (now - thermalStartedAt) / getQuantumDuration('cooling'),
+      0,
+      1,
+    );
+    dashboardState.quantumThermalProgress = progress;
+    if (progress >= 1) finishQuantumCooling(now);
+  }
+
+  if (dashboardState.quantumCalibrationActive) {
+    const progress = clamp(
+      (now - dashboardState.quantumCalibrationStartedAt) /
+        getQuantumDuration('calibration'),
+      0,
+      1,
+    );
+    dashboardState.quantumCalibrationProgress = progress;
+    if (progress >= 1) {
+      dashboardState.quantumCalibrationActive = false;
+      dashboardState.quantumCalibrationProgress = 1;
+    }
+  }
+
+  renderQuantum();
+  const keepRunning =
+    ['spooling', 'traveling', 'cooling'].includes(
+      dashboardState.quantumThermalPhase,
+    ) || dashboardState.quantumCalibrationActive;
+  if (keepRunning) {
+    dashboardState.quantumFrame = requestAnimationFrame(stepQuantum);
+  } else {
     dashboardState.quantumFrame = null;
-    dashboardState.quantumPhase = 'ready';
-    renderQuantum();
-    renderAlerts();
-    updateTopMetrics();
-  };
-  dashboardState.quantumFrame = requestAnimationFrame(step);
+  }
 }
 
 function getControlVisual(key) {
-  const on = dashboardState.controls[key];
-  if (key === 'gear') {
-    return { active: on, label: on ? '已展开 · 已着陆' : '已收起 · 飞行' };
+  if (key === 'gear' || key === 'doors') {
+    return {
+      active: Boolean(dashboardState.controls[key]),
+      busy: dashboardState.controlPending.has(key),
+    };
   }
-  if (key === 'doors') {
-    return { active: on, label: on ? '已打开 · 未锁定' : '已关闭 · 已锁定' };
-  }
-  if (key === 'lights') {
-    return { active: on, label: on ? '已开启' : '已关闭' };
-  }
-  if (key === 'coupled') {
-    return { active: on, label: on ? '已开启' : '已关闭' };
-  }
-  if (key === 'cruise') {
-    return { active: on, label: on ? '已开启' : '已关闭' };
+  if (key === 'lights' || key === 'coupled') {
+    return { active: Boolean(dashboardState.controls[key]) };
   }
   if (key === 'missile') {
-    return { active: on, label: on ? '已开启' : '已关闭' };
+    return { active: dashboardState.operatorMode === 'missile' };
+  }
+  if (key === 'scan') {
+    return { active: dashboardState.operatorMode === 'scanning' };
   }
   if (key === 'extraction') {
-    return { active: on, label: on ? '已开启' : '已关闭' };
+    const mode = dashboardState.operatorMode;
+    return { active: mode === 'mining' || mode === 'salvage' };
   }
   return {
     active: dashboardState.atcState === 'responded',
     busy: dashboardState.atcState === 'sending',
-    label: dashboardState.atcState === 'sending'
-      ? '请求已发送…'
-      : dashboardState.atcState === 'responded'
-        ? '空管已响应'
-        : '发送空管请求',
   };
 }
 
@@ -1296,9 +1510,36 @@ function renderControls() {
     const visual = getControlVisual(key);
     card.classList.toggle('is-active', Boolean(visual.active));
     card.classList.toggle('is-busy', Boolean(visual.busy));
-    const label = document.querySelector(`#${CONTROL_VALUE_IDS[key]}`);
-    if (label) label.textContent = visual.label;
+    if (visual.busy) {
+      card.setAttribute('aria-busy', 'true');
+    } else {
+      card.removeAttribute('aria-busy');
+    }
   });
+
+  const lockToggle = document.querySelector('[data-lock-toggle]');
+  if (lockToggle) {
+    const locked = Boolean(dashboardState.controls['door-lock']);
+    lockToggle.classList.toggle('is-locked', locked);
+    lockToggle.setAttribute('aria-pressed', String(locked));
+  }
+
+  const lightAmpToggle = document.querySelector('[data-light-amp-toggle]');
+  if (lightAmpToggle) {
+    const enabled = Boolean(dashboardState.controls['light-amp']);
+    lightAmpToggle.classList.toggle('is-on', enabled);
+    lightAmpToggle.setAttribute('aria-checked', String(enabled));
+  }
+
+  const cruiseToggle = document.querySelector('[data-cruise-toggle]');
+  if (cruiseToggle) {
+    const coupled = Boolean(dashboardState.controls.coupled);
+    const enabled = coupled && Boolean(dashboardState.controls.cruise);
+    cruiseToggle.classList.toggle('is-on', enabled);
+    cruiseToggle.disabled = !coupled;
+    cruiseToggle.setAttribute('aria-checked', String(enabled));
+    cruiseToggle.setAttribute('aria-disabled', String(!coupled));
+  }
 }
 
 function scheduleControlFinish(key, callback, delay = 620) {
@@ -1326,20 +1567,40 @@ function handleControlAction(key) {
   }
 
   if (key === 'gear' || key === 'doors') {
-    const card = document.querySelector(`[data-control="${key}"]`);
-    if (card.classList.contains('is-busy')) return;
-    const busyLabel = key === 'gear'
-      ? (dashboardState.controls.gear ? '收起中…' : '展开中…')
-      : (dashboardState.controls.doors ? '关闭中…' : '打开中…');
-    const label = document.querySelector(`#${CONTROL_VALUE_IDS[key]}`);
-    card.classList.add('is-busy');
-    label.textContent = busyLabel;
-    dashboardState.controls[key] = !dashboardState.controls[key];
-    scheduleControlFinish(key);
+    if (dashboardState.controlPending.has(key)) return;
+    dashboardState.controlPending.set(key, !dashboardState.controls[key]);
+    renderControls();
+    scheduleControlFinish(
+      key,
+      () => {
+        dashboardState.controls[key] = dashboardState.controlPending.get(key);
+        dashboardState.controlPending.delete(key);
+      },
+      GEAR_DOOR_TRANSITION_TIMEOUT_MS,
+    );
+    return;
+  }
+
+  if (key === 'missile' || key === 'scan' || key === 'extraction') {
+    const target = key === 'missile' ? 'missile' : key === 'scan' ? 'scanning' : 'mining';
+    if (key === 'extraction' && dashboardState.operatorMode === 'mining') {
+      dashboardState.operatorMode = 'salvage';
+    } else if (key === 'extraction' && dashboardState.operatorMode === 'salvage') {
+      dashboardState.operatorMode = 'combat';
+    } else {
+      dashboardState.operatorMode =
+        dashboardState.operatorMode === target ? 'combat' : target;
+    }
+    renderControls();
+    renderAlerts();
+    updateTopMetrics();
     return;
   }
 
   dashboardState.controls[key] = !dashboardState.controls[key];
+  if (key === 'coupled' && !dashboardState.controls.coupled) {
+    dashboardState.controls.cruise = false;
+  }
   renderControls();
   renderAlerts();
   updateTopMetrics();
@@ -1354,22 +1615,336 @@ function renderFuels() {
   document.querySelector('#quantum-fuel-bar').style.width = `${quantum * 100}%`;
 }
 
-function updateTopMetrics() {
-  let operatorMode = '战斗模式';
-  if (dashboardState.quantumPhase !== 'idle') {
-    operatorMode = '量子模式';
-  } else if (dashboardState.controls.missile) {
-    operatorMode = '导弹模式';
-  } else if (dashboardState.controls.cruise) {
-    operatorMode = '巡航模式';
+function renderFlight() {
+  const { speed, radarAltitude, verticalSpeed, gLoad, heading } = dashboardState.flight;
+  const verticalSign = verticalSpeed >= 0 ? '+' : '−';
+  const roundedHeading = Math.round(heading) % 360;
+  document.querySelector('#speed').textContent = Math.round(speed);
+  document.querySelector('#flight-altitude').textContent = radarAltitude.toFixed(1);
+  document.querySelector('#flight-vsi').textContent =
+    `${verticalSign}${Math.abs(verticalSpeed).toFixed(1)}`;
+  document.querySelector('#flight-g').textContent = gLoad.toFixed(1);
+  document.querySelector('#flight-heading').textContent =
+    String(roundedHeading < 0 ? roundedHeading + 360 : roundedHeading).padStart(3, '0');
+}
+
+function updateFlightDemo() {
+  const time = performance.now() / 1000;
+  const damaged = dashboardState.damaged;
+  const altitudeBase = damaged ? 18.6 : 24.8;
+  const verticalBase = damaged ? -4.2 : 4.6;
+  const gBase = damaged ? 2.5 : 1.2;
+  const headingBase = damaged ? 341 : 359.3;
+  dashboardState.flight = {
+    speed: (damaged ? 142 : 184) + Math.sin(time * 0.3) * 7 + Math.sin(time * 0.11) * 2,
+    radarAltitude: altitudeBase + Math.sin(time * 0.24) * 2.8 + Math.sin(time * 0.09) * 0.8,
+    verticalSpeed: verticalBase + Math.sin(time * 0.48 + 0.4) * 2.2,
+    gLoad: Math.max(0, gBase + Math.sin(time * 0.36 + 1.1) * (damaged ? 0.7 : 0.38)),
+    heading: (headingBase + Math.sin(time * 0.18) * 14 + 360) % 360,
+  };
+  renderFlight();
+}
+
+function renderTopbar() {
+  const title = document.querySelector('#console-title');
+  const subtitle = document.querySelector('#console-subtitle');
+  const metricLabel = document.querySelector('#top-metric-label');
+  const masterMode = document.querySelector('#master-mode');
+
+  if (walkState.view === 'walk') {
+    title.textContent = '个人终端';
+    subtitle.textContent = walkState.playerName;
+    metricLabel.textContent = '行动状态';
+    masterMode.textContent = walkState.locomotion === 'EVA' ? 'EVA' : '步行';
+    document.title = 'SC Pad · RSI 个人终端';
+    return;
   }
-  document.querySelector('#operator-mode').textContent = operatorMode;
-  document.querySelector('#master-mode').textContent = 'SCM';
-  document.querySelector('#speed').textContent = '184';
+
+  const cruiseMode =
+    dashboardState.quantumThermalPhase !== 'off' ||
+    (dashboardState.controls.coupled && dashboardState.controls.cruise);
+  const operatorMode = cruiseMode ? '巡航' : '战斗';
+  const modeElement = document.querySelector('#operator-mode');
+  modeElement.textContent = operatorMode;
+  modeElement.closest('.flight-mode').classList.toggle('is-cruise', cruiseMode);
+  title.textContent = '飞船控制台';
+  subtitle.textContent = '宙斯 Mk II ES';
+  metricLabel.textContent = '主模式';
+  masterMode.textContent = 'SCM';
+  document.title = 'SC Pad · RSI 飞船控制台';
+}
+
+function updateTopMetrics() {
+  renderTopbar();
+}
+
+function setConditionState(element, state) {
+  element.classList.toggle('is-warning', state === 'warning');
+  element.classList.toggle('is-danger', state === 'danger');
+}
+
+function conditionLevel(value, warningBelow, dangerBelow) {
+  if (value < dangerBelow) return 'danger';
+  if (value < warningBelow) return 'warning';
+  return 'normal';
+}
+
+function renderWalkVitals() {
+  const vitals = walkState.vitals;
+  const health = clamp(vitals.health, 0, 1);
+  const oxygen = clamp(vitals.oxygen, 0, 1);
+  const hunger = clamp(vitals.hunger, 0, 1);
+  const thirst = clamp(vitals.thirst, 0, 1);
+  const bodyTemperature = vitals.bodyTemperature;
+  const heartRate = vitals.heartRate;
+  const hungerPercent = Math.round(hunger * 100);
+  const thirstPercent = Math.round(thirst * 100);
+
+  const healthState = conditionLevel(health, 0.6, 0.3);
+  const oxygenState = conditionLevel(oxygen, 0.95, 0.9);
+  const temperatureState =
+    bodyTemperature >= 39.5 || bodyTemperature <= 34
+      ? 'danger'
+      : bodyTemperature >= 38 || bodyTemperature <= 35.5
+        ? 'warning'
+        : 'normal';
+  const heartState =
+    heartRate >= 140 || heartRate <= 40
+      ? 'danger'
+      : heartRate >= 110 || heartRate <= 50
+        ? 'warning'
+        : 'normal';
+  const hungerState = conditionLevel(hunger, 0.2, 0.1);
+  const thirstState = conditionLevel(thirst, 0.2, 0.1);
+  const states = [
+    healthState,
+    oxygenState,
+    temperatureState,
+    heartState,
+    hungerState,
+    thirstState,
+  ];
+  const overallState = states.includes('danger')
+    ? 'danger'
+    : states.includes('warning')
+      ? 'warning'
+      : 'normal';
+
+  const vitalsCard = document.querySelector('.vitals-card');
+  setConditionState(vitalsCard, overallState);
+  setConditionState(document.querySelector('#walk-vitals-summary'), overallState);
+  document.querySelector('#walk-vitals-summary').textContent =
+    overallState === 'danger' ? '体征危急' : overallState === 'warning' ? '需要关注' : '状态良好';
+
+  document.querySelector('#walk-health-value').textContent = Math.round(health * 100);
+  document.querySelector('#walk-health-bar').style.width = `${health * 100}%`;
+  document.querySelector('#walk-oxygen-value').textContent = Math.round(oxygen * 100);
+  document.querySelector('#walk-body-temp-value').textContent = bodyTemperature.toFixed(1);
+  document.querySelector('#walk-heart-rate-value').textContent = Math.round(heartRate);
+
+  setConditionState(document.querySelector('.vital-oxygen'), oxygenState);
+  setConditionState(document.querySelector('.vital-temperature'), temperatureState);
+  setConditionState(document.querySelector('.vital-heart-rate'), heartState);
+
+  document.querySelector('#walk-hunger-value').textContent = `${hungerPercent}%`;
+  document.querySelector('#walk-hunger-bar').style.width = `${hungerPercent}%`;
+  document.querySelector('#walk-thirst-value').textContent = `${thirstPercent}%`;
+  document.querySelector('#walk-thirst-bar').style.width = `${thirstPercent}%`;
+  setConditionState(document.querySelector('#walk-hunger-bar').closest('.vital-supply'), hungerState);
+  setConditionState(document.querySelector('#walk-thirst-bar').closest('.vital-supply'), thirstState);
+}
+
+function renderWalkEnvironment() {
+  const environment = walkState.environment;
+  const isEva = walkState.locomotion === 'EVA';
+  const temperatureMissing =
+    !Number.isFinite(environment.temperature) || environment.temperature <= -270;
+  const pressureHpa = Math.max(0, environment.pressure) * 1013.25;
+  const breathable = Boolean(environment.breathable) && !isEva;
+  const hazardous =
+    isEva ||
+    temperatureMissing ||
+    !breathable ||
+    environment.gravity <= 0.05 ||
+    pressureHpa <= 50;
+
+  const environmentCard = document.querySelector('#walk-environment-card');
+  environmentCard.classList.toggle('is-hazard', hazardous);
+  document.querySelector('#walk-personnel-card').classList.toggle('has-environment-hazard', hazardous);
+  setConditionState(document.querySelector('#walk-environment-summary'), hazardous ? 'danger' : 'normal');
+  document.querySelector('#walk-environment-summary').textContent = hazardous ? '环境危险' : '环境适宜';
+
+  document.querySelector('#walk-external-temp-value').textContent = temperatureMissing
+    ? '—'
+    : Number.isInteger(environment.temperature)
+      ? String(environment.temperature)
+      : environment.temperature.toFixed(1);
+  document.querySelector('#walk-external-temp-unit').textContent = temperatureMissing ? '深空' : '°C';
+  document.querySelector('#walk-gravity-value').textContent = Math.max(0, environment.gravity).toFixed(2);
+  document.querySelector('#walk-breathable-value').textContent = breathable ? '可呼吸' : '不可呼吸';
+  document.querySelector('#walk-pressure-value').textContent = Math.round(pressureHpa);
+  document.querySelector('#walk-radiation-value').textContent = Math.max(0, environment.radiation).toFixed(3);
+}
+
+function formatContractCountdown(totalSeconds) {
+  const seconds = Math.max(0, Math.ceil(totalSeconds));
+  const minutes = Math.floor(seconds / 60);
+  return `${String(minutes).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+function renderWalkContract() {
+  const tracked = walkState.contractTracked && walkState.contract;
+  const card = document.querySelector('#walk-contract-card');
+  const body = document.querySelector('#walk-contract-body');
+  const empty = document.querySelector('#walk-contract-empty');
+  const status = document.querySelector('#walk-contract-status');
+
+  card.classList.toggle('is-empty', !tracked);
+  body.hidden = !tracked;
+  empty.hidden = Boolean(tracked);
+  status.hidden = !tracked;
+  if (!tracked) return;
+
+  const contract = walkState.contract;
+  const completed = Math.max(0, contract.completed);
+  const total = Math.max(0, contract.total);
+  const progress = total > 0 ? clamp(completed / total, 0, 1) : 0;
+  const finished = total > 0 && completed >= total;
+
+  document.querySelector('#walk-contract-title').textContent = contract.title;
+  document.querySelector('#walk-contract-giver').textContent = contract.giver;
+  document.querySelector('#walk-contract-objective').textContent = contract.objective;
+  document.querySelector('#walk-contract-fraction').textContent = `${completed} / ${total}`;
+  document.querySelector('#walk-contract-progress-bar').style.width = `${progress * 100}%`;
+  document.querySelector('#walk-contract-remaining').textContent = formatContractCountdown(
+    contract.remainingSeconds,
+  );
+  status.textContent = finished ? '目标完成' : '进行中';
+}
+
+function renderWalkLocation() {
+  document.querySelector('#walk-jurisdiction-value').textContent =
+    walkState.jurisdiction || '无管辖';
+  document.querySelector('#walk-location-path').textContent = walkState.location.path;
+  document.querySelector('#walk-location-name').textContent = walkState.location.name;
+  document.querySelector('#walk-location-english').textContent = walkState.location.english;
+  document.querySelector('#walk-zone-tag').textContent = walkState.armisticeZone ? '停火区' : '开放区';
+  document.querySelector('#walk-uec-value').textContent =
+    walkState.uecBalance.toLocaleString('en-US');
+}
+
+function renderWalk() {
+  renderWalkVitals();
+  renderWalkEnvironment();
+  renderWalkLocation();
+  renderWalkContract();
+  if (walkState.view === 'walk') renderTopbar();
+}
+
+function renderFooterState() {
+  document.querySelector('#simulate-eva').textContent =
+    walkState.locomotion === 'EVA' ? '恢复环境' : '模拟 EVA';
+  document.querySelector('#toggle-contract-demo').textContent =
+    walkState.contractTracked ? '清除合约' : '模拟合约';
+  document.querySelector('#toggle-occupancy').textContent =
+    walkState.occupancy === 'ship' ? '模拟离船' : '模拟登船';
+}
+
+function renderView() {
+  const automaticView = walkState.occupancy === 'ship' ? 'ship' : 'walk';
+  const view = walkState.manualView || automaticView;
+  walkState.view = view;
+
+  document.querySelectorAll('[data-view-panel]').forEach((panel) => {
+    panel.hidden = panel.dataset.viewPanel !== view;
+  });
+  document.querySelectorAll('[data-view-target]').forEach((button) => {
+    const active = button.dataset.viewTarget === view;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+  document.querySelectorAll('[data-footer-view]').forEach((button) => {
+    button.hidden = button.dataset.footerView !== view;
+  });
+  document.querySelector('#footer-caption').textContent =
+    view === 'walk'
+      ? '模拟数据 · 步行状态与追踪合约'
+      : '模拟数据 · 方向键可测试护盾随动';
+
+  renderTopbar();
+  renderFooterState();
+}
+
+function resetWalkingEnvironment() {
+  Object.assign(walkState.environment, {
+    temperature: 21,
+    gravity: 1,
+    pressure: 1,
+    radiation: 0,
+    breathable: true,
+  });
+}
+
+function setOccupancy(nextOccupancy) {
+  walkState.occupancy = nextOccupancy;
+  walkState.manualView = null;
+  if (nextOccupancy === 'ship') {
+    walkState.locomotion = 'SEATED';
+  } else {
+    walkState.locomotion = 'ON_FOOT';
+    resetWalkingEnvironment();
+  }
+  renderWalk();
+  renderView();
+}
+
+function toggleWalkEva() {
+  if (walkState.locomotion === 'EVA') {
+    walkState.locomotion = 'ON_FOOT';
+    resetWalkingEnvironment();
+  } else {
+    walkState.locomotion = 'EVA';
+    Object.assign(walkState.environment, {
+      temperature: -273.15,
+      gravity: 0,
+      pressure: 0,
+      radiation: 0,
+      breathable: false,
+    });
+  }
+  renderWalk();
+  renderFooterState();
+}
+
+function tickWalkContract() {
+  if (!walkState.contractTracked || !walkState.contract || walkState.contract.remainingSeconds <= 0) {
+    return;
+  }
+  walkState.contract.remainingSeconds -= 1;
+  renderWalkContract();
+}
+
+function initializeWalk() {
+  document.querySelectorAll('[data-view-target]').forEach((button) => {
+    button.addEventListener('click', () => {
+      walkState.manualView = button.dataset.viewTarget;
+      renderView();
+    });
+  });
+  document.querySelector('#toggle-occupancy').addEventListener('click', () => {
+    setOccupancy(walkState.occupancy === 'ship' ? 'walk' : 'ship');
+  });
+  document.querySelector('#simulate-eva').addEventListener('click', toggleWalkEva);
+  document.querySelector('#toggle-contract-demo').addEventListener('click', () => {
+    walkState.contractTracked = !walkState.contractTracked;
+    renderWalkContract();
+    renderFooterState();
+  });
 }
 
 function renderDashboard() {
   renderAlerts();
+  renderFlight();
   renderPower();
   renderQuantum();
   renderControls();
@@ -1385,15 +1960,19 @@ function resetDemo() {
   state.hull = 1;
   dashboardState.damaged = false;
   dashboardState.controls = { ...INITIAL_CONTROLS };
+  dashboardState.operatorMode = 'combat';
   dashboardState.powers = Object.fromEntries(
     POWER_DEFINITIONS.map(({ key, initial }) => [key, initial]),
   );
   dashboardState.hydrogenFuel = 0.99;
   dashboardState.quantumFuel = 1;
+  dashboardState.quantumAfterCooldown = 'spooling';
   dashboardState.atcState = 'idle';
   dashboardState.controlTimers.forEach((timer) => clearTimeout(timer));
   dashboardState.controlTimers.clear();
-  cancelQuantumAlignment();
+  dashboardState.controlPending.clear();
+  dashboardState.flight = { ...INITIAL_FLIGHT };
+  cancelQuantumSequence();
   render();
   renderDashboard();
 }
@@ -1405,21 +1984,44 @@ function simulateDamage() {
   dashboardState.damaged = true;
   dashboardState.hydrogenFuel = 0.93;
   dashboardState.quantumFuel = 0.84;
+  updateFlightDemo();
   render();
   renderDashboard();
 }
 
 function initializeDashboard() {
   initializePowerControls();
-  document.querySelector('#quantum-control').addEventListener('click', () => {
-    if (dashboardState.quantumPhase === 'idle') {
-      startQuantumAlignment();
+  document.querySelector('#quantum-mode-toggle').addEventListener('click', () => {
+    if (dashboardState.quantumThermalPhase === 'off') {
+      enableQuantumMode();
     } else {
-      cancelQuantumAlignment();
+      cancelQuantumSequence();
     }
   });
-  document.querySelectorAll('[data-control]').forEach((card) => {
-    card.addEventListener('click', () => handleControlAction(card.dataset.control));
+  document.querySelector('#quantum-start').addEventListener('click', () => {
+    if (isQuantumReady()) {
+      startQuantumTravel();
+    } else if (dashboardState.quantumThermalPhase === 'traveling') {
+      cancelQuantumTravel();
+    }
+  });
+  document.querySelectorAll('[data-control-action]').forEach((button) => {
+    button.addEventListener('click', () => handleControlAction(button.dataset.controlAction));
+  });
+  document.querySelector('[data-lock-toggle]').addEventListener('click', () => {
+    dashboardState.controls['door-lock'] = !dashboardState.controls['door-lock'];
+    renderControls();
+  });
+  document.querySelector('[data-light-amp-toggle]').addEventListener('click', () => {
+    dashboardState.controls['light-amp'] = !dashboardState.controls['light-amp'];
+    renderControls();
+  });
+  document.querySelector('[data-cruise-toggle]').addEventListener('click', () => {
+    if (!dashboardState.controls.coupled) return;
+    dashboardState.controls.cruise = !dashboardState.controls.cruise;
+    renderControls();
+    renderAlerts();
+    updateTopMetrics();
   });
   document.querySelector('#reset-demo').addEventListener('click', resetDemo);
   document.querySelector('#simulate-damage').addEventListener('click', simulateDamage);
@@ -1429,12 +2031,17 @@ function initializeDashboard() {
 function updateClock() {
   document.querySelector('#clock').textContent =
     new Date().toLocaleTimeString('zh-CN', { hour12: false });
+  tickWalkContract();
 }
 
 initializeDashboard();
+initializeWalk();
 createShieldScene();
 render();
+renderWalk();
+renderView();
 updateClock();
 window.updateShieldDynamics = updateShieldDynamics;
 
 setInterval(updateClock, 1000);
+setInterval(updateFlightDemo, 850);
