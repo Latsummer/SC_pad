@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SC Telemetry Console</title>
+  <link rel="stylesheet" href="./styles.css?v=scene-text-1" />
+</head>
+<body>
+  <main class="console">
+    <header class="topbar panel">
+      <div class="brand"><span class="brand-mark">SC</span><div><small>SC PAD · TELEMETRY CONSOLE</small><strong>SHIP</strong></div></div>
+      <div class="top-status"><span class="live-dot"></span><span>模拟数据</span><b id="clock">--:--:--</b></div>
+    </header>
+
+    <section class="layout">
+      <section class="panel ship-status">
+        <div class="panel-head"><h2>飞船状态</h2><span>4 个象限</span></div>
+        <div class="shield-stage">
+          <div class="shield-visual">
+            <div class="shield-arcs">
+              <canvas id="shield-canvas" aria-label="四象限护盾"></canvas>
+            </div>
+            <div class="shield-label front"><small>前方</small><b id="front">100%</b></div>
+            <div class="shield-label right"><small>右侧</small><b id="right">100%</b></div>
+            <div class="shield-label back"><small>后方</small><b id="back">100%</b></div>
+            <div class="shield-label left"><small>左侧</small><b id="left">100%</b></div>
+            <div class="hull-core"><small>船体</small><b id="hull">100%</b><span class="hull-meter"><i id="hull-bar"></i></span></div>
+          </div>
+          <div class="shield-debug" id="shield-debug">方向键：↑↓ 前后 · ←→ 横向</div>
+        </div>
+        <div class="ship-meta"><span>坐席 <b>驾驶员</b></span><span>主模式 <b>SCM</b></span><span>速度 <b>184 m/s</b></span></div>
+      </section>
+
+      <section class="right-column">
+        <section class="panel alerts"><div class="panel-head"><h2>告警</h2><strong id="alert-count">2 ACTIVE</strong></div><div class="alert-grid" id="alert-grid"></div></section>
+        <section class="panel controls"><div class="panel-head"><h2>操作模式</h2><span>实时状态</span></div><div class="mode-row"><button class="mode active">战斗模式<small>COMBAT</small></button><button class="mode">巡航模式<small>CRUISE</small></button><button class="mode">耦合<small>COUPLED</small></button></div></section>
+        <section class="panel power"><div class="panel-head"><h2>系统供能</h2><span>OUTPUT</span></div><div class="power-grid" id="power-grid"></div></section>
+      </section>
+    </section>
+
+    <section class="actions" id="actions"></section>
+    <footer class="panel footer"><span>局域网遥测控制台</span><span>当前为模拟数据</span><button id="simulate">模拟受损</button></footer>
+  </main>
+  <script type="module" src="./app.js?v=scene-text-1"></script>
+</body>
+</html>
