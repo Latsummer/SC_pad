@@ -20,4 +20,9 @@ python3 -m http.server 8080 -d sc-hub/web
 
 ## 页面主题
 
-飞船页面固定使用 RSI Mk II 主题，步行页面固定使用独立的 MobiGlas 全息主题，两者共用同一份遥测、控制和护盾模型。主题随飞船 / 步行页面切换，不提供手动换肤。静态预览使用宙斯 Mk II ES 示例数据。
+飞船页根据遥测中的厂商名称或载具类名前缀识别 Origin，其他飞船沿用 RSI Mk II。步行页面使用独立的 MobiGlas 全息主题。两套飞船外观共用遥测、控制动作和护盾模型。
+
+- `/?theme=origin` 和 `/?theme=rsi-mk2` 可强制预览外观，仍接入服务当前的数据源和控制接口。
+- `/?theme=origin&demo=1` 使用页面内的 600i 示例，支持模拟受损、量子航行和按键操作。此模式不连接遥测，不发送游戏控制指令。
+
+飞船和步行页共用的图标来自 [SharedIcons](https://github.com/The-Star-Citizen-Wikis/SharedIcons/tree/c21ca07f7bb0a2fc1fb4de93fd7982d0e83622d8/icons)。`assets/shared-icons.svg` 中的符号 ID 对应上游 `sc-icon-{id}.svg`，颜色跟随界面状态。

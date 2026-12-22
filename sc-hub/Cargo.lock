@@ -755,6 +755,7 @@ dependencies = [
  "sc-telemetry-proto",
  "serde_json",
  "serialport",
+ "tempfile",
  "tokio",
  "windows-sys 0.52.0",
 ]

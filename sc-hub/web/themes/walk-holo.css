@@ -395,6 +395,7 @@ html[data-view="walk"] .vitals-body {
 }
 
 html[data-view="walk"] .vital-rings {
+  container-type: size;
   min-width: 0;
   min-height: 0;
   flex: 1;
@@ -427,7 +428,12 @@ html[data-view="walk"] .vital-ring.is-danger {
 
 html[data-view="walk"] .vital-ring-dial {
   position: relative;
-  width: clamp(78px, min(11vw, calc(30.4vh - 134px)), 160px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(2px, .45vh, 6px);
+  width: min(50cqw - 14px, 50cqh - 14px, 160px);
   aspect-ratio: 1;
   flex: none;
   border-radius: 50%;
@@ -441,8 +447,8 @@ html[data-view="walk"] .vital-ring-dial::before {
   border-radius: 50%;
   background: conic-gradient(
     from 0deg,
-    var(--ring-color) 0 var(--value),
-    rgba(235, 242, 239, 0.1) var(--value) 100%
+    rgba(235, 242, 239, 0.1) 0 calc(100% - var(--value)),
+    var(--ring-color) calc(100% - var(--value)) 100%
   );
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
   mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
@@ -465,8 +471,6 @@ html[data-view="walk"] .vital-ring-dial::after {
 }
 
 html[data-view="walk"] .vital-ring-reading {
-  position: absolute;
-  inset: 0;
   display: flex;
   align-items: baseline;
   justify-content: center;
@@ -475,23 +479,20 @@ html[data-view="walk"] .vital-ring-reading {
 }
 
 html[data-view="walk"] .vital-ring-reading strong {
-  align-self: center;
   color: var(--ring-color);
-  font: 500 clamp(22px, 27cqw, 44px)/1 var(--display);
+  font: 500 clamp(15px, 27cqw, 44px)/1 var(--display);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
 }
 
 html[data-view="walk"] .vital-ring-reading small {
-  align-self: center;
-  margin-top: 0.36em;
   color: var(--text-soft);
-  font: 400 10px/1 var(--mono);
+  font: 400 clamp(8px, 10cqw, 12px)/1 var(--mono);
 }
 
 html[data-view="walk"] .vital-ring-label {
   color: var(--text-soft);
-  font-size: 11px;
+  font-size: clamp(10px, 12cqw, 15px);
   font-weight: 400;
   line-height: 1;
   letter-spacing: 0.02em;
@@ -589,7 +590,8 @@ html[data-view="walk"] .environment-primary {
 }
 
 html[data-view="walk"] .environment-reading {
-  padding: 8px 8px 12px;
+  min-height: 0;
+  padding: 4px 8px;
   gap: 4px;
 }
 
@@ -624,7 +626,7 @@ html[data-view="walk"] .atmosphere-icon {
 html[data-view="walk"] .atmosphere-icon svg {
   width: 24px;
   height: 24px;
-  stroke: var(--accent);
+  color: var(--accent);
   filter: none;
 }
 
@@ -694,7 +696,7 @@ html[data-view="walk"] .environment-card.is-hazard .atmosphere-icon {
 }
 
 html[data-view="walk"] .environment-card.is-hazard .atmosphere-icon svg {
-  stroke: var(--danger);
+  color: var(--danger);
   filter: none;
 }
 
@@ -806,14 +808,6 @@ html[data-view="walk"] .footer-actions button:hover {
     padding: 4px 8px;
   }
 
-  html[data-view="walk"] .vital-ring {
-    gap: 4px;
-  }
-
-  html[data-view="walk"] .vital-ring-dial {
-    width: 74px;
-  }
-
   html[data-view="walk"] .vital-secondary .vital-stat {
     padding: 4px 8px;
     gap: 4px;
@@ -859,3 +853,10 @@ html[data-view="walk"] .footer-actions button:hover {
     font-size: 20px;
   }
 }
+
+html[data-view="walk"] .walk-symbol {
+  vertical-align: middle;
+  margin: -2px 5px 0 0;
+  color: var(--accent);
+}
+html[data-view="walk"] .walk-symbol[hidden] { display: none; }

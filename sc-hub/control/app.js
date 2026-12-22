@@ -89,7 +89,9 @@ function renderConnection() {
   $('#source-detail').textContent = source.label ? `当前来源 · ${source.label}` : '等待遥测源';
   $('#mock-source').hidden = !runtime.defaults?.mock_available;
   $('#disconnect-source').disabled = source.mode === 'idle';
-  const error = runtime.error || runtime.recording?.error || '';
+  $('#forget-passphrase').hidden = !runtime.passphrase_saved;
+  $('#passphrase-input').placeholder = runtime.passphrase_saved ? '已保存，留空重连或输入新口令' : '输入游戏遥测口令';
+  const error = runtime.config_error || runtime.error || runtime.recording?.error || '';
   $('#telemetry-error').hidden = !error;
   $('#telemetry-error').textContent = error;
 }
@@ -280,7 +282,7 @@ function bindControls() {
   $('#live-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const input = $('#passphrase-input');
-    if (!input.value.trim()) {
+    if (!input.value.trim() && !runtime.passphrase_saved) {
       showFeedback('请输入游戏遥测口令');
       return;
     }
@@ -291,6 +293,9 @@ function bindControls() {
     } catch (error) {
       showFeedback(error.message);
     }
+  });
+  $('#forget-passphrase').addEventListener('click', () => {
+    postJson('/api/source/forget').catch(error => showFeedback(error.message));
   });
   $('#mock-source').addEventListener('click', () => {
     postJson('/api/source/mock')

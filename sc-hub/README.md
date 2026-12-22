@@ -37,6 +37,10 @@ cargo run --locked --manifest-path sc-hub\Cargo.toml -- --ui
 
 `--control-port PORT` 和 `--display-port PORT` 可分别修改两个端口，`--port PORT` 保留为 `--display-port` 的兼容写法，两个端口不能相同。启用 `--mock` 时可以在控制面切换模拟源；未启用时不会显示模拟源按钮。实时模式可在控制面输入游戏内设置的遥测口令，设置 `SC_TELEMETRY_PASSPHRASE` 环境变量则会在启动时直接连接。
 
+启用 `--ui` 后，首次通过控制面连接并收到实时遥测帧时，服务会将口令以**明文**写入当前用户的 JSON 配置文件（字段 `passphrase`）。Windows 默认使用 `%APPDATA%\sc-hub\config.json`，macOS 使用 `~/Library/Application Support/sc-hub/config.json`，Linux 使用 `$XDG_CONFIG_HOME/sc-hub/config.json` 或 `~/.config/sc-hub/config.json`。可用环境变量 `SC_HUB_CONFIG` 指定文件路径。请勿分享配置文件。
+
+启动时优先使用 `--mock`，其次是环境变量 `SC_TELEMETRY_PASSPHRASE`，最后使用已保存的口令自动连接。控制面留空可复用已存口令，输入新口令并收到实时帧后会替换旧值。“清除已存口令”不影响当前连接。模拟源、回放和环境变量不会写入口令。
+
 控制面里的 `SC Pad 观察台` 位于 `http://127.0.0.1:21818/observer/`，展示当前 SDK 可提供的全部解码字段。观察台和两个管理入口都不会在 `21919` 展示页开放；展示页仍保留原有的飞船控制按钮与快捷键能力，用于在局域网设备上操作飞船。
 
 采集器仍以游戏遥测流的约 20Hz 接收数据，先在宿主机归一化并比较展示状态。网页连上时收到一份完整快照，之后只接收变化补丁，实时和模拟模式通常随新帧推送（约 20 Hz），与回放共用 40ms 的最小推送间隔，间隔内的变化合并到最新状态，另外每 5 秒发送一次连接心跳。相同帧不会重复推送。

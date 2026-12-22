@@ -1901,14 +1901,7 @@ button.control-card:focus-visible {
     rgba(68, 112, 89, 0.5) 38%,
     rgba(43, 61, 53, 0.76)
   );
-  animation-name: rsi-control-pending-flash;
-  animation-duration: 1.2s;
-}
-
-@keyframes rsi-control-pending-flash {
-  50% {
-    filter: brightness(0.4) drop-shadow(0 4px 7px rgba(0, 0, 0, 0.27));
-  }
+  --pending-shadow: drop-shadow(0 4px 7px rgba(0, 0, 0, 0.27));
 }
 
 .control-card.is-busy::before {
@@ -2257,6 +2250,7 @@ button.control-card:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .control-card.is-busy,
   .quantum-control.is-traveling::before,
   .quantum-control.is-traveling::after,
   .quantum-control.is-ready,

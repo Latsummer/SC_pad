@@ -497,3 +497,24 @@ button.control-card, .control-card-main {
 @media (prefers-reduced-motion: reduce) {
   .console *, .console *::before, .console *::after { animation: none !important; transition: none !important; }
 }
+
+html[data-view="ship"] .topbar { position: relative; z-index: 10; }
+.brand { position: relative; }
+button.brand-mark {
+  position: relative; border: 0; padding: 0; min-height: 44px; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: transform .14s;
+}
+button.brand-mark:active { transform: scale(.94); }
+#theme-picker {
+  position: absolute; top: calc(100% + 6px); left: 0; width: 204px; padding: 5px;
+  border: 1px solid #daeaff40; border-radius: 16px; background: #0e1c31f2;
+  box-shadow: 0 12px 30px #0006; backdrop-filter: blur(18px);
+}
+#theme-picker button {
+  display: flex; align-items: center; width: 100%; gap: 14px; height: 50px; padding: 0 12px;
+  cursor: pointer; color: var(--text); background: transparent; border: 0; border-radius: 11px;
+}
+#theme-picker img { width: 48px; height: 26px; object-fit: contain; filter: brightness(0) invert(1); }
+#theme-picker button[aria-pressed="true"] { background: #c6e7ff22; }
+#theme-picker button[aria-pressed="true"]::after { content: "✓"; color: var(--cyan); margin-left: auto; }

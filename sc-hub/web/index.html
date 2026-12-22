@@ -1,21 +1,64 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="rsi-mk2">
+<html lang="zh-CN" data-theme="rsi-mk2" data-view="ship">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="./theme-init.js"></script>
   <title>SC Pad · RSI 飞船控制台</title>
   <link rel="stylesheet" href="./styles.css?v=holo-walk-14" />
   <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-3" />
   <link rel="stylesheet" href="./themes/walk-holo.css?v=holo-walk-14" />
   <link rel="stylesheet" href="./themes/manufacturer-reveal.css?v=manufacturer-reveal-8" />
+  <link rel="stylesheet" href="./themes/origin.css" />
 </head>
 <body>
+  <svg class="origin-silk" aria-hidden="true" width="0" height="0" viewBox="0 0 1600 1000" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="ocean" x2=".65" y2="1">
+        <stop stop-color="#12283e"/>
+        <stop offset=".55" stop-color="#0a1d32"/>
+        <stop offset="1" stop-color="#061224"/>
+      </linearGradient>
+      <radialGradient id="wake">
+        <stop stop-color="#589eb4" stop-opacity=".34"/>
+        <stop offset="1" stop-color="#589eb4" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="pearl">
+        <stop stop-color="#dfedff" stop-opacity=".21"/>
+        <stop offset=".48" stop-color="#adcde9" stop-opacity=".11"/>
+        <stop offset="1" stop-color="#adcde9" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="silk-fold" x1="0" y1="1" x2="1" y2=".2">
+        <stop stop-color="#62cdda" stop-opacity=".46"/>
+        <stop offset=".38" stop-color="#174572" stop-opacity=".16"/>
+        <stop offset=".76" stop-color="#90b9fe" stop-opacity=".42"/>
+        <stop offset="1" stop-color="#c6edff" stop-opacity=".08"/>
+      </linearGradient>
+    </defs>
+    <rect width="1600" height="1000" fill="url(#ocean)"/>
+    <ellipse rx="920" ry="490" transform="translate(160 750) rotate(-29)" fill="url(#wake)"/>
+    <ellipse rx="850" ry="320" transform="translate(1370 215) rotate(-32)" fill="url(#pearl)"/>
+    <ellipse rx="640" ry="280" transform="translate(1580 940) rotate(-36)" fill="url(#wake)" opacity=".6"/>
+    <g fill="url(#silk-fold)">
+      <path d="M-80 710 C480 190 810 1050 1310 120 Q1420 -80 1730 -60 C1130 180 1360 920 510 720 S70 890 -80 970Z"/>
+      <path d="M-60 1050 C510 610 1040 1240 1690 230 C1440 950 1130 700 690 1070Z" opacity=".84"/>
+    </g>
+    <g fill="none" stroke="#b6f6ff" stroke-opacity=".36">
+      <path d="M-80 710 C480 190 810 1050 1310 120 Q1420 -80 1730 -60" stroke-width="9"/>
+      <path d="M510 1020 C1100 820 1290 930 1710 200" stroke-width="15"/>
+    </g>
+  </svg>
   <main class="console panel">
     <header class="topbar">
       <div class="brand">
-        <span class="brand-mark">
+        <button class="brand-mark" type="button" aria-label="切换飞船主题" aria-expanded="false" aria-controls="theme-picker">
+          <img class="origin-mark" src="./assets/origin-logo.svg" alt="Origin Jumpworks" />
           <img src="./assets/rsi-logo.svg" alt="Roberts Space Industries" />
-        </span>
+        </button>
+        <div id="theme-picker" role="group" aria-label="飞船主题" hidden>
+          <button type="button" data-ship-theme="rsi-mk2"><img src="./assets/rsi-logo.svg" alt="">RSI</button>
+          <button type="button" data-ship-theme="origin"><img src="./assets/origin-logo.svg" alt="">Origin</button>
+        </div>
         <div class="brand-copy">
           <span class="eyebrow" id="console-eyebrow">ROBERTS SPACE INDUSTRIES</span>
           <div class="brand-line">
@@ -173,7 +216,7 @@
               <span class="quantum-idle-label" aria-hidden="true">量子航行</span>
               <span class="quantum-header">
                 <span class="quantum-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><circle cx="12" cy="12" r="3.5"></circle><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"></circle></svg>
+                  <svg aria-hidden="true"><use href="./assets/shared-icons.svg#quantumdrive" fill="currentColor" stroke="none"/></svg>
                 </span>
                 <span class="quantum-title">
                   <span class="eyebrow">量子模式</span>
@@ -205,7 +248,7 @@
             <div class="control-card" data-control="doors">
               <button class="control-card-main" data-control-action="doors" type="button">
                 <span class="control-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="1.5"></rect><path d="M14.5 12h.01"></path></svg>
+                  <svg aria-hidden="true"><use href="./assets/shared-icons.svg#door" fill="currentColor" stroke="none"/></svg>
                 </span>
                 <span class="control-copy"><b>舱门</b></span>
               </button>
@@ -229,7 +272,7 @@
 
             <button class="control-card" data-control="extraction" data-control-action="extraction" type="button">
               <span class="control-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="m12 3 7 7-7 11-7-11z"></path><circle cx="12" cy="11" r="2"></circle></svg>
+                <svg aria-hidden="true"><use href="./assets/shared-icons.svg#mininglaser" fill="currentColor" stroke="none"/></svg>
               </span>
               <span class="control-copy"><b>采矿 / 打捞</b></span>
             </button>
@@ -248,14 +291,14 @@
 
             <button class="control-card" data-control="missile" data-control-action="missile" type="button">
               <span class="control-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="m5 19 4.5-4.5"></path><path d="m9 13 5-8 5 5-8 5z"></path><path d="m13 16 3-3"></path></svg>
+                <svg aria-hidden="true"><use href="./assets/shared-icons.svg#missile" fill="currentColor" stroke="none"/></svg>
               </span>
               <span class="control-copy"><b>导弹模式</b></span>
             </button>
 
             <button class="control-card" data-control="scan" data-control-action="scan" type="button">
               <span class="control-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M4 8V5h3"></path><path d="M17 5h3v3"></path><path d="M20 16v3h-3"></path><path d="M7 19H4v-3"></path><path d="M7 12h10"></path></svg>
+                <svg aria-hidden="true"><use href="./assets/shared-icons.svg#scanner" fill="currentColor" stroke="none"/></svg>
               </span>
               <span class="control-copy"><b>扫描模式</b></span>
             </button>
@@ -291,32 +334,32 @@
                       <div class="vital-ring-reading">
                         <strong id="walk-health-value">100</strong><small>%</small>
                       </div>
+                      <span class="vital-ring-label">健康</span>
                     </div>
-                    <span class="vital-ring-label">健康</span>
                   </div>
                   <div class="vital-ring vital-ring-oxygen" style="--value: 100%">
                     <div class="vital-ring-dial">
                       <div class="vital-ring-reading">
                         <strong id="walk-oxygen-value">100</strong><small>%</small>
                       </div>
+                      <span class="vital-ring-label">血氧</span>
                     </div>
-                    <span class="vital-ring-label">血氧</span>
                   </div>
                   <div class="vital-ring vital-ring-hunger" style="--value: 92%">
                     <div class="vital-ring-dial">
                       <div class="vital-ring-reading">
                         <strong id="walk-hunger-value">92</strong><small>%</small>
                       </div>
+                      <span class="vital-ring-label">饱食</span>
                     </div>
-                    <span class="vital-ring-label">饱食</span>
                   </div>
                   <div class="vital-ring vital-ring-thirst" style="--value: 100%">
                     <div class="vital-ring-dial">
                       <div class="vital-ring-reading">
                         <strong id="walk-thirst-value">100</strong><small>%</small>
                       </div>
+                      <span class="vital-ring-label">水分</span>
                     </div>
-                    <span class="vital-ring-label">水分</span>
                   </div>
                 </div>
 
@@ -341,14 +384,14 @@
                 <b><span id="walk-external-temp-value">21</span><small id="walk-external-temp-unit">°C</small></b>
               </div>
               <div class="environment-reading">
-                <span>重力</span>
+                <span><svg width="18" height="18" class="walk-symbol" aria-hidden="true"><use href="./assets/shared-icons.svg#gravitygenerator" fill="currentColor" stroke="none"/></svg>重力</span>
                 <b><span id="walk-gravity-value">1.00</span><small>G</small></b>
               </div>
             </div>
 
             <div class="atmosphere-state">
               <span class="atmosphere-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M4 8.5h9.5a2.5 2.5 0 1 0-2.2-3.7"></path><path d="M4 12h14.5a2.5 2.5 0 1 1-2.2 3.7"></path><path d="M4 15.5h6.5a2 2 0 1 1-1.8 2.9"></path></svg>
+                <svg aria-hidden="true"><use href="./assets/shared-icons.svg#lifesupport" fill="currentColor" stroke="none"/></svg>
               </span>
               <span class="atmosphere-copy">
                 <small>大气环境</small>
@@ -375,7 +418,7 @@
           <section class="module walk-card location-card">
             <div class="module-head">
               <h2>所在地点</h2>
-              <span id="walk-jurisdiction-value">UEE</span>
+              <span class="jurisdiction"><svg width="18" height="18" class="walk-symbol" aria-hidden="true"><use href="./assets/shared-icons.svg#brand-uee" fill="currentColor" stroke="none"/></svg><span id="walk-jurisdiction-value">UEE</span></span>
             </div>
             <div class="location-body">
               <span class="location-path" id="walk-location-path">尼克斯星系 / 尼克斯</span>
@@ -389,7 +432,7 @@
 
           <section class="module walk-card wallet-card">
             <div class="wallet-body">
-              <span class="wallet-label">UEC 余额</span>
+              <span class="wallet-label"><svg width="18" height="18" class="walk-symbol" aria-hidden="true"><use href="./assets/shared-icons.svg#uec" fill="currentColor" stroke="none"/></svg>UEC 余额</span>
               <div class="wallet-value">
                 <strong id="walk-uec-value">19,329,820</strong>
                 <small>aUEC</small>
@@ -469,6 +512,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=manufacturer-reveal-19"></script>
+  <script type="module" src="./app.js?v=origin-2"></script>
 </body>
 </html>

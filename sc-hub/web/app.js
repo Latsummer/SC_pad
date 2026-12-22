@@ -1,6 +1,83 @@
 import * as THREE from './vendor/three.module.min.js';
 
-// Ship instruments use the RSI Mk II theme. Walking mode has its own surface.
+// The preview override only changes presentation. Vehicle data stays authoritative.
+const displayOptions = new URLSearchParams(location.search);
+const previewTheme = displayOptions.get('theme');
+const themeTrigger = document.querySelector('.brand-mark');
+const themePicker = document.querySelector('#theme-picker');
+const demo = displayOptions.get('demo') === '1';
+let shipClass = '';
+let usePreview = true;
+
+function matchedTheme(vehicle) {
+  if (demo || (usePreview && ['origin', 'rsi-mk2'].includes(previewTheme))) return shipTheme.initial;
+  return /^(?:orig(?:in)?(?:$|[ _-]|jumpworks)|起源)/i.test(vehicle?.manufacturer?.trim()) ||
+    /^orig(?:in)?_/i.test(vehicle?.class_name) ? 'origin' : 'rsi-mk2';
+}
+
+function toggleThemePicker(open) {
+  themePicker.hidden = !open;
+  themeTrigger.setAttribute('aria-expanded', String(open));
+}
+themeTrigger.addEventListener('click', () => toggleThemePicker(themePicker.hidden));
+themePicker.addEventListener('click', event => {
+  const button = event.target.closest('[data-ship-theme]');
+  if (!button) return;
+  const theme = button.dataset.shipTheme;
+  if (!shipTheme.save({ theme, shipClass })) showTelemetryFeedback('浏览器无法保存主题，仅本次生效');
+  applyShipTheme(theme);
+  toggleThemePicker(false);
+  themeTrigger.focus({ preventScroll: true });
+});
+document.addEventListener('pointerdown', event => {
+  if (!themePicker.hidden && !themePicker.contains(event.target) && !themeTrigger.contains(event.target)) {
+    toggleThemePicker(false);
+  }
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !themePicker.hidden) {
+    toggleThemePicker(false);
+    themeTrigger.focus();
+  }
+});
+
+function syncShipTheme(vehicle, previousOccupancy) {
+  const boarded = previousOccupancy !== walkState.occupancy;
+  const current = vehicle?.class_name || '';
+  const changedShip = current && (shipTheme.saved?.shipClass || shipClass) &&
+    current !== (shipTheme.saved?.shipClass || shipClass);
+  if (boarded || changedShip) {
+    shipTheme.save(null);
+    usePreview = false;
+    toggleThemePicker(false);
+  }
+  if (walkState.occupancy !== 'ship') {
+    shipClass = '';
+    return;
+  }
+  if (current) shipClass = current;
+  if (!vehicle && !boarded) return;
+  const theme = shipTheme.saved?.theme || matchedTheme(vehicle);
+  if (theme !== document.documentElement.dataset.theme) applyShipTheme(theme);
+}
+
+function applyShipTheme(theme) {
+  const root = document.documentElement;
+  themePicker.querySelectorAll('button').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.shipTheme === theme));
+  });
+  if (theme === 'origin' && root.classList.contains('is-manufacturer-revealing')) {
+    cancelManufacturerReveal();
+  }
+  root.dataset.theme = theme;
+  if (theme === 'origin') {
+    import('./origin-glass.js').then(module => module.refreshGlass()).catch(console.warn);
+  }
+  shieldSegments.forEach(segment => { segment.ratio = null; });
+  renderHealth();
+  renderTopbar();
+}
+
 const mk2 = true;
 
 const ALERT_DEFINITIONS = [
@@ -251,7 +328,8 @@ function shieldGlassState(ratio) {
   }
 
   if (mk2 && value >= 0.6) {
-    const healthy = [0.39, 0.55, 1];
+    const healthy = document.documentElement.dataset.theme === 'origin'
+      ? [0.5, 0.96, 1] : [0.39, 0.55, 1];
     color = healthy.map((channel, i) => channel + (yellow[i] - channel) * ((1 - value) / 0.4));
   }
   const damage = 1 - value;
@@ -1248,10 +1326,10 @@ function renderAlerts() {
 }
 
 const powerGlyphs = {
-  powerplants: 'M12 2v10 M6.5 5.5a9 9 0 1 0 11 0',
-  shield_generators: 'M12 2 3.5 5.5V11Q4 18 12 22Q20 18 20.5 11V5.5Z M8 10l4-2 4 2',
-  engines: 'M4 14 8 4h8l4 10Z M8 17v2m4-2v5m4-5v2 M7 9h10',
-  weapons: 'M12 2v6m0 8v6M2 12h6m8 0h6 M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M11.5 12h1',
+  powerplants: 'powerplant',
+  shield_generators: 'shieldgenerator',
+  engines: 'mainthruster',
+  weapons: 'weapon',
 };
 
 function initializePowerControls() {
@@ -1264,7 +1342,7 @@ function initializePowerControls() {
     button.className = group === 'primary' ? 'power-toggle' : 'power-mini';
     button.innerHTML = `<span>${label}</span>`;
     if (mk2 && powerGlyphs[key]) {
-      button.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${powerGlyphs[key]}"/></svg>`);
+      button.insertAdjacentHTML('afterbegin', `<svg aria-hidden="true"><use href="./assets/shared-icons.svg#${powerGlyphs[key]}" fill="currentColor" stroke="none"/></svg>`);
     }
     button.disabled = readonly;
     if (readonly) {
@@ -1638,12 +1716,18 @@ function scheduleControlFinish(key, callback, delay = 620) {
 }
 
 function handleControlAction(key) {
+  if (liveTelemetry && !['live', 'mock'].includes(telemetryRuntime.source?.mode)) return;
+  if (key === 'atc') {
+    if (liveTelemetry) void triggerTelemetryAction('v_atc_request');
+    dashboardState.atcState = 'sending';
+    renderControls();
+    // A successful RPC only confirms dispatch, not hangar assignment.
+    scheduleControlFinish(key, () => {
+      dashboardState.atcState = liveTelemetry ? 'idle' : 'responded';
+    }, 1800);
+    return;
+  }
   if (liveTelemetry) {
-    if (!['live', 'mock'].includes(telemetryRuntime.source?.mode)) return;
-    if (key === 'atc') {
-      triggerTelemetryAction('v_atc_request');
-      return;
-    }
     if (key === 'gear' || key === 'doors') {
       if (dashboardState.controlPending.has(key)) return;
       dashboardState.controlPending.set(key, !dashboardState.controls[key]);
@@ -1685,16 +1769,6 @@ function handleControlAction(key) {
     }
     return;
   }
-  if (key === 'atc') {
-    if (dashboardState.atcState === 'sending') return;
-    dashboardState.atcState = 'sending';
-    renderControls();
-    scheduleControlFinish('atc', () => {
-      dashboardState.atcState = 'responded';
-    }, 900);
-    return;
-  }
-
   if (key === 'gear' || key === 'doors') {
     if (dashboardState.controlPending.has(key)) return;
     dashboardState.controlPending.set(key, !dashboardState.controls[key]);
@@ -1802,7 +1876,8 @@ function renderTopbar() {
     return;
   }
 
-  eyebrow.textContent = 'ROBERTS SPACE INDUSTRIES';
+  const origin = document.documentElement.dataset.theme === 'origin';
+  eyebrow.textContent = origin ? 'ORIGIN' : 'ROBERTS SPACE INDUSTRIES';
   const cruiseMode =
     dashboardState.quantumThermalPhase !== 'off' ||
     (!liveTelemetry && dashboardState.controls.coupled && dashboardState.controls.cruise);
@@ -1813,12 +1888,12 @@ function renderTopbar() {
   title.textContent = '飞船控制台';
   subtitle.textContent = liveTelemetry
     ? String(dashboardState.telemetryVehicle?.name || '等待飞船数据').split(/\r?\n/)[0]
-    : '宙斯 Mk II ES';
+    : shipTheme.initial === 'origin' ? '600i' : '宙斯 Mk II ES';
   metricLabel.textContent = '主模式';
   masterMode.textContent = liveTelemetry
     ? String(dashboardState.telemetryVehicle?.master_mode?.mode || '—')
     : 'SCM';
-  document.title = 'SC Pad · RSI 飞船控制台';
+  document.title = origin ? 'SC Pad · Origin 飞船控制台' : 'SC Pad · RSI 飞船控制台';
 }
 
 function updateTopMetrics() {
@@ -1974,6 +2049,8 @@ function renderWalkContract() {
 }
 
 function renderWalkLocation() {
+  document.querySelector('.jurisdiction .walk-symbol').toggleAttribute('hidden',
+    !/^(UEE|United Empire of Earth|地球联合帝国)$/i.test(walkState.jurisdiction?.trim()));
   document.querySelector('#walk-jurisdiction-value').textContent =
     walkState.jurisdiction || '无管辖';
   document.querySelector('#walk-location-path').textContent = walkState.location.path;
@@ -2006,15 +2083,10 @@ function selectedView() {
   return walkState.manualView || automaticView;
 }
 
-// Manufacturer handoff sequences. RSI is the only asset wired for now, so every
-// vehicle intentionally resolves here until other manufacturers are supplied.
+// The drafting sequence is specific to RSI.
 const MANUFACTURER_REVEALS = {
   rsi: { name: 'Roberts Space Industries', asset: './assets/rsi-logo-revealed.svg' },
 };
-
-function resolveManufacturerReveal(_vehicle) {
-  return MANUFACTURER_REVEALS.rsi;
-}
 
 let revealToken = 0;
 let revealAnimations = [];
@@ -2342,9 +2414,9 @@ function cancelManufacturerReveal() {
   }
 }
 
-async function playManufacturerReveal(vehicle) {
+async function playManufacturerReveal() {
   const overlay = document.querySelector('#manufacturer-reveal');
-  const story = resolveManufacturerReveal(vehicle);
+  const story = MANUFACTURER_REVEALS.rsi;
   if (!overlay || !story || reduceMotion || typeof overlay.animate !== 'function') return;
 
   cancelManufacturerReveal();
@@ -2486,9 +2558,19 @@ function renderView() {
   renderTopbar();
   renderFooterState();
   if (liveTelemetry) updateFooterCaption();
-  if (view === 'walk') cancelManufacturerReveal();
-  if (previousView === 'walk' && view === 'ship') {
-    void playManufacturerReveal(dashboardState.telemetryVehicle);
+  if (view === 'walk') {
+    toggleThemePicker(false);
+    cancelManufacturerReveal();
+  }
+  if (previousView === 'walk' && view === 'ship' && !reduceMotion) {
+    if (document.documentElement.dataset.theme === 'origin') {
+      document.querySelector('.ship-dashboard').animate?.(
+        [{ opacity: 0, transform: 'scale(.98)' }, { opacity: 1, transform: 'none' }],
+        { duration: 490, easing: 'cubic-bezier(.2,.8,.25,1)' },
+      );
+    } else {
+      void playManufacturerReveal();
+    }
   }
 }
 
@@ -2503,7 +2585,9 @@ function resetWalkingEnvironment() {
 }
 
 function setOccupancy(nextOccupancy) {
+  const previous = walkState.occupancy;
   walkState.occupancy = nextOccupancy;
+  syncShipTheme(null, previous);
   walkState.manualView = null;
   if (nextOccupancy === 'ship') {
     walkState.locomotion = 'SEATED';
@@ -3172,8 +3256,10 @@ function applyTelemetryState() {
   const root = isObject(transportState) ? transportState : {};
   const actor = isObject(root.actor) ? root.actor : null;
   const vehicle = isObject(root.vehicle) ? root.vehicle : null;
+  const previous = walkState.occupancy;
   if (vehicle) mapTelemetryVehicle(vehicle);
   if (actor) mapTelemetryActor(actor);
+  syncShipTheme(vehicle, previous);
   mapTelemetryQuantum(actor?.state, vehicle || dashboardState.telemetryVehicle);
 
   if (selectedView() !== walkState.view) {
@@ -3343,6 +3429,7 @@ async function initializeTelemetryBackend() {
   }
   if (!isObject(session?.runtime)) return;
   liveTelemetry = true;
+  dashboardState.atcState = 'idle';
   stopQuantumFrame();
   dashboardState.controlPending.clear();
   dashboardState.controlTimers.forEach((timer) => clearTimeout(timer));
@@ -3361,6 +3448,7 @@ async function initializeTelemetryBackend() {
 initializeDashboard();
 initializeWalk();
 createShieldScene();
+applyShipTheme(document.documentElement.dataset.theme);
 render();
 renderWalk();
 renderView();
@@ -3370,7 +3458,7 @@ if (typeof draftLogoPreload?.decode === 'function') {
   void draftLogoPreload.decode().catch(() => {});
 }
 window.updateShieldDynamics = updateShieldDynamics;
-initializeTelemetryBackend();
+if (displayOptions.get('demo') !== '1') initializeTelemetryBackend();
 
 setInterval(updateClock, 1000);
 setInterval(updateFlightDemo, 850);

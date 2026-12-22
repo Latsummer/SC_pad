@@ -1,4 +1,5 @@
 mod capture;
+mod config;
 mod keyboard;
 mod replay;
 mod server;
@@ -446,6 +447,7 @@ enum SourceEvent {
 }
 
 struct ActiveStream {
+    save_on_first_frame: Option<String>,
     generation: u64,
     game: stream::GameTask,
     producer: tokio::task::JoinHandle<()>,
@@ -551,6 +553,7 @@ fn spawn_stream_source(
         }
     });
     ActiveStream {
+        save_on_first_frame: None,
         generation,
         game,
         producer,
@@ -1019,6 +1022,18 @@ async fn run_ui(
     let mut current_meta = meta_json(None, "idle", None);
     let mut last_error: Option<String> = None;
     let mut generation = 0_u64;
+    let mut config_error = None;
+    let mut saved = if cli.ui {
+        match config::path().and_then(|path| config::load(&path)) {
+            Ok(value) => value,
+            Err(error) => {
+                config_error = Some(format!("配置读取失败：{error}"));
+                None
+            }
+        }
+    } else {
+        None
+    };
 
     if let Some(path) = &cli.record {
         let writer = RecordingWriter::create(path, default_segment_mb)?;
@@ -1039,7 +1054,7 @@ async fn run_ui(
         source_label = "模拟遥测".to_owned();
         current_status = status_json(&ConnectionStatus::Connecting);
         current_meta = meta_json(None, "mock", None);
-    } else if let Some(passphrase) = env_passphrase {
+    } else if let Some(passphrase) = env_passphrase.or_else(|| saved.clone()) {
         generation = generation.wrapping_add(1);
         active = Some(spawn_stream_source(
             "127.0.0.1:2942".to_owned(),
@@ -1080,7 +1095,7 @@ async fn run_ui(
                 .as_ref()
                 .map(ReplayRuntime::summary)
                 .unwrap_or_else(|| json!({ "active": false }));
-            hub.set_runtime(runtime_json(
+            let mut runtime = runtime_json(
                 &mode,
                 &source_label,
                 connected,
@@ -1092,8 +1107,10 @@ async fn run_ui(
                 default_display_port,
                 mock_available,
                 last_error.as_deref(),
-            ))
-            .await;
+            );
+            runtime["passphrase_saved"] = json!(saved.is_some());
+            runtime["config_error"] = json!(config_error);
+            hub.set_runtime(runtime).await;
         }};
     }
 
@@ -1123,7 +1140,29 @@ async fn run_ui(
                     break;
                 };
                 match command {
+                    ControlCommand::ForgetPassphrase => {
+                        if let Some(stream) = active.as_mut() {
+                            stream.save_on_first_frame = None;
+                        }
+                        match config::path().and_then(|path| config::save(&path, None)) {
+                            Ok(()) => {
+                                saved = None;
+                                config_error = None;
+                            }
+                            Err(error) => config_error = Some(format!("清除口令失败：{error}")),
+                        }
+                    }
                     ControlCommand::ConnectLive { passphrase } => {
+                        let parsed = if passphrase.is_empty() {
+                            saved.clone()
+                        } else {
+                            Passphrase::parse(&passphrase).ok().flatten()
+                        };
+                        let Some(parsed) = parsed else {
+                            last_error = Some("请输入有效的遥测口令".to_owned());
+                            sync_runtime!();
+                            continue;
+                        };
                         if let Some(stream) = active.take() {
                             stream.abort();
                         }
@@ -1139,40 +1178,24 @@ async fn run_ui(
                         frame_times.clear();
                         frames_received = 0;
                         last_frame_at = None;
-                        match Passphrase::parse(&passphrase) {
-                            Ok(Some(passphrase)) => {
-                                active = Some(spawn_stream_source(
-                                    "127.0.0.1:2942".to_owned(),
-                                    passphrase,
-                                    generation,
-                                    source_tx.clone(),
-                                ));
-                                mode = "live".to_owned();
-                                source_label = "实时遥测".to_owned();
-                                current_status = status_json(&ConnectionStatus::Connecting);
-                                current_meta = meta_json(None, "live", None);
-                                last_error = None;
-                                hub.set_actions(Vec::new()).await;
-                                hub.set_link(None).await;
-                                hub.update_status(current_status.clone(), current_meta.clone()).await;
-                            }
-                            Ok(None) => {
-                                mode = "idle".to_owned();
-                                source_label = "未连接".to_owned();
-                                current_status = idle_status_json();
-                                current_meta = meta_json(None, "idle", None);
-                                last_error = Some("遥测口令不能为空".to_owned());
-                                hub.update_status(current_status.clone(), current_meta.clone()).await;
-                            }
-                            Err(error) => {
-                                mode = "idle".to_owned();
-                                source_label = "未连接".to_owned();
-                                current_status = idle_status_json();
-                                current_meta = meta_json(None, "idle", None);
-                                last_error = Some(format!("遥测口令格式无效: {error}"));
-                                hub.update_status(current_status.clone(), current_meta.clone()).await;
-                            }
+                        let mut stream = spawn_stream_source(
+                            "127.0.0.1:2942".to_owned(),
+                            parsed,
+                            generation,
+                            source_tx.clone(),
+                        );
+                        if !passphrase.is_empty() {
+                            stream.save_on_first_frame = Some(passphrase);
                         }
+                        active = Some(stream);
+                        mode = "live".to_owned();
+                        source_label = "实时遥测".to_owned();
+                        current_status = status_json(&ConnectionStatus::Connecting);
+                        current_meta = meta_json(None, "live", None);
+                        last_error = None;
+                        hub.set_actions(Vec::new()).await;
+                        hub.set_link(None).await;
+                        hub.update_status(current_status.clone(), current_meta.clone()).await;
                     }
                     ControlCommand::ConnectMock => {
                         if let Some(mock) = mock_endpoint.clone() {
@@ -1471,6 +1494,16 @@ async fn run_ui(
                         hub.set_link(link).await;
                     }
                     SourceEvent::Frame { generation: event_generation, received_at_unix_ms, frame, contract } if Some(event_generation) == active_generation => {
+                        if let Some(value) = active.as_mut().and_then(|stream| stream.save_on_first_frame.take()) {
+                            match config::path().and_then(|path| config::save(&path, Some(&value))) {
+                                Ok(()) => {
+                                    saved = Passphrase::parse(&value).ok().flatten();
+                                    config_error = None;
+                                }
+                                Err(error) => config_error = Some(format!("口令保存失败：{error}")),
+                            }
+                            sync_runtime!();
+                        }
                         let now = Instant::now();
                         frames_received = frames_received.wrapping_add(1);
                         last_frame_at = Some(now);

@@ -43,9 +43,10 @@
         <div class="button-row">
           <button id="mock-source" type="button">使用模拟源</button>
           <button id="disconnect-source" type="button">断开</button>
+          <button id="forget-passphrase" type="button" hidden>清除已存口令</button>
         </div>
         <p class="panel-error" id="telemetry-error" hidden></p>
-        <p class="panel-note">口令只保存在当前后端进程中，不会写入页面、录制文件或日志。</p>
+        <p class="panel-note">收到实时遥测后，口令将以明文保存在本机配置文件中。</p>
       </section>
 
       <section class="control-panel recording-panel">

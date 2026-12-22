@@ -1300,16 +1300,16 @@ button.control-card,
 
 .control-card.is-busy {
   border-color: rgba(93, 229, 171, 0.58);
-  animation: control-pending-flash 1.2s steps(2, end) infinite;
+  animation: control-pending-pulse 1s ease-in-out infinite;
 }
 
 .control-card.is-busy .control-card-main {
   cursor: progress;
 }
 
-@keyframes control-pending-flash {
+@keyframes control-pending-pulse {
   50% {
-    filter: brightness(0.56);
+    filter: brightness(0.30) var(--pending-shadow, );
   }
 }
 

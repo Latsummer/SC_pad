@@ -24,9 +24,11 @@ const RSI_INDEX_HTML: &str = include_str!("../web/index.html");
 const RSI_APP_JS: &str = include_str!("../web/app.js");
 const RSI_STYLES_CSS: &str = include_str!("../web/styles.css");
 const RSI_THEME_CSS: &str = include_str!("../web/themes/rsi.css");
+const ORIGIN_CSS: &str = include_str!("../web/themes/origin.css");
 const RSI_MK2_CSS: &str = include_str!("../web/themes/rsi-mk2.css");
 const WALK_HOLO_CSS: &str = include_str!("../web/themes/walk-holo.css");
 const MANUFACTURER_REVEAL_CSS: &str = include_str!("../web/themes/manufacturer-reveal.css");
+const ORIGIN_LOGO_SVG: &str = include_str!("../web/assets/origin-logo.svg");
 const RSI_LOGO_SVG: &str = include_str!("../web/assets/rsi-logo.svg");
 const RSI_THREE_CORE_JS: &str = include_str!("../web/vendor/three.core.js");
 const RSI_THREE_MODULE_JS: &str = include_str!("../web/vendor/three.module.min.js");
@@ -43,9 +45,9 @@ enum Surface {
     Control,
 }
 
-#[derive(Debug)]
 pub enum ControlCommand {
     ConnectLive { passphrase: String },
+    ForgetPassphrase,
     ConnectMock,
     Disconnect,
     StartReplay { path: PathBuf, speed: f64 },
@@ -437,6 +439,21 @@ mod tests {
         let (status, body) = request(display_addr, "GET", "/", "").await;
         assert_eq!(status, 200);
         assert!(body.contains("飞船控制台"));
+        assert!(body.contains(r#"data-theme="rsi-mk2""#));
+        let (_, body) = request(display_addr, "GET", "/?theme=origin&demo=1", "").await;
+        assert!(body.contains(r#"data-theme="origin" data-view="ship""#));
+        hub.publish_snapshot(
+            json!({"vehicle":{"class_name":"ORIG_600i"}}),
+            json!({}),
+            json!({}),
+        )
+        .await;
+        let (_, body) = request(display_addr, "GET", "/", "").await;
+        assert!(body.contains(r#"data-theme="origin""#));
+        let (_, body) = request(display_addr, "GET", "/?theme=rsi-mk2", "").await;
+        assert!(body.contains(r#"data-theme="rsi-mk2""#));
+        let (status, _) = request(display_addr, "POST", "/api/source/forget", "{}").await;
+        assert_eq!(status, 404);
         let (status, _) = request(display_addr, "GET", "/control.js", "").await;
         assert_eq!(status, 404);
         let (status, _) = request(display_addr, "GET", "/observer/", "").await;
@@ -563,6 +580,7 @@ struct HttpRequest {
     method: String,
     path: String,
     query: String,
+    json_content: bool,
     body: Vec<u8>,
 }
 
@@ -609,6 +627,17 @@ async fn read_request(stream: &mut TcpStream) -> std::io::Result<HttpRequest> {
         MAX_REQUEST_BODY
     };
 
+    let json_content = lines.clone().any(|line| {
+        line.split_once(':').is_some_and(|(name, value)| {
+            name.eq_ignore_ascii_case("content-type")
+                && value
+                    .split(';')
+                    .next()
+                    .unwrap_or_default()
+                    .trim()
+                    .eq_ignore_ascii_case("application/json")
+        })
+    });
     let content_length = lines
         .find_map(|line| {
             let (name, value) = line.split_once(':')?;
@@ -641,6 +670,7 @@ async fn read_request(stream: &mut TcpStream) -> std::io::Result<HttpRequest> {
         method,
         path,
         query,
+        json_content,
         body,
     })
 }
@@ -679,6 +709,39 @@ async fn send_control(
     }
 }
 
+// Match the browser's isOriginShip before any stylesheet or module runs.
+fn initial_origin(query: &str, state: &Value) -> bool {
+    match query_value(query, "theme").as_deref() {
+        Some("origin") => return true,
+        Some("rsi-mk2") => return false,
+        _ => {}
+    }
+    if query_value(query, "demo").as_deref() == Some("1") {
+        return false;
+    }
+    let vehicle = &state["vehicle"];
+    let maker = vehicle["manufacturer"]
+        .as_str()
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
+    maker.starts_with("起源")
+        || maker
+            .strip_prefix("origin")
+            .or_else(|| maker.strip_prefix("orig"))
+            .is_some_and(|tail| {
+                tail.is_empty()
+                    || tail.starts_with([' ', '_', '-'])
+                    || tail.starts_with("jumpworks")
+            })
+        || vehicle["class_name"]
+            .as_str()
+            .unwrap_or_default()
+            .to_ascii_lowercase()
+            .split_once('_')
+            .is_some_and(|(prefix, _)| matches!(prefix, "orig" | "origin"))
+}
+
 async fn handle_connection(
     mut stream: TcpStream,
     hub: UiHub,
@@ -702,11 +765,21 @@ async fn handle_connection(
 
     match path {
         "/" | "/index.html" if surface == Surface::Display => {
+            let origin_html;
+            let html = if initial_origin(&request.query, &hub.latest.read().await.state) {
+                origin_html = RSI_INDEX_HTML
+                    .replacen("data-theme=\"rsi-mk2\"", "data-theme=\"origin\"", 1)
+                    .replacen("RSI 飞船控制台", "Origin 飞船控制台", 1)
+                    .replacen("宙斯 Mk II ES", "600i", 1);
+                &origin_html
+            } else {
+                RSI_INDEX_HTML
+            };
             write_response(
                 &mut stream,
                 "200 OK",
                 "text/html; charset=utf-8",
-                RSI_INDEX_HTML.as_bytes(),
+                html.as_bytes(),
                 true,
             )
             .await
@@ -741,12 +814,18 @@ async fn handle_connection(
             )
             .await
         }
-        "/app.js" if surface == Surface::Display => {
+        "/app.js" | "/origin-glass.js" | "/theme-init.js" if surface == Surface::Display => {
             write_response(
                 &mut stream,
                 "200 OK",
                 "text/javascript; charset=utf-8",
-                RSI_APP_JS.as_bytes(),
+                if path == "/theme-init.js" {
+                    include_bytes!("../web/theme-init.js")
+                } else if path == "/origin-glass.js" {
+                    include_bytes!("../web/origin-glass.js")
+                } else {
+                    RSI_APP_JS.as_bytes()
+                },
                 true,
             )
             .await
@@ -762,6 +841,7 @@ async fn handle_connection(
             .await
         }
         "/themes/rsi.css"
+        | "/themes/origin.css"
         | "/themes/rsi-mk2.css"
         | "/themes/walk-holo.css"
         | "/themes/manufacturer-reveal.css"
@@ -772,6 +852,7 @@ async fn handle_connection(
                 "200 OK",
                 "text/css; charset=utf-8",
                 match path {
+                    "/themes/origin.css" => ORIGIN_CSS,
                     "/themes/rsi-mk2.css" => RSI_MK2_CSS,
                     "/themes/walk-holo.css" => WALK_HOLO_CSS,
                     "/themes/manufacturer-reveal.css" => MANUFACTURER_REVEAL_CSS,
@@ -782,12 +863,18 @@ async fn handle_connection(
             )
             .await
         }
-        "/assets/rsi-logo.svg" if surface == Surface::Display => {
+        "/assets/shared-icons.svg" | "/assets/origin-logo.svg" | "/assets/rsi-logo.svg"
+            if surface == Surface::Display =>
+        {
             write_response(
                 &mut stream,
                 "200 OK",
                 "image/svg+xml; charset=utf-8",
-                RSI_LOGO_SVG.as_bytes(),
+                match path {
+                    "/assets/shared-icons.svg" => include_bytes!("../web/assets/shared-icons.svg"),
+                    "/assets/origin-logo.svg" => ORIGIN_LOGO_SVG.as_bytes(),
+                    _ => RSI_LOGO_SVG.as_bytes(),
+                },
                 false,
             )
             .await
@@ -945,29 +1032,52 @@ async fn handle_connection(
                 }
             }
         }
-        "/api/source/live" if method == "POST" && surface == Surface::Control => {
+        "/api/source/live" | "/api/source/forget"
+            if method == "POST" && surface == Surface::Control =>
+        {
             let input = request_json(&request);
+            if !request.json_content {
+                return send_json(
+                    &mut stream,
+                    "415 Unsupported Media Type",
+                    &json!({"ok":false,"error":"需要 JSON 请求"}),
+                )
+                .await;
+            }
+            if path == "/api/source/forget" {
+                return send_control(&mut stream, &hub, ControlCommand::ForgetPassphrase).await;
+            }
             let passphrase = input
                 .get("passphrase")
                 .and_then(Value::as_str)
-                .map(str::trim)
-                .unwrap_or("");
-            if passphrase.is_empty() || passphrase.len() > 512 {
-                send_json(
-                    &mut stream,
-                    "400 Bad Request",
-                    &json!({"ok": false, "error": "请输入游戏遥测口令"}),
-                )
-                .await
-            } else {
-                send_control(
-                    &mut stream,
-                    &hub,
-                    ControlCommand::ConnectLive {
-                        passphrase: passphrase.to_owned(),
-                    },
-                )
-                .await
+                .map(str::trim);
+            match passphrase {
+                Some("") if hub.runtime.read().await["passphrase_saved"] != true => {
+                    send_json(
+                        &mut stream,
+                        "400 Bad Request",
+                        &json!({"ok":false,"error":"请输入游戏遥测口令"}),
+                    )
+                    .await
+                }
+                Some(value) if sc_telemetry_client::Passphrase::parse(value).is_ok() => {
+                    send_control(
+                        &mut stream,
+                        &hub,
+                        ControlCommand::ConnectLive {
+                            passphrase: value.to_owned(),
+                        },
+                    )
+                    .await
+                }
+                _ => {
+                    send_json(
+                        &mut stream,
+                        "400 Bad Request",
+                        &json!({"ok":false,"error":"遥测口令格式无效"}),
+                    )
+                    .await
+                }
             }
         }
         "/api/source/mock" if method == "POST" && surface == Surface::Control => {
