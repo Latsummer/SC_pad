@@ -63,6 +63,15 @@ cargo build --release --locked --manifest-path sc-hub/Cargo.toml
 
 程序不带参数时默认启动 UI 服务，Windows 可直接双击 `sc-hub.exe`。需要模拟源时使用 `sc-hub.exe --mock`；纯 stdout 采集使用 `sc-hub.exe --no-ui`。发布包只需要可执行文件；录制文件默认写入启动目录下的 `recordings/`，遥测口令配置保存在当前用户的 sc-hub 配置目录中。
 
+仓库提供 `.github/workflows/release-sc-hub.yml` 自动发布 Windows 包。可以在 GitHub 的 **Actions → Release sc-hub → Run workflow** 中输入版本 tag（例如 `sc-hub-v0.1.0`）运行，也可以推送同名 tag 触发：
+
+```bash
+git tag sc-hub-v0.1.0
+git push origin sc-hub-v0.1.0
+```
+
+工作流会运行 Rust 测试和锁定 Release 构建，把 `sc-hub.exe` 和本说明压缩为 `sc-hub-windows-x64.zip`，上传为 Actions artifact，并创建或更新对应 GitHub Release。手动运行必须从 `main` 分支启动。
+
 ## 录制、上传与回放
 
 控制面的“录制”区可以直接指定保存目录、文件名和单片大小。单片大小限制为 50–80 MB，默认 64 MB；写入下一条会超过上限时自动切分，例如 `flight.jsonl`、`flight.part0002.jsonl`。录制文件写在指定目录，每行是原始遥测 JSONL，包含 `protobuf_base64` 和 `received_at_unix_ms`。动作 allowlist 变化也会写入同一个 JSONL，记录类型为 `triggerable_actions`。
