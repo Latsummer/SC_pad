@@ -1,25 +1,65 @@
-// Run before styles paint. Keep previews separate from the live console.
+// Resolve the last applied ship theme before first paint. Automatic matching
+// remains the default; manual selections only override the current ship.
 const shipTheme = (() => {
   const params = new URLSearchParams(location.search);
   const preview = params.get('theme');
-  const key = 'sc-hub.theme.' + (params.get('demo') === '1' ? 'demo' : 'live') + '.' + (preview || 'auto');
-  const valid = theme => theme === 'origin' || theme === 'rsi-mk2';
-  let saved;
-  try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
-  if (!valid(saved?.theme)) saved = null;
+  const demo = params.get('demo') === '1';
+  const valid = value => value === 'origin' || value === 'rsi-mk2';
+  const key = 'ship-theme-v2-' + (demo ? 'demo' : 'live') + '-' + (preview || 'auto');
   const root = document.documentElement;
   const initial = valid(preview) ? preview : root.dataset.theme;
-  root.dataset.theme = saved?.theme || initial;
+  let state = null;
+  try {
+    const stored = JSON.parse(localStorage.getItem(key));
+    if (valid(stored?.theme)) {
+      const autoTheme = valid(stored.autoTheme) ? stored.autoTheme : initial;
+      state = {
+        theme: stored.theme,
+        manual: stored.manual ?? true,
+        shipClass: typeof stored.shipClass === 'string' ? stored.shipClass : '',
+        autoTheme,
+      };
+    }
+  } catch {}
+  function persist() {
+    try {
+      if (state) localStorage.setItem(key, JSON.stringify(state));
+      else localStorage.removeItem(key);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  if (!state) {
+    state = { theme: initial, manual: false, shipClass: '', autoTheme: initial };
+    persist();
+  }
+  root.dataset.theme = state.theme;
   return {
     initial,
-    get saved() { return saved; },
+    get saved() { return state; },
     save(value) {
-      saved = value;
-      try {
-        if (value) localStorage.setItem(key, JSON.stringify(value));
-        else localStorage.removeItem(key);
-      } catch { return false; }
-      return true;
+      if (value && valid(value.theme)) {
+        state = {
+          theme: value.theme,
+          manual: true,
+          shipClass: value.shipClass || '',
+          autoTheme: valid(state?.autoTheme) ? state.autoTheme : initial,
+        };
+      } else if (state) {
+        state = {
+          theme: valid(state.autoTheme) ? state.autoTheme : initial,
+          manual: false,
+          shipClass: state.shipClass || '',
+          autoTheme: valid(state.autoTheme) ? state.autoTheme : initial,
+        };
+      }
+      return persist();
+    },
+    remember(theme, shipClass = '') {
+      if (!valid(theme)) return false;
+      state = { theme, manual: false, shipClass, autoTheme: theme };
+      return persist();
     },
   };
 })();

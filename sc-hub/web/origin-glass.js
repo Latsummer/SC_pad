@@ -7,7 +7,7 @@ svg.setAttribute('width', '1600');
 svg.setAttribute('height', '1000');
 source.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
 
-function drawLens(key, bounds, radius, sample) {
+function drawLens(key, bounds, radius, sample, bevelLimit = 16) {
   let lens = key.querySelector('.origin-lens');
   if (!lens) {
     lens = document.createElement('canvas');
@@ -21,7 +21,7 @@ function drawLens(key, bounds, radius, sample) {
   const ctx = lens.getContext('2d');
   const pixels = ctx.createImageData(w, h);
   const r = Math.min(radius * scale, w / 2, h / 2);
-  const bevel = Math.min(16 * scale, r * .62);
+  const bevel = Math.min(bevelLimit * scale, r * .62);
   const refractionScale = Math.min(1, bevel / (16 * scale));
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -54,7 +54,8 @@ function drawLens(key, bounds, radius, sample) {
 }
 
 function render() {
-  if (!source.naturalWidth || !silk.clientWidth) return;
+  const root = document.documentElement;
+  if (root.dataset.theme !== 'origin' || !source.naturalWidth || !silk.clientWidth) return;
   const backdrop = silk.getBoundingClientRect();
   const buffer = document.createElement('canvas');
   const width = buffer.width = Math.ceil(backdrop.width / 2);
@@ -67,12 +68,21 @@ function render() {
     const v = Math.max(0, Math.min(height - 1, Math.floor((y - backdrop.top) / 2)));
     return data[4 * (v * width + u) + channel];
   };
-  const keys = document.querySelectorAll('.control-card, .power-toggle, .quantum-control, .annunciator');
+  const keys = root.dataset.view === 'walk'
+    ? document.querySelectorAll(
+      '.walk-card, .vital-secondary .vital-stat, .environment-reading, ' +
+      '.environment-secondary > div, .atmosphere-state'
+    )
+    : document.querySelectorAll('.control-card, .power-toggle, .quantum-control, .annunciator');
   const layout = Array.from(keys, key => [
     key, key.getBoundingClientRect(), parseFloat(getComputedStyle(key).borderTopLeftRadius),
   ]);
   for (const [key, bounds, radius] of layout) {
-    if (bounds.width && bounds.height) drawLens(key, bounds, radius, sample);
+    const compactEdge = key.matches(
+      '.vital-secondary .vital-stat, .environment-reading, ' +
+      '.environment-secondary > div, .atmosphere-state'
+    );
+    if (bounds.width && bounds.height) drawLens(key, bounds, radius, sample, compactEdge ? 8 : 16);
   }
 }
 
@@ -85,3 +95,4 @@ source.onload = refreshGlass;
 const observer = new ResizeObserver(refreshGlass);
 observer.observe(silk);
 observer.observe(document.querySelector('.ship-dashboard'));
+observer.observe(document.querySelector('.walk-dashboard'));

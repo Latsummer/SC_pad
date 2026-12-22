@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <script src="./theme-init.js"></script>
+  <script src="./theme-init.js?v=theme-3"></script>
   <title>SC Pad · RSI 飞船控制台</title>
-  <link rel="stylesheet" href="./styles.css?v=holo-walk-14" />
+  <link rel="stylesheet" href="./styles.css?v=holo-walk-15" />
   <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-3" />
-  <link rel="stylesheet" href="./themes/walk-holo.css?v=holo-walk-14" />
+  <link rel="stylesheet" href="./themes/walk-holo.css?v=holo-walk-15" />
   <link rel="stylesheet" href="./themes/manufacturer-reveal.css?v=manufacturer-reveal-8" />
-  <link rel="stylesheet" href="./themes/origin.css" />
+  <link rel="stylesheet" href="./themes/origin.css?v=origin-4" />
 </head>
 <body>
   <svg class="origin-silk" aria-hidden="true" width="0" height="0" viewBox="0 0 1600 1000" preserveAspectRatio="none">
@@ -489,6 +489,10 @@
     </footer>
   </main>
 
+  <div class="origin-reveal" id="origin-reveal" aria-hidden="true" hidden>
+    <canvas id="origin-reveal-canvas"></canvas>
+  </div>
+
   <div class="manufacturer-reveal" id="manufacturer-reveal" aria-hidden="true" hidden>
     <div class="draft-sheet">
       <canvas class="draft-canvas" id="draft-canvas" aria-hidden="true"></canvas>
@@ -512,6 +516,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=origin-2"></script>
+  <script type="module" src="./app.js?v=origin-17"></script>
 </body>
 </html>
