@@ -1,5 +1,8 @@
 import * as THREE from './vendor/three.module.min.js';
 
+// Ship instruments use the RSI Mk II theme. Walking mode has its own surface.
+const mk2 = true;
+
 const ALERT_DEFINITIONS = [
   { key: 'power', name: '电源' },
   { key: 'weapons', name: '武器' },
@@ -218,6 +221,7 @@ function superellipsePoint(angleDegrees, radius) {
 
 function shieldColor(ratio) {
   const value = Math.max(0, Math.min(1, ratio));
+  if (mk2) return value < 0.3 ? "#ff7980" : value < 0.6 ? "#ffb275" : "#e1e7ff";
   const hue = value >= 0.58
     ? 46 + (value - 0.58) / 0.42 * 90
     : 46 * value / 0.58;
@@ -246,6 +250,10 @@ function shieldGlassState(ratio) {
     ));
   }
 
+  if (mk2 && value >= 0.6) {
+    const healthy = [0.39, 0.55, 1];
+    color = healthy.map((channel, i) => channel + (yellow[i] - channel) * ((1 - value) / 0.4));
+  }
   const damage = 1 - value;
   const visibility = Math.pow(damage, 1.15);
   return {
@@ -708,7 +716,7 @@ function createDirectionTitle(title) {
   return createCanvasLabelMesh({
     text: title,
     font: '600 72px "Noto Sans SC", sans-serif',
-    drawColor: '#aaa394',
+    drawColor: mk2 ? '#a7b6d8' : '#aaa394',
     planeWidth: 0.86,
     planeHeight: 0.23,
     canvasWidth: 384,
@@ -720,12 +728,12 @@ function createDirectionTitle(title) {
 function createDirectionValue(value) {
   return createCanvasLabelMesh({
     text: value,
-    font: '700 150px "IBM Plex Mono", monospace',
+    font: mk2 ? '500 135px Arial, sans-serif' : '700 150px "IBM Plex Mono", monospace',
     planeWidth: 1.25,
     planeHeight: 0.55,
     canvasWidth: 512,
     canvasHeight: 224,
-    glow: 24,
+    glow: mk2 ? 0 : 24,
     renderOrder: 11,
   });
 }
@@ -748,7 +756,7 @@ function createShieldHealthLabels() {
   const hullTitle = createCanvasLabelMesh({
     text: '船体',
     font: '600 72px "Noto Sans SC", sans-serif',
-    drawColor: '#aaa394',
+    drawColor: mk2 ? '#a7b6d8' : '#aaa394',
     planeWidth: 0.86,
     planeHeight: 0.23,
     canvasWidth: 384,
@@ -758,12 +766,12 @@ function createShieldHealthLabels() {
   hullTitle.position.set(0, 0.35, 0);
   const hullValue = createCanvasLabelMesh({
     text: '100%',
-    font: '700 210px "IBM Plex Mono", monospace',
+    font: mk2 ? '600 207px Arial, sans-serif' : '700 210px "IBM Plex Mono", monospace',
     planeWidth: 1.62,
     planeHeight: 0.71,
     canvasWidth: 640,
     canvasHeight: 280,
-    glow: 30,
+    glow: mk2 ? 0 : 30,
     renderOrder: 11,
   });
   hullValue.position.set(0, 0.02, 0.002);
@@ -968,6 +976,40 @@ function applyShieldDynamics({ pitch = 0, lateral = 0 } = {}) {
 
 function updateShieldDynamics(values = {}) {
   applyShieldDynamics(values);
+}
+
+// Flight instruments expose climb rate and heading, not Euler angles.
+// Approximate tilt from the flight path and bank from the shortest signed turn.
+let lastShieldSample = null;
+function trackShieldMotion(vehicle) {
+  const instruments = vehicle?.flight?.instruments;
+  if (walkState.view !== 'ship' || !instruments || vehicle.flight.state?.is_landed ||
+      vehicle.quantum_travel?.state === 'TRAVELING') {
+    lastShieldSample = null;
+    if (shieldDynamics.pitch || shieldDynamics.lateral) applyShieldDynamics();
+    return;
+  }
+
+  const heading = finiteNumber(instruments.heading);
+  const time = finiteNumber(transportMeta.received_at_unix_ms);
+  const speed = finiteNumber(instruments.speed) ?? 0;
+  const climb = finiteNumber(instruments.vertical_speed_indicator) ?? 0;
+  const previous = lastShieldSample;
+  const dt = previous && time != null ? (time - previous.time) / 1000 : 0;
+  const sameShip = previous && previous.ship === vehicle.class_name &&
+    previous.source === transportMeta.source;
+  if (sameShip && dt === 0 && heading === previous.heading && climb === previous.climb) return;
+  const continuous = sameShip && dt > 0 && dt <= 0.35;
+  const delta = continuous && heading != null && previous.heading != null
+    ? ((heading - previous.heading + 540) % 360) - 180 : 0;
+  const turnRate = continuous && Math.abs(delta) < 120 * dt ? delta / dt : 0;
+  const lateral = Math.abs(turnRate) < 0.5 ? 0 : Math.tanh(turnRate / 24);
+  const pitch = Math.abs(climb) < 0.5 ? 0 : clamp(climb / Math.max(20, speed * 0.65), -1, 1);
+  lastShieldSample = time == null ? null :
+    { time, heading, climb, ship: vehicle.class_name, source: transportMeta.source };
+  if (pitch !== shieldDynamics.pitch || lateral !== shieldDynamics.lateral) {
+    applyShieldDynamics({ pitch, lateral });
+  }
 }
 
 function renderShield(ratios = healthDisplayState) {
@@ -1178,15 +1220,22 @@ function renderAlerts() {
     hit: 'hit',
     missile: 'misl',
   };
-  grid.innerHTML = ALERT_DEFINITIONS.map(({ key, name }) => (
-    `<div class="annunciator ${statuses[key]}${(
-      rawAnnunciators
-        ? String(rawAnnunciators[rawFor[key]] || '').endsWith('_FLASHING')
-        : statuses[key] === 'major'
-    ) ? ' flashing' : ''}">` +
-      `<span>${name}</span>` +
-    '</div>'
-  )).join('');
+  // Keep each lamp mounted so telemetry updates don't restart its pulse.
+  ALERT_DEFINITIONS.forEach(({ key, name }, index) => {
+    let lamp = grid.children[index];
+    if (!lamp) {
+      lamp = document.createElement('div');
+      const label = document.createElement('span');
+      label.textContent = name;
+      lamp.append(label);
+      grid.append(lamp);
+    }
+    const flashing = rawAnnunciators
+      ? String(rawAnnunciators[rawFor[key]] || '').endsWith('_FLASHING')
+      : statuses[key] === 'major';
+    const classes = `annunciator ${statuses[key]}${flashing ? ' flashing' : ''}`;
+    if (lamp.className !== classes) lamp.className = classes;
+  });
 
   const statusList = Object.values(statuses);
   const activeCount = statusList.filter((status) => (
@@ -1198,6 +1247,13 @@ function renderAlerts() {
   summary.classList.toggle('is-major', statusList.includes('major'));
 }
 
+const powerGlyphs = {
+  powerplants: 'M12 2v10 M6.5 5.5a9 9 0 1 0 11 0',
+  shield_generators: 'M12 2 3.5 5.5V11Q4 18 12 22Q20 18 20.5 11V5.5Z M8 10l4-2 4 2',
+  engines: 'M4 14 8 4h8l4 10Z M8 17v2m4-2v5m4-5v2 M7 9h10',
+  weapons: 'M12 2v6m0 8v6M2 12h6m8 0h6 M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M11.5 12h1',
+};
+
 function initializePowerControls() {
   const primaryHost = document.querySelector('#power-primary');
   const secondaryHost = document.querySelector('#power-secondary');
@@ -1207,6 +1263,9 @@ function initializePowerControls() {
     button.dataset.power = key;
     button.className = group === 'primary' ? 'power-toggle' : 'power-mini';
     button.innerHTML = `<span>${label}</span>`;
+    if (mk2 && powerGlyphs[key]) {
+      button.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${powerGlyphs[key]}"/></svg>`);
+    }
     button.disabled = readonly;
     if (readonly) {
       button.classList.add('is-readonly');
@@ -1286,6 +1345,17 @@ function renderQuantum() {
   });
   card.classList.toggle('is-calibrating', calibrating);
   card.classList.toggle('is-calibrated', calibrationComplete);
+  if (mk2) {
+    const frame = card.querySelector('.drive-frame rect');
+    frame.style.strokeDashoffset = String(100 * (1 - calibrationProgress));
+    const phase = { spooling: '预热', spooled: '预热完成', cooling: '冷却', ready: '就绪', traveling: '跃迁中' };
+    const calibration = calibrationComplete ? '校准完成' : calibrating ? '校准中' : '等待校准';
+    const label = card.querySelector('.quantum-title .eyebrow');
+    const status = ['spooling', 'spooled', 'cooling'].includes(visualPhase)
+      ? phase[visualPhase] + ' · ' + calibration
+      : phase[visualPhase] || '量子模式';
+    if (label.textContent !== status) label.textContent = status;
+  }
   card.dataset.phase = visualPhase;
   card.dataset.calibration = calibrating
     ? 'calibrating'
@@ -1577,6 +1647,7 @@ function handleControlAction(key) {
     if (key === 'gear' || key === 'doors') {
       if (dashboardState.controlPending.has(key)) return;
       dashboardState.controlPending.set(key, !dashboardState.controls[key]);
+      renderedValues.delete(renderControls);
       renderControls();
       scheduleControlFinish(
         key,
@@ -1588,7 +1659,11 @@ function handleControlAction(key) {
       triggerTelemetryAction(key === 'gear' ? 'v_toggle_landing_system' : 'v_toggle_all_doors');
       return;
     }
-    if (key === 'missile' || key === 'cruise') {
+    if (key === 'missile' || key === 'scan') {
+      switchFlightMode(key);
+      return;
+    }
+    if (key === 'cruise') {
       triggerTelemetryHotkey(key);
       return;
     }
@@ -1607,13 +1682,6 @@ function handleControlAction(key) {
           : 'v_set_mining_mode',
       );
       return;
-    }
-    if (key === 'scan') {
-      triggerTelemetryActionFromCandidates([
-        'v_toggle_scan_mode',
-        'v_set_scan_mode',
-        'v_scan_mode_toggle',
-      ]);
     }
     return;
   }
@@ -1671,9 +1739,15 @@ function renderFuels() {
   const hydrogen = clamp(dashboardState.hydrogenFuel, 0, 1);
   const quantum = clamp(dashboardState.quantumFuel, 0, 1);
   document.querySelector('#hydrogen-fuel-value').textContent = `${Math.round(hydrogen * 100)}%`;
-  document.querySelector('#hydrogen-fuel-bar').style.width = `${hydrogen * 100}%`;
+  document.querySelector('#hydrogen-fuel-bar').style.setProperty('--level', `${hydrogen * 100}%`);
   document.querySelector('#quantum-fuel-value').textContent = `${Math.round(quantum * 100)}%`;
-  document.querySelector('#quantum-fuel-bar').style.width = `${quantum * 100}%`;
+  document.querySelector('#quantum-fuel-bar').style.setProperty('--level', `${quantum * 100}%`);
+}
+
+function setInstrumentText(selector, value) {
+  const element = document.querySelector(selector);
+  const text = String(value);
+  if (element.textContent !== text) element.textContent = text;
 }
 
 function renderFlight() {
@@ -1682,17 +1756,15 @@ function renderFlight() {
     Number.isFinite(value) ? value.toFixed(digits) : fallback;
   const verticalSign = verticalSpeed >= 0 ? '+' : '−';
   const roundedHeading = Number.isFinite(heading) ? Math.round(heading) % 360 : null;
-  document.querySelector('#speed').textContent = Number.isFinite(speed) ? Math.round(speed) : '—';
-  document.querySelector('#flight-altitude').textContent = numberText(radarAltitude, 1);
-  document.querySelector('#flight-vsi').textContent =
-    Number.isFinite(verticalSpeed)
+  setInstrumentText('#speed', Number.isFinite(speed) ? Math.round(speed) : '—');
+  setInstrumentText('#flight-altitude', numberText(radarAltitude, 1));
+  setInstrumentText('#flight-vsi', Number.isFinite(verticalSpeed)
       ? `${verticalSign}${Math.abs(verticalSpeed).toFixed(1)}`
-      : '—';
-  document.querySelector('#flight-g').textContent = numberText(gLoad, 1);
-  document.querySelector('#flight-heading').textContent =
-    roundedHeading == null
+      : '—');
+  setInstrumentText('#flight-g', numberText(gLoad, 1));
+  setInstrumentText('#flight-heading', roundedHeading == null
       ? '—'
-      : String(roundedHeading < 0 ? roundedHeading + 360 : roundedHeading).padStart(3, '0');
+      : String(roundedHeading < 0 ? roundedHeading + 360 : roundedHeading).padStart(3, '0'));
 }
 
 function updateFlightDemo() {
@@ -1716,18 +1788,21 @@ function updateFlightDemo() {
 function renderTopbar() {
   const title = document.querySelector('#console-title');
   const subtitle = document.querySelector('#console-subtitle');
+  const eyebrow = document.querySelector('#console-eyebrow');
   const metricLabel = document.querySelector('#top-metric-label');
   const masterMode = document.querySelector('#master-mode');
 
   if (walkState.view === 'walk') {
+    eyebrow.textContent = 'MobiGlas';
     title.textContent = '个人终端';
     subtitle.textContent = walkState.playerName || '未知角色';
     metricLabel.textContent = '行动状态';
     masterMode.textContent = walkState.locomotion === 'EVA' ? 'EVA' : '步行';
-    document.title = 'SC Pad · RSI 个人终端';
+    document.title = 'SC Pad · 个人终端';
     return;
   }
 
+  eyebrow.textContent = 'ROBERTS SPACE INDUSTRIES';
   const cruiseMode =
     dashboardState.quantumThermalPhase !== 'off' ||
     (!liveTelemetry && dashboardState.controls.coupled && dashboardState.controls.cruise);
@@ -1805,25 +1880,27 @@ function renderWalkVitals() {
   const vitalsCard = document.querySelector('.vitals-card');
   setConditionState(vitalsCard, overallState);
   setConditionState(document.querySelector('#walk-vitals-summary'), overallState);
-  document.querySelector('#walk-vitals-summary').textContent =
-    overallState === 'danger' ? '体征危急' : overallState === 'warning' ? '需要关注' : '状态良好';
+  setInstrumentText('#walk-vitals-summary', overallState === 'danger' ? '体征危急' : overallState === 'warning' ? '需要关注' : '状态良好');
 
-  document.querySelector('#walk-health-value').textContent = Math.round(health * 100);
-  document.querySelector('#walk-health-bar').style.width = `${health * 100}%`;
-  document.querySelector('#walk-oxygen-value').textContent = Math.round(oxygen * 100);
-  document.querySelector('#walk-body-temp-value').textContent = bodyTemperature.toFixed(1);
-  document.querySelector('#walk-heart-rate-value').textContent = Math.round(heartRate);
+  const setVitalRing = (selector, level, state) => {
+    const ring = document.querySelector(selector);
+    ring.style.setProperty('--value', `${Math.round(level * 100)}%`);
+    setConditionState(ring, state);
+  };
 
-  setConditionState(document.querySelector('.vital-oxygen'), oxygenState);
+  setVitalRing('.vital-ring-health', health, healthState);
+  setVitalRing('.vital-ring-oxygen', oxygen, oxygenState);
+  setVitalRing('.vital-ring-hunger', hunger, hungerState);
+  setVitalRing('.vital-ring-thirst', thirst, thirstState);
+  setInstrumentText('#walk-health-value', Math.round(health * 100));
+  setInstrumentText('#walk-oxygen-value', Math.round(oxygen * 100));
+  setInstrumentText('#walk-hunger-value', hungerPercent);
+  setInstrumentText('#walk-thirst-value', thirstPercent);
+  setInstrumentText('#walk-body-temp-value', bodyTemperature.toFixed(1));
+  setInstrumentText('#walk-heart-rate-value', Math.round(heartRate));
+
   setConditionState(document.querySelector('.vital-temperature'), temperatureState);
   setConditionState(document.querySelector('.vital-heart-rate'), heartState);
-
-  document.querySelector('#walk-hunger-value').textContent = `${hungerPercent}%`;
-  document.querySelector('#walk-hunger-bar').style.width = `${hungerPercent}%`;
-  document.querySelector('#walk-thirst-value').textContent = `${thirstPercent}%`;
-  document.querySelector('#walk-thirst-bar').style.width = `${thirstPercent}%`;
-  setConditionState(document.querySelector('#walk-hunger-bar').closest('.vital-supply'), hungerState);
-  setConditionState(document.querySelector('#walk-thirst-bar').closest('.vital-supply'), thirstState);
 }
 
 function renderWalkEnvironment() {
@@ -1844,18 +1921,18 @@ function renderWalkEnvironment() {
   environmentCard.classList.toggle('is-hazard', hazardous);
   document.querySelector('#walk-personnel-card').classList.toggle('has-environment-hazard', hazardous);
   setConditionState(document.querySelector('#walk-environment-summary'), hazardous ? 'danger' : 'normal');
-  document.querySelector('#walk-environment-summary').textContent = hazardous ? '环境危险' : '环境适宜';
+  setInstrumentText('#walk-environment-summary', hazardous ? '环境危险' : '环境适宜');
 
-  document.querySelector('#walk-external-temp-value').textContent = temperatureMissing
+  setInstrumentText('#walk-external-temp-value', temperatureMissing
     ? '—'
     : Number.isInteger(environment.temperature)
       ? String(environment.temperature)
-      : environment.temperature.toFixed(1);
-  document.querySelector('#walk-external-temp-unit').textContent = temperatureMissing ? '深空' : '°C';
-  document.querySelector('#walk-gravity-value').textContent = Math.max(0, environment.gravity).toFixed(2);
-  document.querySelector('#walk-breathable-value').textContent = breathable ? '可呼吸' : '不可呼吸';
-  document.querySelector('#walk-pressure-value').textContent = Math.round(pressureHpa);
-  document.querySelector('#walk-radiation-value').textContent = Math.max(0, environment.radiation).toFixed(3);
+      : environment.temperature.toFixed(1));
+  setInstrumentText('#walk-external-temp-unit', temperatureMissing ? '深空' : '°C');
+  setInstrumentText('#walk-gravity-value', Math.max(0, environment.gravity).toFixed(2));
+  setInstrumentText('#walk-breathable-value', breathable ? '可呼吸' : '不可呼吸');
+  setInstrumentText('#walk-pressure-value', Math.round(pressureHpa));
+  setInstrumentText('#walk-radiation-value', Math.max(0, environment.radiation).toFixed(3));
 }
 
 function formatContractCountdown(totalSeconds) {
@@ -1924,10 +2001,471 @@ function renderFooterState() {
     walkState.occupancy === 'ship' ? '模拟离船' : '模拟登船';
 }
 
-function renderView() {
+function selectedView() {
   const automaticView = walkState.occupancy === 'ship' ? 'ship' : 'walk';
-  const view = walkState.manualView || automaticView;
+  return walkState.manualView || automaticView;
+}
+
+// Manufacturer handoff sequences. RSI is the only asset wired for now, so every
+// vehicle intentionally resolves here until other manufacturers are supplied.
+const MANUFACTURER_REVEALS = {
+  rsi: { name: 'Roberts Space Industries', asset: './assets/rsi-logo-revealed.svg' },
+};
+
+function resolveManufacturerReveal(_vehicle) {
+  return MANUFACTURER_REVEALS.rsi;
+}
+
+let revealToken = 0;
+let revealAnimations = [];
+let revealTargets = [];
+let revealDraftFrame = null;
+let revealTimers = [];
+const REVEAL_TIME_SCALE = 0.8;
+
+const revealEasing = {
+  steady: (value) => value,
+  standard: (value) => 1 - Math.pow(1 - value, 3),
+  out: (value) => 1 - Math.pow(1 - value, 3),
+  in: (value) => value * value * value,
+};
+
+function revealProgress(time, delay, duration, easing) {
+  if (time <= delay) return 0;
+  if (time >= delay + duration) return 1;
+  return easing((time - delay) / duration);
+}
+
+function buildDraftCanvas(overlay) {
+  const canvas = overlay.querySelector('#draft-canvas');
+  const width = Math.max(1, overlay.clientWidth || window.innerWidth);
+  const height = Math.max(1, overlay.clientHeight || window.innerHeight);
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const edge = Math.min(width, height) < 760 ? 16 : 24;
+  const left = edge;
+  const right = width - edge;
+  const top = edge;
+  const bottom = height - edge;
+  const stageWidth = Math.min(width * 0.76, 1120);
+  const stageHeight = stageWidth * (112 / 192);
+  const stageLeft = (width - stageWidth) / 2;
+  const stageTop = (height - stageHeight) / 2;
+  const stageScale = stageWidth / 192;
+  const mapX = (x) => stageLeft + x * stageScale;
+  const mapY = (y) => stageTop + (y - 42) * stageScale;
+
+  const straight = [];
+  const addStraight = (axis, position, isNotation, delay, duration) =>
+    straight.push({ axis, position, isNotation, delay, duration });
+  addStraight('h', top, false, 0, 460);
+  addStraight('h', bottom, false, 70, 460);
+  addStraight('v', left, false, 140, 500);
+  addStraight('v', right, false, 210, 500);
+  addStraight('h', mapY(127.9), false, 360, 560);
+  addStraight('v', mapX(96), false, 460, 620);
+  [50.84, 58, 68.7, 74.95, 86.75, 94.7, 109.91, 143].forEach((y, index) => {
+    addStraight('h', mapY(y), true, 140 + index * 90, 520);
+  });
+  [8, 27.61, 37.11, 66.44, 88, 109.5, 139.34, 149.83, 165.42, 184].forEach((x, index) => {
+    addStraight('v', mapX(x), true, 140 + (index + 8) * 90, 520);
+  });
+  straight.forEach((guide, index) => {
+    guide.exitStart = 6000 + index * 6;
+  });
+
+  const dashed = [];
+  [[60, 7], [94, 41], [117, 64], [143, 90], [176, 123]].forEach(([startX, endX], index) => {
+    dashed.push({
+      kind: 'line',
+      x1: mapX(startX),
+      y1: mapY(45),
+      x2: mapX(endX),
+      y2: mapY(148),
+      isNotation: true,
+      delay: [260, 560, 860, 1160, 1460][index],
+      duration: 620,
+    });
+  });
+  const curved = [
+    { kind: 'circle', x: 49, y: 82, radius: 18 },
+    { kind: 'circle', x: 126, y: 91, radius: 24 },
+    { kind: 'arc', x: 49, y: 82, radius: 33, start: -165, end: -12 },
+    { kind: 'arc', x: 126, y: 94, radius: 40, start: -155, end: 110 },
+    { kind: 'arc', x: 96, y: 112, radius: 72, start: 190, end: 350 },
+    { kind: 'arc', x: 96, y: 116, radius: 88, start: 198, end: 342 },
+  ];
+  const curvedTiming = [[680, 360], [760, 660], [800, 780], [900, 980], [1000, 1240], [1060, 1420]];
+  curved.forEach((guide, index) => {
+    dashed.push({
+      ...guide,
+      cx: mapX(guide.x),
+      cy: mapY(guide.y),
+      radius: guide.radius * stageScale,
+      isNotation: false,
+      delay: curvedTiming[index][1],
+      duration: curvedTiming[index][0],
+    });
+  });
+  dashed.forEach((guide, index) => {
+    guide.exitStart = 6010 + index * 8;
+  });
+
+  const step = width < 1000 ? 10 : 12;
+  const majorEvery = step * 4;
+  const labelEvery = step * 8;
+  const tickLines = [];
+  const tickLabels = [];
+  for (let x = left + step; x < right - 1; x += step) {
+    const offset = x - left;
+    const major = offset % majorEvery === 0;
+    const tick = major ? 8 : 4;
+    tickLines.push({ x1: x, y1: top, x2: x, y2: top + tick, major });
+    tickLines.push({ x1: x, y1: bottom, x2: x, y2: bottom - tick, major });
+    if (offset % labelEvery === 0) {
+      tickLabels.push({ x, y: top - 8, text: String(offset).padStart(3, '0') });
+    }
+  }
+  for (let y = top + step; y < bottom - 1; y += step) {
+    const offset = y - top;
+    const major = offset % majorEvery === 0;
+    const tick = major ? 8 : 4;
+    tickLines.push({ x1: left, y1: y, x2: left + tick, y2: y, major });
+    tickLines.push({ x1: right, y1: y, x2: right - tick, y2: y, major });
+  }
+
+  const readPaths = (selector) => [...overlay.querySelectorAll(selector)].map((element) => ({
+    path: new Path2D(element.getAttribute('d')),
+    length: element.getTotalLength(),
+  }));
+  return {
+    canvas,
+    ctx,
+    width,
+    height,
+    dpr,
+    left,
+    right,
+    top,
+    bottom,
+    stageLeft,
+    stageTop,
+    stageWidth,
+    stageHeight,
+    stageScale,
+    straight,
+    dashed,
+    tickLines,
+    tickLabels,
+    ink: readPaths('.draft-ink path'),
+    amber: readPaths('.draft-amber path'),
+    logo: overlay.querySelector('.draft-logo-final'),
+  };
+}
+
+function drawDraftFrame(scene, time) {
+  const {
+    ctx,
+    width,
+    height,
+    dpr,
+    left,
+    right,
+    top,
+    bottom,
+    stageLeft,
+    stageTop,
+    stageWidth,
+    stageHeight,
+    stageScale,
+  } = scene;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'miter';
+
+  const enter = (guide) => revealProgress(time, guide.delay, guide.duration, revealEasing.standard);
+  const leave = (guide) => revealProgress(time, guide.exitStart, 560, revealEasing.in);
+  const guideStyle = (isNotation) => {
+    ctx.strokeStyle = isNotation ? 'rgba(124, 168, 203, 0.31)' : 'rgba(139, 184, 219, 0.62)';
+    ctx.lineWidth = isNotation ? 1 : 1.15;
+  };
+
+  for (const guide of scene.straight) {
+    const drawn = enter(guide);
+    if (drawn <= 0) continue;
+    let start = 0;
+    let end = drawn;
+    if (time >= guide.exitStart) {
+      start = leave(guide);
+      if (start >= 1) continue;
+      end = 1;
+    }
+    guideStyle(guide.isNotation);
+    ctx.beginPath();
+    if (guide.axis === 'h') {
+      ctx.moveTo(left + (right - left) * start, guide.position);
+      ctx.lineTo(left + (right - left) * end, guide.position);
+    } else {
+      ctx.moveTo(guide.position, top + (bottom - top) * start);
+      ctx.lineTo(guide.position, top + (bottom - top) * end);
+    }
+    ctx.stroke();
+  }
+
+  for (const guide of scene.dashed) {
+    const drawn = enter(guide);
+    if (drawn <= 0) continue;
+    let start = 0;
+    let end = drawn;
+    if (time >= guide.exitStart) {
+      start = leave(guide);
+      if (start >= 1) continue;
+      end = 1;
+    }
+    guideStyle(guide.isNotation);
+    ctx.beginPath();
+    if (guide.kind === 'line') {
+      ctx.moveTo(guide.x1 + (guide.x2 - guide.x1) * start, guide.y1 + (guide.y2 - guide.y1) * start);
+      ctx.lineTo(guide.x1 + (guide.x2 - guide.x1) * end, guide.y1 + (guide.y2 - guide.y1) * end);
+    } else if (guide.kind === 'circle') {
+      const circleStart = -Math.PI / 2;
+      ctx.arc(
+        guide.cx,
+        guide.cy,
+        guide.radius,
+        circleStart + Math.PI * 2 * start,
+        circleStart + Math.PI * 2 * end,
+      );
+    } else {
+      const arcStart = (guide.start * Math.PI) / 180;
+      const arcEnd = (guide.end * Math.PI) / 180;
+      ctx.arc(
+        guide.cx,
+        guide.cy,
+        guide.radius,
+        arcStart + (arcEnd - arcStart) * start,
+        arcStart + (arcEnd - arcStart) * end,
+      );
+    }
+    ctx.stroke();
+  }
+
+  let tickAlpha = revealProgress(time, 120, 700, revealEasing.out) * 0.88;
+  tickAlpha *= 1 - revealProgress(time, 6010, 420, revealEasing.in);
+  if (tickAlpha > 0) {
+    ctx.save();
+    ctx.globalAlpha = tickAlpha;
+    ctx.lineWidth = 1.1;
+    for (const tick of scene.tickLines) {
+      ctx.strokeStyle = tick.major ? 'rgba(220, 235, 248, 0.9)' : 'rgba(173, 205, 231, 0.68)';
+      ctx.beginPath();
+      ctx.moveTo(tick.x1, tick.y1);
+      ctx.lineTo(tick.x2, tick.y2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(184, 211, 233, 0.8)';
+    ctx.font = '500 10px "IBM Plex Mono", "SFMono-Regular", Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    for (const label of scene.tickLabels) ctx.fillText(label.text, label.x, label.y);
+    ctx.restore();
+  }
+
+  // Guides and the RSI strokes start together. The guides sweep ahead while
+  // the mark keeps moving at a steady pen speed over the finished plot.
+  const inkFade = 1 - revealProgress(time, 5400, 500, revealEasing.in);
+  if (inkFade > 0) {
+    ctx.save();
+    ctx.setTransform(
+      dpr * stageScale,
+      0,
+      0,
+      dpr * stageScale,
+      dpr * stageLeft,
+      dpr * (stageTop - 42 * stageScale),
+    );
+    ctx.globalAlpha = inkFade;
+    ctx.lineWidth = 2.35 / stageScale;
+    ctx.strokeStyle = '#e7f1fa';
+    const inkTiming = [[1600, 0], [620, 1060], [1550, 1750], [520, 2960]];
+    scene.ink.forEach((entry, index) => {
+      const [duration, delay] = inkTiming[index];
+      const drawn = revealProgress(time, delay, duration, revealEasing.steady);
+      if (drawn <= 0) return;
+      ctx.setLineDash([entry.length, entry.length]);
+      ctx.lineDashOffset = entry.length * (1 - drawn);
+      ctx.stroke(entry.path);
+    });
+    ctx.lineWidth = 2.45 / stageScale;
+    ctx.strokeStyle = '#fbb815';
+    scene.amber.forEach((entry, index) => {
+      const drawn = revealProgress(time, 3540 + index * 190, 360, revealEasing.out);
+      if (drawn <= 0) return;
+      ctx.setLineDash([entry.length, entry.length]);
+      ctx.lineDashOffset = entry.length * (1 - drawn);
+      ctx.stroke(entry.path);
+    });
+    ctx.restore();
+  }
+
+  const logoAlpha = revealProgress(time, 4780, 780, revealEasing.out);
+  if (logoAlpha > 0 && scene.logo.complete && scene.logo.naturalWidth > 0) {
+    ctx.save();
+    ctx.globalAlpha = logoAlpha;
+    ctx.drawImage(scene.logo, stageLeft, stageTop, stageWidth, stageHeight);
+    ctx.restore();
+  }
+}
+
+function cancelManufacturerReveal() {
+  revealToken += 1;
+  if (revealDraftFrame !== null) {
+    cancelAnimationFrame(revealDraftFrame);
+    revealDraftFrame = null;
+  }
+  revealTimers.forEach((timer) => clearTimeout(timer));
+  revealTimers = [];
+  revealAnimations.forEach((animation) => animation.cancel());
+  revealAnimations = [];
+  revealTargets.forEach((target) => target.classList.remove('is-draft-entry'));
+  revealTargets = [];
+  document.documentElement.classList.remove('is-manufacturer-revealing');
+  const overlay = document.querySelector('#manufacturer-reveal');
+  if (overlay) {
+    overlay.hidden = true;
+    overlay.classList.remove('is-handoff');
+  }
+}
+
+async function playManufacturerReveal(vehicle) {
+  const overlay = document.querySelector('#manufacturer-reveal');
+  const story = resolveManufacturerReveal(vehicle);
+  if (!overlay || !story || reduceMotion || typeof overlay.animate !== 'function') return;
+
+  cancelManufacturerReveal();
+  const token = revealToken;
+  const root = document.documentElement;
+  root.classList.add('is-manufacturer-revealing');
+  overlay.classList.remove('is-handoff');
+  const finalLogo = overlay.querySelector('.draft-logo-final');
+  if (finalLogo.getAttribute('src') !== story.asset) finalLogo.src = story.asset;
+  overlay.hidden = false;
+  const scene = buildDraftCanvas(overlay);
+
+  const animate = (element, keyframes, duration, delay = 0, easing = 'linear', fill = 'both') => {
+    const animation = element.animate(keyframes, {
+      duration: duration * REVEAL_TIME_SCALE,
+      delay: delay * REVEAL_TIME_SCALE,
+      easing,
+      fill,
+    });
+    revealAnimations.push(animation);
+    return animation;
+  };
+  const drawStart = performance.now();
+  const paintDraft = (now) => {
+    if (token !== revealToken) return;
+    const elapsed = (now - drawStart) / REVEAL_TIME_SCALE;
+    drawDraftFrame(scene, elapsed);
+    if (elapsed < 6700) {
+      revealDraftFrame = requestAnimationFrame(paintDraft);
+    } else {
+      revealDraftFrame = null;
+    }
+  };
+  revealDraftFrame = requestAnimationFrame(paintDraft);
+
+  // The finished logo hands off to the ship interface. Each component still
+  // arrives as a dashed drafting fragment before settling into live UI.
+  const sketchKeyframes = [
+    { opacity: 0, transform: 'translate3d(-10px, 0, 0)' },
+    { opacity: 0.86, transform: 'translate3d(0, 0, 0)', offset: 0.58 },
+    { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+  ];
+  const revealSketch = (selector, delay, duration, easing = 'cubic-bezier(0.22, 0.61, 0.36, 1)') => {
+    const target = overlay.ownerDocument.querySelector(selector);
+    if (!target || target.closest('[hidden]')) return null;
+    target.classList.add('is-draft-entry');
+    revealTargets.push(target);
+    const animation = animate(target, sketchKeyframes, duration, delay, easing, 'backwards');
+    animation.finished
+      .then(() => target.classList.remove('is-draft-entry'))
+      .catch(() => {});
+    return animation;
+  };
+  const revealChrome = (selector, delay, duration = 280) => {
+    const target = document.querySelector(selector);
+    if (!target) return null;
+    return animate(
+      target,
+      [{ opacity: 0 }, { opacity: 1 }],
+      duration,
+      delay,
+      'ease-out',
+      'backwards',
+    );
+  };
+
+  revealChrome('.topbar', 7790, 250);
+  revealChrome('.status-panel', 7770, 280);
+  revealSketch('.shield-module', 7920, 480);
+  revealSketch('.flight-module', 8070, 420);
+  revealSketch('.alerts-module', 8200, 420);
+  revealSketch('.power-module', 8330, 440);
+  revealSketch('.fuel-strip', 8440, 320);
+  revealSketch('.controls-content .quantum-control', 8560, 440);
+  const cards = [...document.querySelectorAll('.control-grid .control-card')];
+  cards.forEach((card, index) => {
+    card.classList.add('is-draft-entry');
+    revealTargets.push(card);
+    const animation = animate(
+      card,
+      sketchKeyframes,
+      440,
+      8780 + index * 90,
+      'cubic-bezier(0.22, 0.61, 0.36, 1)',
+      'backwards',
+    );
+    animation.finished
+      .then(() => card.classList.remove('is-draft-entry'))
+      .catch(() => {});
+  });
+  revealChrome('.status-footer', 9510, 490);
+
+  const fade = animate(scene.canvas, [{ opacity: 1 }, { opacity: 0 }], 520, 7760, 'ease-out');
+  revealTimers.push(setTimeout(() => {
+    if (token === revealToken) overlay.classList.add('is-handoff');
+  }, 7760 * REVEAL_TIME_SCALE));
+  const completion = Promise.all(
+    revealAnimations.map((animation) => animation.finished),
+  ).catch(() => null);
+  try {
+    await Promise.all([fade.finished, completion]);
+  } catch {
+    return;
+  }
+  if (token !== revealToken) return;
+  overlay.hidden = true;
+  revealAnimations.forEach((animation) => animation.cancel());
+  revealAnimations = [];
+  revealTargets.forEach((target) => target.classList.remove('is-draft-entry'));
+  revealTargets = [];
+  revealTimers.forEach((timer) => clearTimeout(timer));
+  revealTimers = [];
+  overlay.classList.remove('is-handoff');
+  root.classList.remove('is-manufacturer-revealing');
+}
+
+function renderView() {
+  const previousView = walkState.view;
+  const view = selectedView();
   walkState.view = view;
+  document.documentElement.dataset.view = view;
 
   document.querySelectorAll('[data-view-panel]').forEach((panel) => {
     panel.hidden = panel.dataset.viewPanel !== view;
@@ -1948,6 +2486,10 @@ function renderView() {
   renderTopbar();
   renderFooterState();
   if (liveTelemetry) updateFooterCaption();
+  if (view === 'walk') cancelManufacturerReveal();
+  if (previousView === 'walk' && view === 'ship') {
+    void playManufacturerReveal(dashboardState.telemetryVehicle);
+  }
 }
 
 function resetWalkingEnvironment() {
@@ -1992,7 +2534,12 @@ function toggleWalkEva() {
 }
 
 function tickWalkContract() {
-  if (liveTelemetry) return;
+  if (liveTelemetry) {
+    if (walkState.view === 'walk' && walkState.contractTracked && !telemetryRuntime.replay?.active) {
+      scheduleTelemetryRender();
+    }
+    return;
+  }
   if (!walkState.contractTracked || !walkState.contract || walkState.contract.remainingSeconds <= 0) {
     return;
   }
@@ -2004,7 +2551,8 @@ function initializeWalk() {
   document.querySelectorAll('[data-view-target]').forEach((button) => {
     button.addEventListener('click', () => {
       walkState.manualView = button.dataset.viewTarget;
-      renderView();
+      if (liveTelemetry) scheduleTelemetryRender();
+      else renderView();
     });
   });
   document.querySelector('#toggle-occupancy').addEventListener('click', () => {
@@ -2069,9 +2617,7 @@ function initializeDashboard() {
   initializePowerControls();
   document.querySelector('#quantum-mode-toggle').addEventListener('click', () => {
     if (liveTelemetry) {
-      if (['live', 'mock'].includes(telemetryRuntime.source?.mode)) {
-        triggerTelemetryAction('v_set_quantum_mode');
-      }
+      switchFlightMode('quantum');
       return;
     }
     if (dashboardState.quantumThermalPhase === 'off') {
@@ -2153,6 +2699,13 @@ function finiteNumber(value) {
   return Number.isFinite(number) ? number : null;
 }
 
+const F32_MAX = 3.4028234663852886e38;
+
+function instrumentNumber(value) {
+  const number = finiteNumber(value);
+  return number != null && Math.abs(number) < F32_MAX ? number : null;
+}
+
 function telemetryNowMs() {
   if (liveTelemetry && telemetryRuntime.replay?.active) {
     const replayTimestamp = finiteNumber(transportMeta.received_at_unix_ms);
@@ -2231,8 +2784,8 @@ async function triggerTelemetryAction(actionName, holdMs) {
       action_name: actionName,
       ...(holdMs == null ? {} : { hold_ms: holdMs }),
     });
-    if (!result.ok) {
-      showTelemetryFeedback(result.error || '指令未执行');
+    if (!result.ok || (result.status && result.status !== 'Ok')) {
+      showTelemetryFeedback(result.error || `指令未执行 · ${result.status}`);
       return false;
     }
     return true;
@@ -2240,6 +2793,72 @@ async function triggerTelemetryAction(actionName, holdMs) {
     showTelemetryFeedback(error.message || String(error));
     return false;
   }
+}
+
+// Master mode and operator mode are independent. An RPC acknowledgement
+// alone does not mean the operator mode changed.
+let pendingMode = null;
+
+function confirmFlightMode() {
+  if (!pendingMode) return;
+  if (!telemetrySourceCommandable() || !transportState.vehicle ||
+      transportState.actor?.state?.operator_mode === pendingMode.target) {
+    clearTimeout(pendingMode.timer);
+    pendingMode = null;
+  }
+}
+
+async function switchFlightMode(key) {
+  if (!telemetrySourceCommandable() || pendingMode) return;
+  const operator = transportState.actor?.state?.operator_mode;
+  const master = transportState.vehicle?.master_mode?.mode;
+  if (!operator || !master) {
+    showTelemetryFeedback('等待飞船模式遥测');
+    return;
+  }
+  const nav = master === 'NAVIGATION';
+  let action;
+  let target;
+  if (key === 'quantum') {
+    if (operator === 'QUANTUM_NAVIGATION') {
+      action = 'v_master_mode_set_scm';
+      target = 'COMBAT';
+    } else {
+      action = nav ? 'v_set_quantum_mode' : 'v_master_mode_set_nav';
+      target = 'QUANTUM_NAVIGATION';
+    }
+  } else if ((key === 'scan' && operator === 'SCANNING') ||
+             (key === 'missile' && operator === 'MISSILE')) {
+    action = nav ? 'v_set_quantum_mode' : 'v_set_guns_mode';
+    target = nav ? 'QUANTUM_NAVIGATION' : 'COMBAT';
+  } else if (key === 'scan') {
+    action = 'v_set_scan_mode';
+    target = 'SCANNING';
+  } else {
+    if (master !== 'SCM') {
+      showTelemetryFeedback('请先切回 SCM，再进入导弹模式');
+      return;
+    }
+    target = 'MISSILE';
+  }
+
+  const request = { target };
+  pendingMode = request;
+  const accepted = action
+    ? await triggerTelemetryAction(action)
+    : await triggerTelemetryHotkey('missile');
+  if (pendingMode !== request) return;
+  if (!accepted) {
+    pendingMode = null;
+    return;
+  }
+  request.timer = setTimeout(() => {
+    pendingMode = null;
+    showTelemetryFeedback(target === 'MISSILE'
+      ? '未检测到导弹模式，请检查游戏焦点和 Ctrl+G 绑定'
+      : '遥测未确认模式切换');
+  }, 2500);
+  confirmFlightMode();
 }
 
 async function triggerTelemetryHotkey(name) {
@@ -2325,12 +2944,16 @@ function mapTelemetryVehicle(vehicle) {
   const instruments = vehicle.flight?.instruments;
   if (isObject(instruments)) {
     const speed = finiteNumber(instruments.speed);
-    const altitude = finiteNumber(instruments.radar_altitude ?? instruments.altitude);
+    const altitudeSource = instruments.radar_altitude !== undefined
+      ? instruments.radar_altitude
+      : instruments.altitude;
+    const altitude = instrumentNumber(altitudeSource);
     const vertical = finiteNumber(instruments.vertical_speed_indicator);
     const gRaw = finiteNumber(instruments.g_meter?.current);
     const heading = finiteNumber(instruments.heading);
     if (speed != null) dashboardState.flight.speed = speed;
-    if (altitude != null) dashboardState.flight.radarAltitude = altitude;
+    // Keep a visible gap for invalid or absent radar altitude instead of a stale reading.
+    dashboardState.flight.radarAltitude = altitude;
     if (vertical != null) dashboardState.flight.verticalSpeed = vertical;
     if (gRaw != null) {
       dashboardState.flight.gLoad = gRaw > 15 ? dashboardState.flight.gLoad : Math.max(0, gRaw);
@@ -2525,18 +3148,67 @@ function mapTelemetryActor(actor) {
   }
 }
 
+// Compare small, mapped instrument values only. Transport patches mutate nested
+// objects in place, so retaining their references would miss subsequent changes.
+const renderedValues = new Map();
+function renderChanged(draw, ...values) {
+  const signature = JSON.stringify(values);
+  if (renderedValues.get(draw) === signature) return;
+  draw();
+  renderedValues.set(draw, signature);
+}
+
+let telemetryFrame = null;
+function scheduleTelemetryRender() {
+  if (telemetryFrame !== null) return;
+  telemetryFrame = requestAnimationFrame(() => {
+    telemetryFrame = null;
+    applyTelemetryState();
+  });
+}
+
 function applyTelemetryState() {
+  confirmFlightMode();
   const root = isObject(transportState) ? transportState : {};
   const actor = isObject(root.actor) ? root.actor : null;
   const vehicle = isObject(root.vehicle) ? root.vehicle : null;
   if (vehicle) mapTelemetryVehicle(vehicle);
   if (actor) mapTelemetryActor(actor);
   mapTelemetryQuantum(actor?.state, vehicle || dashboardState.telemetryVehicle);
-  render();
-  renderWalk();
-  renderDashboard();
-  renderView();
-  renderTelemetryRuntime();
+
+  if (selectedView() !== walkState.view) {
+    if (healthTweenFrame !== null) {
+      cancelAnimationFrame(healthTweenFrame);
+      healthTweenFrame = null;
+    }
+    renderedValues.clear();
+    renderView();
+  }
+  trackShieldMotion(vehicle);
+  if (walkState.view === 'walk') {
+    renderChanged(renderTopbar, walkState.playerName, walkState.locomotion);
+    renderChanged(renderWalkVitals, walkState.vitals);
+    renderChanged(renderWalkEnvironment, walkState.environment, walkState.locomotion);
+    renderChanged(renderWalkLocation, walkState.location, walkState.jurisdiction,
+      walkState.armisticeZone, walkState.uecBalance);
+    const endsAt = walkState.contractTracked && walkState.contract?.endsAtUnixMs;
+    const remaining = endsAt ? Math.ceil((endsAt - telemetryNowMs()) / 1000) : null;
+    renderChanged(renderWalkContract, walkState.contractTracked, walkState.contract, remaining);
+    return;
+  }
+  const ship = dashboardState;
+  renderChanged(renderTopbar, ship.telemetryVehicle?.name,
+    ship.telemetryVehicle?.master_mode?.mode, ship.quantumThermalPhase);
+  renderChanged(render, state);
+  renderChanged(renderAlerts, ship.telemetryAnnunciators || getAlertStatuses());
+  renderChanged(renderFlight, ship.flight);
+  renderChanged(renderPower, ship.powers);
+  renderChanged(renderQuantum, ship.quantumThermalPhase, ship.quantumThermalProgress,
+    ship.quantumCalibrationActive, ship.quantumCalibrationProgress, ship.quantumRoute,
+    telemetryRuntime.source?.mode);
+  renderChanged(renderControls, ship.controls, ship.operatorMode, ship.atcState,
+    [...ship.controlPending], [...ship.telemetryIntermediate]);
+  renderChanged(renderFuels, ship.hydrogenFuel, ship.quantumFuel);
 }
 
 function updateFooterCaption() {
@@ -2607,12 +3279,13 @@ function connectTelemetryEvents() {
     try {
       const payload = JSON.parse(event.data);
       const revision = Number(payload.revision || 0);
-      if (revision < transportRevision) return;
+      lastShieldSample = null;
+      // A reconnect may reach a restarted hub with a lower revision.
       transportRevision = revision;
       transportState = isObject(payload.state) ? payload.state : {};
       transportMeta = isObject(payload.meta) ? payload.meta : {};
       transportStatus = isObject(payload.status) ? payload.status : transportStatus;
-      applyTelemetryState();
+      scheduleTelemetryRender();
     } catch (error) {
       console.warn('Invalid telemetry snapshot', error);
     }
@@ -2625,7 +3298,7 @@ function connectTelemetryEvents() {
       transportRevision = revision;
       mergeTransportPatch(transportState, payload.patch);
       if (isObject(payload.meta)) Object.assign(transportMeta, payload.meta);
-      applyTelemetryState();
+      scheduleTelemetryRender();
     } catch (error) {
       console.warn('Invalid telemetry patch', error);
     }
@@ -2644,7 +3317,9 @@ function connectTelemetryEvents() {
   telemetryEventSource.addEventListener('heartbeat', updateStatus);
   telemetryEventSource.addEventListener('runtime', (event) => {
     try {
+      const previousMode = telemetryRuntime.source?.mode;
       telemetryRuntime = JSON.parse(event.data);
+      if (previousMode !== telemetryRuntime.source?.mode) scheduleTelemetryRender();
       renderTelemetryRuntime();
     } catch (error) {
       console.warn('Invalid runtime event', error);
@@ -2679,8 +3354,8 @@ async function initializeTelemetryBackend() {
   transportMeta = isObject(session.meta) ? session.meta : {};
   transportStatus = isObject(session.status) ? session.status : transportStatus;
   connectTelemetryEvents();
-  await loadAllowedActions();
-  applyTelemetryState();
+  renderTelemetryRuntime();
+  scheduleTelemetryRender();
 }
 
 initializeDashboard();
@@ -2690,6 +3365,10 @@ render();
 renderWalk();
 renderView();
 updateClock();
+const draftLogoPreload = document.querySelector('.draft-logo-final');
+if (typeof draftLogoPreload?.decode === 'function') {
+  void draftLogoPreload.decode().catch(() => {});
+}
 window.updateShieldDynamics = updateShieldDynamics;
 initializeTelemetryBackend();
 

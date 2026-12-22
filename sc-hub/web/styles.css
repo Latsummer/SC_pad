@@ -692,6 +692,7 @@ button:focus-visible {
 }
 
 .fuel-bar i {
+  width: var(--level);
   display: block;
   height: 100%;
   border-radius: inherit;
@@ -3385,3 +3386,9 @@ button.control-card:focus-visible,
     padding: 6px 10px 9px;
   }
 }
+
+#footer-caption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.orbit-art { display: none; }
+
+.drive-frame { display: none; }

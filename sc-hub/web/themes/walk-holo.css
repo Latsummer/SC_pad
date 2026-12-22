@@ -1,0 +1,861 @@
+/*
+ * MobiGlas walking surface.
+ * A black personal display: neutral graphite chrome, one instrument accent,
+ * and color reserved for live readings and conditions that need attention.
+ */
+html[data-view="walk"] {
+  color-scheme: dark;
+  --ink: #000;
+  --surface-0: #07090a;
+  --surface-1: #0d1012;
+  --surface-2: #14181b;
+  --hairline: rgba(235, 242, 239, 0.09);
+  --hairline-strong: rgba(235, 242, 239, 0.18);
+  --text: #edf2f0;
+  --text-soft: #a8b2ae;
+  --muted: #7d8985;
+  --accent: #78cfc3;
+  --warning: #daa653;
+  --danger: #e66d76;
+  --display: "Helvetica Neue", Arial, "PingFang SC", sans-serif;
+  --mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  --cut: polygon(
+    12px 0,
+    calc(100% - 4px) 0,
+    100% 4px,
+    100% calc(100% - 12px),
+    calc(100% - 12px) 100%,
+    4px 100%,
+    0 calc(100% - 4px),
+    0 12px
+  );
+  --cyan: var(--accent);
+  --rsi-accent: var(--accent);
+  --rsi-accent-bright: var(--text);
+}
+
+html[data-view="walk"] *,
+html[data-view="walk"] *::before,
+html[data-view="walk"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+html[data-view="walk"] body {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 12px;
+  overflow: hidden;
+  background: var(--ink);
+  background-image: none;
+  color: var(--text);
+}
+
+/* The display fills the available viewport. */
+html[data-view="walk"] .console.panel {
+  isolation: isolate;
+  width: min(2200px, calc(100vw - 24px));
+  height: calc(100dvh - 24px);
+  min-height: 0;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  color: var(--text);
+  background: var(--surface-0);
+  border: 1px solid var(--hairline);
+  clip-path: var(--cut);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.025);
+  filter: none;
+}
+
+html[data-view="walk"] .console.panel::before,
+html[data-view="walk"] .console.panel::after {
+  content: none;
+}
+
+/* Header */
+html[data-view="walk"] .topbar {
+  padding: 0 24px;
+  background: transparent;
+  border-bottom: 1px solid var(--hairline);
+  box-shadow: none;
+}
+
+html[data-view="walk"] .brand {
+  gap: 0;
+}
+
+html[data-view="walk"] .brand-mark {
+  display: none !important;
+}
+
+html[data-view="walk"] .brand-copy {
+  padding-left: 0;
+  border-left: 0;
+}
+
+html[data-view="walk"] .brand-copy::before {
+  content: none;
+}
+
+html[data-view="walk"] .brand-copy .eyebrow {
+  color: var(--muted);
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0.02em;
+}
+
+html[data-view="walk"] .brand-line {
+  margin-top: 4px;
+  align-items: baseline;
+  gap: 12px;
+}
+
+html[data-view="walk"] .brand-line strong {
+  color: var(--text);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-shadow: none;
+}
+
+html[data-view="walk"] #console-subtitle {
+  padding: 0;
+  color: var(--text-soft);
+  border: 0;
+  background: none;
+  font: 400 12px/1 var(--mono);
+  letter-spacing: 0.01em;
+}
+
+html[data-view="walk"] #console-subtitle::before {
+  content: "ID ";
+  color: var(--muted);
+}
+
+html[data-view="walk"] .view-switch {
+  gap: 8px;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-view="walk"] .view-switch button {
+  position: relative;
+  color: var(--muted);
+  background: transparent;
+  clip-path: none;
+  box-shadow: inset 0 -2px 0 transparent;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+html[data-view="walk"] .view-switch button:hover {
+  color: var(--text);
+  filter: none;
+}
+
+html[data-view="walk"] .view-switch button.is-active {
+  color: var(--text);
+  background: transparent;
+  box-shadow: inset 0 -2px 0 var(--accent);
+  text-shadow: none;
+}
+
+html[data-view="walk"] .view-switch button.is-active::after {
+  display: none;
+}
+
+html[data-view="walk"] .metric {
+  border-left-color: var(--hairline);
+}
+
+html[data-view="walk"] .metric span {
+  color: var(--muted);
+}
+
+html[data-view="walk"] .metric b {
+  color: var(--text);
+  font-weight: 500;
+  text-shadow: none;
+}
+
+html[data-view="walk"] .top-status {
+  color: var(--text-soft);
+  font-family: var(--mono);
+}
+
+html[data-view="walk"] .top-status b {
+  color: var(--text-soft);
+  font-weight: 400;
+}
+
+html[data-view="walk"] .live-dot {
+  box-shadow: none;
+  animation: none;
+}
+
+/* Main composition: contract 70%, person and environment 30%. */
+html[data-view="walk"] .walk-main {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "contract personnel"
+    "bottom bottom";
+  gap: 12px;
+}
+
+html[data-view="walk"] .walk-bottom {
+  height: 112px;
+  grid-template-columns: minmax(0, 1.62fr) minmax(260px, 0.72fr);
+  gap: 12px;
+}
+
+html[data-view="walk"] .walk-dashboard .walk-card {
+  position: relative;
+  isolation: auto;
+  overflow: hidden;
+  color: var(--text);
+  border: 1px solid var(--hairline);
+  border-radius: 0;
+  clip-path: var(--cut);
+  background: var(--surface-1);
+  box-shadow: none;
+  filter: none;
+}
+
+html[data-view="walk"] .walk-dashboard .walk-card::before,
+html[data-view="walk"] .walk-dashboard .walk-card::after {
+  content: none;
+}
+
+html[data-view="walk"] .walk-card .module-head {
+  min-height: 40px;
+  margin: 0;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--hairline);
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-view="walk"] .walk-card .module-head h2 {
+  gap: 0;
+  color: var(--text-soft);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-shadow: none;
+}
+
+html[data-view="walk"] .walk-card .module-head h2::before {
+  content: none;
+}
+
+html[data-view="walk"] .walk-card .module-head > span {
+  color: var(--muted);
+  font: 400 12px/1 var(--mono);
+  letter-spacing: 0.01em;
+}
+
+html[data-view="walk"] .personnel-summary {
+  color: var(--muted) !important;
+}
+
+html[data-view="walk"] .personnel-summary > i {
+  background: var(--hairline-strong);
+}
+
+html[data-view="walk"] .walk-summary {
+  color: var(--accent) !important;
+  font-weight: 500;
+  text-shadow: none;
+}
+
+/* Contract briefing */
+html[data-view="walk"] .contract-card {
+  background: var(--surface-1);
+}
+
+html[data-view="walk"] #walk-contract-status {
+  color: var(--accent);
+  font-weight: 500;
+  text-shadow: none;
+}
+
+html[data-view="walk"] .contract-card.is-empty #walk-contract-status {
+  color: var(--muted);
+}
+
+html[data-view="walk"] .contract-body {
+  padding: 20px 24px;
+}
+
+html[data-view="walk"] .contract-title-block {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+html[data-view="walk"] .contract-title {
+  color: var(--text);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-shadow: none;
+}
+
+html[data-view="walk"] .contract-giver {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+html[data-view="walk"] .contract-giver b {
+  color: var(--text-soft);
+  font-weight: 400;
+}
+
+html[data-view="walk"] .contract-objective-block {
+  position: relative;
+  border: 0;
+  border-left: 2px solid var(--accent);
+  border-radius: 0;
+  clip-path: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-view="walk"] .contract-kicker {
+  color: var(--muted);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+html[data-view="walk"] .contract-objective {
+  max-width: 680px;
+  color: var(--text);
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  text-shadow: none;
+}
+
+html[data-view="walk"] .contract-progress-head span,
+html[data-view="walk"] .contract-time-block span {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+html[data-view="walk"] .contract-progress-head b {
+  color: var(--text-soft);
+  font-weight: 500;
+  text-shadow: none;
+}
+
+html[data-view="walk"] .contract-progress-track {
+  height: 4px;
+  border-radius: 0;
+  background: var(--hairline);
+  box-shadow: none;
+}
+
+html[data-view="walk"] .contract-progress-track i {
+  border-radius: 0;
+  background: var(--accent);
+  box-shadow: none;
+}
+
+html[data-view="walk"] .contract-time-block b {
+  color: var(--text);
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-shadow: none;
+}
+
+html[data-view="walk"] .contract-empty {
+  color: var(--muted);
+}
+
+/* Right rail: physiological rings above a compact environment strip. */
+html[data-view="walk"] .personnel-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1.55fr) minmax(0, 1fr);
+  background: transparent;
+}
+
+html[data-view="walk"] .personnel-section + .personnel-section {
+  border-top: 1px solid var(--hairline);
+  border-left: 0;
+  box-shadow: none;
+}
+
+html[data-view="walk"] .vitals-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 4px 12px 8px;
+  gap: 0;
+}
+
+html[data-view="walk"] .vital-rings {
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  place-items: center;
+  padding: 4px 0;
+}
+
+html[data-view="walk"] .vital-ring {
+  --ring-color: var(--accent);
+  position: relative;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+html[data-view="walk"] .vital-ring.is-warning {
+  --ring-color: var(--warning);
+}
+
+html[data-view="walk"] .vital-ring.is-danger {
+  --ring-color: var(--danger);
+}
+
+html[data-view="walk"] .vital-ring-dial {
+  position: relative;
+  width: clamp(78px, min(11vw, calc(30.4vh - 134px)), 160px);
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 50%;
+  container-type: inline-size;
+}
+
+html[data-view="walk"] .vital-ring-dial::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    var(--ring-color) 0 var(--value),
+    rgba(235, 242, 239, 0.1) var(--value) 100%
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+}
+
+/* The fine scale around each dial is the walking display's one recurring detail. */
+html[data-view="walk"] .vital-ring-dial::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(235, 242, 239, 0.22) 0 0.7deg,
+    transparent 0.7deg 12deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+  pointer-events: none;
+}
+
+html[data-view="walk"] .vital-ring-reading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 50%;
+}
+
+html[data-view="walk"] .vital-ring-reading strong {
+  align-self: center;
+  color: var(--ring-color);
+  font: 500 clamp(22px, 27cqw, 44px)/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+html[data-view="walk"] .vital-ring-reading small {
+  align-self: center;
+  margin-top: 0.36em;
+  color: var(--text-soft);
+  font: 400 10px/1 var(--mono);
+}
+
+html[data-view="walk"] .vital-ring-label {
+  color: var(--text-soft);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
+html[data-view="walk"] .vital-ring.is-warning .vital-ring-label,
+html[data-view="walk"] .vital-ring.is-danger .vital-ring-label {
+  color: var(--ring-color);
+}
+
+html[data-view="walk"] .vital-secondary {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  border-top: 1px solid var(--hairline);
+}
+
+html[data-view="walk"] .vital-stat,
+html[data-view="walk"] .environment-reading,
+html[data-view="walk"] .environment-secondary > div,
+html[data-view="walk"] .atmosphere-state {
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  clip-path: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-view="walk"] :is(
+  .vital-stat,
+  .environment-reading,
+  .environment-secondary > div,
+  .atmosphere-state
+)::before {
+  display: none;
+}
+
+html[data-view="walk"] .vital-secondary .vital-stat {
+  min-height: 0;
+  padding: 8px 12px 4px;
+  gap: 4px;
+  justify-content: center;
+}
+
+html[data-view="walk"] .vital-secondary .vital-stat + .vital-stat {
+  border-left: 1px solid var(--hairline);
+}
+
+html[data-view="walk"] .vital-secondary .vital-stat + .vital-stat::after {
+  content: none;
+}
+
+html[data-view="walk"] .vital-stat > span,
+html[data-view="walk"] .environment-reading > span,
+html[data-view="walk"] .environment-secondary > div > span {
+  color: var(--muted);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+html[data-view="walk"] .vital-stat b,
+html[data-view="walk"] .environment-reading b,
+html[data-view="walk"] .environment-secondary b {
+  color: var(--text);
+  font-weight: 500;
+  text-shadow: none;
+}
+
+html[data-view="walk"] .vital-secondary .vital-stat b {
+  font-size: clamp(22px, 1.8vw, 28px);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-view="walk"] .vital-stat b small,
+html[data-view="walk"] .environment-reading b small,
+html[data-view="walk"] .environment-secondary b small {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+html[data-view="walk"] .environment-body {
+  min-height: 0;
+  flex: 1;
+  padding: 8px 16px;
+  gap: 0;
+  background: transparent;
+}
+
+html[data-view="walk"] .environment-primary {
+  gap: 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+html[data-view="walk"] .environment-reading {
+  padding: 8px 8px 12px;
+  gap: 4px;
+}
+
+html[data-view="walk"] .environment-reading + .environment-reading {
+  border-left: 1px solid var(--hairline);
+}
+
+html[data-view="walk"] .environment-reading b,
+html[data-view="walk"] .environment-secondary b {
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-view="walk"] .atmosphere-state {
+  min-height: 0;
+  margin: 0;
+  padding: 8px;
+  gap: 12px;
+  border-top: 1px solid transparent;
+  border-bottom: 1px solid var(--hairline);
+  background: transparent;
+}
+
+html[data-view="walk"] .atmosphere-icon {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-view="walk"] .atmosphere-icon svg {
+  width: 24px;
+  height: 24px;
+  stroke: var(--accent);
+  filter: none;
+}
+
+html[data-view="walk"] .atmosphere-copy {
+  gap: 4px;
+}
+
+html[data-view="walk"] .atmosphere-copy small {
+  color: var(--muted);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+html[data-view="walk"] .atmosphere-copy strong {
+  color: var(--text);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-shadow: none;
+}
+
+html[data-view="walk"] .environment-secondary {
+  gap: 0;
+}
+
+html[data-view="walk"] .environment-secondary > div {
+  padding: 8px 8px 4px;
+  gap: 4px;
+}
+
+html[data-view="walk"] .environment-secondary > div + div {
+  border-left: 1px solid var(--hairline);
+}
+
+/* Conditions use color as information only. */
+html[data-view="walk"] .vitals-card.is-warning .vital-hero {
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-view="walk"] .walk-summary.is-warning,
+html[data-view="walk"] :is(.vital-stat.is-warning, .vital-supply.is-warning) b {
+  color: var(--warning) !important;
+  text-shadow: none;
+}
+
+html[data-view="walk"] .walk-summary.is-danger,
+html[data-view="walk"] .personnel-card.has-environment-hazard .walk-summary,
+html[data-view="walk"] :is(.vital-stat.is-danger, .vital-supply.is-danger) b {
+  color: var(--danger) !important;
+  text-shadow: none;
+}
+
+html[data-view="walk"] .environment-card.is-hazard .module-head h2::before,
+html[data-view="walk"] .personnel-card.has-environment-hazard .personnel-head h2::before {
+  content: none;
+}
+
+html[data-view="walk"] .environment-card.is-hazard .atmosphere-state {
+  border-color: rgba(230, 109, 118, 0.2);
+  background: rgba(230, 109, 118, 0.06);
+}
+
+html[data-view="walk"] .environment-card.is-hazard .atmosphere-icon {
+  border-color: rgba(230, 109, 118, 0.36);
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-view="walk"] .environment-card.is-hazard .atmosphere-icon svg {
+  stroke: var(--danger);
+  filter: none;
+}
+
+html[data-view="walk"] .environment-card.is-hazard .atmosphere-copy small {
+  color: var(--muted);
+}
+
+html[data-view="walk"] .environment-card.is-hazard .atmosphere-copy strong,
+html[data-view="walk"] .environment-card.is-hazard .environment-reading b {
+  color: var(--danger);
+  text-shadow: none;
+}
+
+/* Lower rail */
+html[data-view="walk"] .location-card,
+html[data-view="walk"] .wallet-card {
+  background: var(--surface-1);
+  border-color: var(--hairline);
+}
+
+html[data-view="walk"] #walk-jurisdiction-value {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+html[data-view="walk"] .location-path {
+  color: var(--text-soft);
+  border-right-color: var(--hairline);
+}
+
+html[data-view="walk"] .location-name {
+  color: var(--text);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-shadow: none;
+}
+
+html[data-view="walk"] .location-english {
+  color: var(--muted);
+}
+
+html[data-view="walk"] .location-tags span {
+  padding: 4px 8px;
+  color: var(--text-soft);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 2px;
+  background: transparent;
+  clip-path: none;
+  box-shadow: none;
+}
+
+html[data-view="walk"] .wallet-label {
+  color: var(--muted);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+html[data-view="walk"] .wallet-value strong {
+  color: var(--text);
+  font-family: var(--display);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+}
+
+html[data-view="walk"] .wallet-value small {
+  color: var(--muted);
+}
+
+html[data-view="walk"] .status-footer {
+  padding: 0 24px;
+  color: var(--muted);
+  border-top: 1px solid var(--hairline);
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-view="walk"] #footer-caption {
+  color: var(--muted);
+  text-shadow: none;
+}
+
+html[data-view="walk"] .footer-actions button {
+  min-height: 28px;
+  padding: 0 12px;
+  color: var(--text-soft);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 4px;
+  clip-path: none;
+  background: var(--surface-2);
+  box-shadow: none;
+  font-weight: 400;
+}
+
+html[data-view="walk"] .footer-actions button:hover {
+  color: var(--text);
+  border-color: rgba(235, 242, 239, 0.3);
+  filter: none;
+}
+
+@media (max-width: 1180px) {
+  html[data-view="walk"] .environment-reading b {
+    font-size: 28px;
+  }
+}
+
+@media (max-width: 980px) {
+  html[data-view="walk"] .vitals-body {
+    padding: 4px 8px;
+  }
+
+  html[data-view="walk"] .vital-ring {
+    gap: 4px;
+  }
+
+  html[data-view="walk"] .vital-ring-dial {
+    width: 74px;
+  }
+
+  html[data-view="walk"] .vital-secondary .vital-stat {
+    padding: 4px 8px;
+    gap: 4px;
+  }
+
+  html[data-view="walk"] .environment-body {
+    padding: 4px 8px;
+  }
+
+  html[data-view="walk"] .environment-reading {
+    padding: 4px;
+    gap: 4px;
+  }
+
+  html[data-view="walk"] .environment-reading b {
+    font-size: 24px;
+  }
+
+  html[data-view="walk"] .atmosphere-state {
+    padding: 4px;
+    gap: 8px;
+  }
+
+  html[data-view="walk"] .atmosphere-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  html[data-view="walk"] .atmosphere-copy {
+    gap: 4px;
+  }
+
+  html[data-view="walk"] .atmosphere-copy strong {
+    font-size: 20px;
+  }
+
+  html[data-view="walk"] .environment-secondary > div {
+    padding: 4px;
+    gap: 4px;
+  }
+
+  html[data-view="walk"] .environment-secondary b {
+    font-size: 20px;
+  }
+}

@@ -24,12 +24,17 @@ const RSI_INDEX_HTML: &str = include_str!("../web/index.html");
 const RSI_APP_JS: &str = include_str!("../web/app.js");
 const RSI_STYLES_CSS: &str = include_str!("../web/styles.css");
 const RSI_THEME_CSS: &str = include_str!("../web/themes/rsi.css");
+const RSI_MK2_CSS: &str = include_str!("../web/themes/rsi-mk2.css");
+const WALK_HOLO_CSS: &str = include_str!("../web/themes/walk-holo.css");
+const MANUFACTURER_REVEAL_CSS: &str = include_str!("../web/themes/manufacturer-reveal.css");
 const RSI_LOGO_SVG: &str = include_str!("../web/assets/rsi-logo.svg");
 const RSI_THREE_CORE_JS: &str = include_str!("../web/vendor/three.core.js");
 const RSI_THREE_MODULE_JS: &str = include_str!("../web/vendor/three.module.min.js");
 const CSP: &str = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; img-src 'self' data:";
 const MAX_REQUEST_BODY: usize = 64 * 1024;
 const MAX_UPLOAD_BODY: usize = 128 * 1024 * 1024;
+// Bound the per-client backlog to about 400 ms at 20 Hz.
+const SSE_CAPACITY: usize = 8;
 const MAX_SEGMENT_LIST: usize = 200;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -78,8 +83,8 @@ pub struct UiHub {
 
 impl UiHub {
     pub fn new() -> Self {
-        let (events, _) = broadcast::channel(128);
-        let (control_events, _) = broadcast::channel(128);
+        let (events, _) = broadcast::channel(SSE_CAPACITY);
+        let (control_events, _) = broadcast::channel(SSE_CAPACITY);
         let (control_tx, control_rx) = mpsc::unbounded_channel();
         let initial = UiSnapshot {
             revision: 0,
@@ -290,6 +295,30 @@ fn public_runtime(runtime: &Value) -> Value {
 mod tests {
     use super::*;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    #[tokio::test]
+    async fn lagged_display_skips_stale_deltas_and_recovers_public_runtime() {
+        let hub = UiHub::new();
+        let mut receiver = hub.events.subscribe();
+        hub.set_runtime(json!({"source":{"mode":"mock"}, "recording":{"dir":"private"}}))
+            .await;
+        for speed in 0..=SSE_CAPACITY {
+            let state = json!({"speed":speed});
+            hub.publish_patch(state.clone(), state, json!({})).await;
+        }
+        let message = next_event(&hub, Surface::Display, &mut receiver)
+            .await
+            .unwrap();
+        assert!(message.starts_with("event: snapshot"));
+        assert!(message.contains(&format!(r#""speed":{SSE_CAPACITY}"#)));
+        assert!(message.contains("event: runtime"));
+        assert!(message.contains("mock"));
+        assert!(!message.contains("private"));
+        assert!(receiver.is_empty());
+        hub.publish_patch(json!({"speed":42}), json!({"speed":42}), json!({}))
+            .await;
+        assert!(receiver.try_recv().unwrap().starts_with("event: patch"));
+    }
 
     #[tokio::test]
     async fn terminal_subscribers_wake_for_fast_snapshots() {
@@ -732,12 +761,23 @@ async fn handle_connection(
             )
             .await
         }
-        "/themes/rsi.css" if surface == Surface::Display => {
+        "/themes/rsi.css"
+        | "/themes/rsi-mk2.css"
+        | "/themes/walk-holo.css"
+        | "/themes/manufacturer-reveal.css"
+            if surface == Surface::Display =>
+        {
             write_response(
                 &mut stream,
                 "200 OK",
                 "text/css; charset=utf-8",
-                RSI_THEME_CSS.as_bytes(),
+                match path {
+                    "/themes/rsi-mk2.css" => RSI_MK2_CSS,
+                    "/themes/walk-holo.css" => WALK_HOLO_CSS,
+                    "/themes/manufacturer-reveal.css" => MANUFACTURER_REVEAL_CSS,
+                    _ => RSI_THEME_CSS,
+                }
+                .as_bytes(),
                 true,
             )
             .await
@@ -748,6 +788,17 @@ async fn handle_connection(
                 "200 OK",
                 "image/svg+xml; charset=utf-8",
                 RSI_LOGO_SVG.as_bytes(),
+                false,
+            )
+            .await
+        }
+        "/assets/rsi-logo-revealed.svg" if surface == Surface::Display => {
+            let revealed_logo = RSI_LOGO_SVG.replace("fill:#808285", "fill:#e7f1fa");
+            write_response(
+                &mut stream,
+                "200 OK",
+                "image/svg+xml; charset=utf-8",
+                revealed_logo.as_bytes(),
                 false,
             )
             .await
@@ -1308,37 +1359,30 @@ fn list_recordings(directory: &Path) -> Result<Vec<Value>, String> {
             .map_err(|error| error.to_string())?
             .join(directory)
     };
-    let entries = match fs::read_dir(&resolved) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(format!("{}: {error}", resolved.display())),
-    };
     let mut files = Vec::new();
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let is_jsonl = path
-            .extension()
-            .and_then(|extension| extension.to_str())
-            .is_some_and(|extension| extension.eq_ignore_ascii_case("jsonl"));
-        if !is_jsonl {
-            continue;
+    for group in crate::replay::recording_groups(&resolved)? {
+        let path = &group.paths[0];
+        let mut size = 0;
+        let mut modified_at_ms = 0;
+        for part in &group.paths {
+            let metadata = part
+                .metadata()
+                .map_err(|error| format!("{}: {error}", part.display()))?;
+            size += metadata.len();
+            if let Some(time) = metadata
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            {
+                modified_at_ms = modified_at_ms.max(time.as_millis() as u64);
+            }
         }
-        let Ok(metadata) = entry.metadata() else {
-            continue;
-        };
-        if !metadata.is_file() {
-            continue;
-        }
-        let modified_at_ms = metadata
-            .modified()
-            .ok()
-            .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-            .map(|duration| duration.as_millis() as u64)
-            .unwrap_or(0);
         files.push(json!({
-            "name": entry.file_name().to_string_lossy(),
+            "name": path.file_name().unwrap_or_default().to_string_lossy(),
             "path": path,
-            "size_bytes": metadata.len(),
+            "parts": group.paths,
+            "incomplete": group.incomplete,
+            "size_bytes": size,
             "modified_at_ms": modified_at_ms,
         }));
     }
@@ -1351,14 +1395,48 @@ fn list_recordings(directory: &Path) -> Result<Vec<Value>, String> {
     Ok(files)
 }
 
-async fn serve_events(mut stream: TcpStream, hub: UiHub, surface: Surface) -> std::io::Result<()> {
-    let mut receiver = if surface == Surface::Control {
-        hub.control_events.subscribe()
-    } else {
-        hub.events.subscribe()
+async fn sync_events(hub: &UiHub, surface: Surface) -> (broadcast::Receiver<String>, String) {
+    // Subscribe before reading state so no delta can fall between the two.
+    let receiver = match surface {
+        Surface::Control => hub.control_events.subscribe(),
+        Surface::Display => hub.events.subscribe(),
     };
     let snapshot = hub.latest.read().await.clone();
+    let runtime = match surface {
+        Surface::Control => hub.runtime().await,
+        Surface::Display => hub.public_runtime().await,
+    };
+    let mut message = sse(
+        "snapshot",
+        &json!({
+            "revision": snapshot.revision,
+            "state": snapshot.state,
+            "meta": snapshot.meta,
+            "status": snapshot.status,
+        }),
+    );
+    message.push_str(&sse("runtime", &runtime));
+    (receiver, message)
+}
 
+async fn next_event(
+    hub: &UiHub,
+    surface: Surface,
+    receiver: &mut broadcast::Receiver<String>,
+) -> Option<String> {
+    match receiver.recv().await {
+        Ok(message) => Some(message),
+        Err(broadcast::error::RecvError::Lagged(_)) => {
+            // The old cursor still points at stale deltas. Replace it along with the baseline.
+            let (fresh, message) = sync_events(hub, surface).await;
+            *receiver = fresh;
+            Some(message)
+        }
+        Err(broadcast::error::RecvError::Closed) => None,
+    }
+}
+
+async fn serve_events(mut stream: TcpStream, hub: UiHub, surface: Surface) -> std::io::Result<()> {
     stream
         .write_all(
             b"HTTP/1.1 200 OK\r\n\
@@ -1370,36 +1448,10 @@ async fn serve_events(mut stream: TcpStream, hub: UiHub, surface: Surface) -> st
         )
         .await?;
 
-    let initial = json!({
-        "revision": snapshot.revision,
-        "state": snapshot.state,
-        "meta": snapshot.meta,
-        "status": snapshot.status,
-    });
-    stream
-        .write_all(sse("snapshot", &initial).as_bytes())
-        .await?;
-    stream.flush().await?;
-
-    loop {
-        match receiver.recv().await {
-            Ok(message) => {
-                stream.write_all(message.as_bytes()).await?;
-            }
-            Err(broadcast::error::RecvError::Lagged(_)) => {
-                let snapshot = hub.latest.read().await.clone();
-                let payload = json!({
-                    "revision": snapshot.revision,
-                    "state": snapshot.state,
-                    "meta": snapshot.meta,
-                    "status": snapshot.status,
-                });
-                stream
-                    .write_all(sse("snapshot", &payload).as_bytes())
-                    .await?;
-            }
-            Err(broadcast::error::RecvError::Closed) => break,
-        }
+    let (mut receiver, initial) = sync_events(&hub, surface).await;
+    stream.write_all(initial.as_bytes()).await?;
+    while let Some(message) = next_event(&hub, surface, &mut receiver).await {
+        stream.write_all(message.as_bytes()).await?;
     }
     Ok(())
 }

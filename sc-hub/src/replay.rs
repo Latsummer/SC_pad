@@ -29,6 +29,7 @@ pub struct ReplayStage {
 pub struct ReplayRecording {
     pub path: PathBuf,
     pub frames: Vec<ReplayFrame>,
+    segment_starts: Vec<usize>,
     pub stages: Vec<ReplayStage>,
     pub duration_ms: u64,
 }
@@ -58,6 +59,8 @@ impl ReplayRecording {
             "playing": playing && !ended,
             "position": position,
             "frame_count": self.frames.len(),
+            "segment_count": self.segment_starts.len(),
+            "segment": self.segment_starts.partition_point(|start| *start <= position),
             "position_ms": position_ms,
             "duration_ms": self.duration_ms,
             "speed": speed,
@@ -71,64 +74,158 @@ impl ReplayRecording {
     }
 }
 
+// Only recognize the exact suffix produced by RecordingWriter. Numbers in
+// ordinary filenames (including timestamps) never imply a shared recording.
+fn segment_key(path: &Path) -> (PathBuf, u32) {
+    if let Some((stem, suffix)) = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .and_then(|stem| stem.rsplit_once(".part"))
+    {
+        if let Ok(index) = suffix.parse::<u32>() {
+            let base = path.with_file_name(format!(
+                "{stem}.{}",
+                path.extension().unwrap_or_default().to_string_lossy()
+            ));
+            if index >= 2 && crate::capture::segmented_path(&base, index) == path {
+                return (base, index);
+            }
+        }
+    }
+    (path.to_owned(), 1)
+}
+
+pub struct SegmentGroup {
+    pub paths: Vec<PathBuf>,
+    pub incomplete: bool,
+}
+
+pub fn recording_groups(directory: &Path) -> Result<Vec<SegmentGroup>, String> {
+    let entries = match std::fs::read_dir(directory) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(format!("{}: {error}", directory.display())),
+    };
+    let mut families = std::collections::BTreeMap::<_, Vec<_>>::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("jsonl"))
+            || !entry.file_type().is_ok_and(|kind| kind.is_file())
+        {
+            continue;
+        }
+        let (base, index) = segment_key(&path);
+        families.entry(base).or_default().push((index, path));
+    }
+    let mut groups = Vec::new();
+    for mut parts in families.into_values() {
+        parts.sort_by_key(|(index, _)| *index);
+        let incomplete = parts
+            .iter()
+            .enumerate()
+            .any(|(i, (index, _))| i + 1 != *index as usize);
+        // Never silently jump across a missing file. Keep each continuous run playable.
+        for run in parts.chunk_by(|left, right| left.0.checked_add(1) == Some(right.0)) {
+            groups.push(SegmentGroup {
+                paths: run.iter().map(|(_, path)| path.clone()).collect(),
+                incomplete,
+            });
+        }
+    }
+    Ok(groups)
+}
+
 pub fn load_recording(path: &Path) -> Result<ReplayRecording, String> {
-    let input = File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
-    let mut frames = Vec::new();
+    let directory = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let paths = recording_groups(directory)?
+        .into_iter()
+        .find(|group| {
+            group
+                .paths
+                .iter()
+                .any(|part| part.file_name() == path.file_name())
+        })
+        .map(|group| group.paths)
+        .unwrap_or_else(|| vec![path.to_owned()]);
+    let mut frames: Vec<ReplayFrame> = Vec::new();
     let mut latch = ContractLatch::default();
     let mut stages = StageDetector::default();
-
-    for (line_index, line) in BufReader::new(input).lines().enumerate() {
-        let line =
-            line.map_err(|error| format!("{}:{}: {error}", path.display(), line_index + 1))?;
-        if line.trim().is_empty() {
-            continue;
-        }
-        let record: Value = serde_json::from_str(&line)
-            .map_err(|error| format!("{}:{}: {error}", path.display(), line_index + 1))?;
-        if record.get("record_type").is_some() {
-            continue;
-        }
-        let encoded = record
-            .get("protobuf_base64")
-            .and_then(Value::as_str)
-            .ok_or_else(|| {
+    let mut segment_starts = Vec::new();
+    for path in &paths {
+        let input = File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let start = frames.len();
+        segment_starts.push(start);
+        for (line_index, line) in BufReader::new(input).lines().enumerate() {
+            let line =
+                line.map_err(|error| format!("{}:{}: {error}", path.display(), line_index + 1))?;
+            if line.trim().is_empty() {
+                continue;
+            }
+            let record: Value = serde_json::from_str(&line)
+                .map_err(|error| format!("{}:{}: {error}", path.display(), line_index + 1))?;
+            if record.get("record_type").is_some() {
+                continue;
+            }
+            let encoded = record
+                .get("protobuf_base64")
+                .and_then(Value::as_str)
+                .ok_or_else(|| {
+                    format!(
+                        "{}:{}: 缺少 protobuf_base64，可能不是原始录制文件",
+                        path.display(),
+                        line_index + 1
+                    )
+                })?;
+            let raw = STANDARD.decode(encoded).map_err(|error| {
                 format!(
-                    "{}:{}: 缺少 protobuf_base64，可能不是原始录制文件",
+                    "{}:{}: protobuf_base64 无效: {error}",
                     path.display(),
                     line_index + 1
                 )
             })?;
-        let raw = STANDARD.decode(encoded).map_err(|error| {
-            format!(
-                "{}:{}: protobuf_base64 无效: {error}",
-                path.display(),
-                line_index + 1
-            )
-        })?;
-        let frame = TelemetryStreamResponse::decode(raw.as_slice()).map_err(|error| {
-            format!("{}:{}: 遥测帧无效: {error}", path.display(), line_index + 1)
-        })?;
-        latch.absorb(&frame);
-        let snapshot = snapshot_json(&frame, latch.current(), &[]);
-        let received_at = record
-            .get("received_at_unix_ms")
-            .and_then(Value::as_u64)
-            .or_else(|| {
-                frame
-                    .header
-                    .as_ref()
-                    .map(|header| header.game_time_unix_ms.max(0) as u64)
-            })
-            .unwrap_or_else(|| frames.len() as u64 * 50);
-        let index = frames.len();
-        stages.observe(index, received_at, &snapshot);
-        frames.push(ReplayFrame {
-            frame: Arc::new(frame),
-            received_at_unix_ms: received_at,
-            contract: latch.current().cloned(),
-        });
-    }
+            let frame = TelemetryStreamResponse::decode(raw.as_slice()).map_err(|error| {
+                format!("{}:{}: 遥测帧无效: {error}", path.display(), line_index + 1)
+            })?;
+            latch.absorb(&frame);
+            let snapshot = snapshot_json(&frame, latch.current(), &[]);
+            let received_at = record
+                .get("received_at_unix_ms")
+                .and_then(Value::as_u64)
+                .or_else(|| {
+                    frame
+                        .header
+                        .as_ref()
+                        .map(|header| header.game_time_unix_ms.max(0) as u64)
+                })
+                .unwrap_or_else(|| frames.len() as u64 * 50);
+            let index = frames.len();
+            if index == start
+                && frames
+                    .last()
+                    .is_some_and(|prev| prev.received_at_unix_ms > received_at)
+            {
+                return Err(format!(
+                    "{} 的时间早于上一分片末尾，请检查是否属于同一次录制",
+                    path.display()
+                ));
+            }
+            stages.observe(index, received_at, &snapshot);
+            frames.push(ReplayFrame {
+                frame: Arc::new(frame),
+                received_at_unix_ms: received_at,
+                contract: latch.current().cloned(),
+            });
+        }
 
+        if frames.len() == start && path.metadata().is_ok_and(|meta| meta.len() == 0) {
+            return Err(format!("{} 是空分片", path.display()));
+        }
+    }
     if frames.is_empty() {
         return Err(format!("{} 中没有可回放的遥测帧", path.display()));
     }
@@ -138,7 +235,8 @@ pub fn load_recording(path: &Path) -> Result<ReplayRecording, String> {
         .map(|frame| frame.received_at_unix_ms.saturating_sub(base_time))
         .unwrap_or(0);
     Ok(ReplayRecording {
-        path: path.to_path_buf(),
+        path: paths[0].clone(),
+        segment_starts,
         frames,
         stages: stages.finish(),
         duration_ms,
@@ -152,6 +250,7 @@ struct ReplayContext {
     seat_name: String,
     vehicle_name: String,
     vehicle_class: String,
+    landed: Option<bool>,
     gear: String,
     door_open: String,
     door_lock: String,
@@ -202,21 +301,33 @@ impl StageDetector {
             }
         }
 
-        let seated = context.locomotion == "SEATED" && !context.vehicle_name.is_empty();
-        let was_seated = previous.locomotion == "SEATED" && !previous.vehicle_name.is_empty();
+        let seated = context.locomotion == "SEATED";
+        let was_seated = previous.locomotion == "SEATED";
+        let same_vehicle = !context.vehicle_name.is_empty()
+            && context.vehicle_name == previous.vehicle_name
+            && context.vehicle_class == previous.vehicle_class;
         if seated && !was_seated {
-            changes.push((
+            let label = if context.vehicle_name.is_empty() {
+                "上座位".into()
+            } else {
                 format!(
                     "上座位 · {} · {}",
                     vehicle_label(&context.vehicle_name),
                     seat_label(&context.seat_name)
-                ),
-                "seat-enter",
-            ));
-        } else if seated && was_seated {
-            let identity = format!("{}|{}", context.vehicle_name, context.vehicle_class);
-            let previous_identity = format!("{}|{}", previous.vehicle_name, previous.vehicle_class);
-            if identity != previous_identity {
+                )
+            };
+            changes.push((label, "seat-enter"));
+        } else if seated && was_seated && !context.vehicle_name.is_empty() {
+            if previous.vehicle_name.is_empty() {
+                changes.push((
+                    format!(
+                        "仪表接通 · {} · {}",
+                        vehicle_label(&context.vehicle_name),
+                        seat_label(&context.seat_name)
+                    ),
+                    "vehicle-ready",
+                ));
+            } else if !same_vehicle {
                 changes.push((
                     format!("更换载具 · {}", vehicle_label(&context.vehicle_name)),
                     "vehicle",
@@ -247,88 +358,104 @@ impl StageDetector {
             }
         }
 
-        if !context.gear.is_empty() && context.gear != previous.gear {
-            changes.push((gear_label(&context.gear).into(), "gear"));
-        }
-        if context.door_open != previous.door_open && !context.door_open.is_empty() {
-            changes.push((door_open_label(&context.door_open).into(), "door"));
-        }
-        if context.door_lock != previous.door_lock && !context.door_lock.is_empty() {
-            changes.push((door_lock_label(&context.door_lock).into(), "door-lock"));
-        }
+        // First readings after boarding are a baseline, not a burst of actions.
+        if same_vehicle && seated {
+            match (previous.landed, context.landed) {
+                (Some(true), Some(false)) => changes.push(("起飞".into(), "takeoff")),
+                (Some(false), Some(true)) => changes.push(("着陆".into(), "landing")),
+                _ => {}
+            }
+            if !context.gear.is_empty() && context.gear != previous.gear {
+                changes.push((gear_label(&context.gear).into(), "gear"));
+            }
+            if context.door_open != previous.door_open && !context.door_open.is_empty() {
+                changes.push((door_open_label(&context.door_open).into(), "door"));
+            }
+            if context.door_lock != previous.door_lock && !context.door_lock.is_empty() {
+                changes.push((door_lock_label(&context.door_lock).into(), "door-lock"));
+            }
 
-        if context.quantum_state != previous.quantum_state && !context.quantum_state.is_empty() {
-            if context.quantum_state == "OFF" {
-                changes.push(("量子模式关闭".into(), "quantum-off"));
-            } else if previous.quantum_state == "OFF" {
-                changes.push(("量子模式开启".into(), "quantum-on"));
-            }
-            if context.quantum_state == "TRAVELING" {
-                changes.push(("量子航行开始".into(), "quantum-travel"));
-            } else if previous.quantum_state == "TRAVELING" {
-                changes.push(("量子航行结束".into(), "quantum-travel-end"));
-            }
-            if context.quantum_state == "COOLDOWN" {
-                changes.push(("量子冷却开始".into(), "quantum-cooling"));
-            }
-        }
-        if previous.spool_ratio <= 0.0 && context.spool_ratio > 0.0 {
-            changes.push(("量子预热开始".into(), "quantum-spool"));
-        } else if previous.spool_ratio < 0.999 && context.spool_ratio >= 0.999 {
-            changes.push(("量子预热完成".into(), "quantum-spooled"));
-        }
-        if previous.calibration_ratio <= 0.0 && context.calibration_ratio > 0.0 {
-            changes.push(("量子校准开始".into(), "quantum-calibration"));
-        } else if previous.calibration_ratio < 0.999 && context.calibration_ratio >= 0.999 {
-            changes.push(("量子校准完成".into(), "quantum-calibrated"));
-        }
-
-        if context.operator_mode != previous.operator_mode && !context.operator_mode.is_empty() {
-            let label = match context.operator_mode.as_str() {
-                "MISSILE" => Some(("导弹模式".to_owned(), "operator-mode")),
-                "MINING" => Some(("采矿模式".to_owned(), "operator-mode")),
-                "SALVAGE" => Some(("打捞模式".to_owned(), "operator-mode")),
-                "COMBAT" if !previous.operator_mode.is_empty() => {
-                    Some(("战斗模式".to_owned(), "operator-mode"))
+            if context.quantum_state != previous.quantum_state && !context.quantum_state.is_empty()
+            {
+                if previous.quantum_state == "COOLDOWN" {
+                    changes.push(("量子冷却结束".into(), "quantum-cooled"));
                 }
-                _ => None,
-            };
-            if let Some(change) = label {
-                changes.push(change);
+                if context.quantum_state == "TRAVELING" {
+                    changes.push(("量子航行开始".into(), "quantum-travel"));
+                } else if previous.quantum_state == "TRAVELING" {
+                    changes.push(("量子航行结束".into(), "quantum-travel-end"));
+                }
+                if context.quantum_state == "COOLDOWN" {
+                    changes.push(("量子冷却开始".into(), "quantum-cooling"));
+                }
             }
-        }
-        if context.coupled != previous.coupled {
-            if let Some(enabled) = context.coupled {
-                changes.push((
-                    if enabled {
-                        "耦合开启"
-                    } else {
-                        "耦合关闭"
-                    }
-                    .into(),
-                    "ifcs",
-                ));
+            if previous.spool_ratio <= 0.0 && context.spool_ratio > 0.0 {
+                changes.push(("量子预热开始".into(), "quantum-spool"));
+            } else if previous.spool_ratio < 0.999 && context.spool_ratio >= 0.999 {
+                changes.push(("量子预热完成".into(), "quantum-spooled"));
             }
-        }
-        if context.cruise != previous.cruise {
-            if let Some(enabled) = context.cruise {
-                changes.push((
-                    if enabled {
-                        "定速巡航开启"
-                    } else {
-                        "定速巡航关闭"
-                    }
-                    .into(),
-                    "cruise",
-                ));
+            if previous.calibration_ratio <= 0.0 && context.calibration_ratio > 0.0 {
+                changes.push(("量子校准开始".into(), "quantum-calibration"));
+            } else if previous.calibration_ratio < 0.999 && context.calibration_ratio >= 0.999 {
+                changes.push(("量子校准完成".into(), "quantum-calibrated"));
             }
-        }
-        if let (Some(previous_hull), Some(current_hull)) = (previous.hull, context.hull) {
-            if previous_hull > 0.0 && current_hull <= 0.001 {
-                changes.push(("飞船损毁".into(), "vehicle-destroyed"));
-            }
-        }
 
+            if context.operator_mode != previous.operator_mode && !context.operator_mode.is_empty()
+            {
+                let label = match context.operator_mode.as_str() {
+                    "QUANTUM_NAVIGATION" => Some(("量子模式开启".to_owned(), "quantum-on")),
+                    "SCANNING" => Some(("扫描模式".to_owned(), "operator-mode")),
+                    "MISSILE" => Some(("导弹模式".to_owned(), "operator-mode")),
+                    "MINING" => Some(("采矿模式".to_owned(), "operator-mode")),
+                    "SALVAGE" => Some(("打捞模式".to_owned(), "operator-mode")),
+                    "COMBAT" if !previous.operator_mode.is_empty() => {
+                        Some(("战斗模式".to_owned(), "operator-mode"))
+                    }
+                    _ => None,
+                };
+                if let Some(change) = label {
+                    changes.push(change);
+                }
+            }
+            if context.coupled != previous.coupled {
+                if let Some(enabled) = context.coupled {
+                    changes.push((
+                        if enabled {
+                            "耦合开启"
+                        } else {
+                            "耦合关闭"
+                        }
+                        .into(),
+                        "ifcs",
+                    ));
+                }
+            }
+            if context.cruise != previous.cruise {
+                if let Some(enabled) = context.cruise {
+                    changes.push((
+                        if enabled {
+                            "定速巡航开启"
+                        } else {
+                            "定速巡航关闭"
+                        }
+                        .into(),
+                        "cruise",
+                    ));
+                }
+            }
+            if let (Some(previous_hull), Some(current_hull)) = (previous.hull, context.hull) {
+                if previous_hull > 0.0 && current_hull <= 0.001 {
+                    changes.push(("飞船损毁".into(), "vehicle-destroyed"));
+                }
+            }
+        }
+        // Keep primary navigation points discoverable if several events share one frame.
+        changes.sort_by_key(|(_, kind)| {
+            !matches!(
+                *kind,
+                "quantum-travel" | "quantum-travel-end" | "takeoff" | "landing"
+            )
+        });
         for (label, kind) in changes {
             self.add(index, offset_ms, label, kind);
         }
@@ -375,6 +502,9 @@ fn context_from_snapshot(snapshot: &Value) -> ReplayContext {
         seat_name: text(actor_state.and_then(|value| value.get("seat_name"))),
         vehicle_name: text(vehicle.and_then(|value| value.get("name"))),
         vehicle_class: text(vehicle.and_then(|value| value.get("class_name"))),
+        landed: flight
+            .and_then(|v| v.pointer("/state/is_landed"))
+            .and_then(Value::as_bool),
         gear: text(flight.and_then(|value| value.pointer("/state/gear"))),
         door_open: text(vehicle.and_then(|value| value.pointer("/doors/open_state"))),
         door_lock: text(vehicle.and_then(|value| value.pointer("/doors/lock_state"))),
@@ -687,6 +817,69 @@ mod tests {
         assert!(cooldown.label.contains("量子航行结束"));
         assert!(cooldown.label.contains("量子冷却开始"));
         assert_eq!(cooldown.offset_ms, 2_000);
+    }
+
+    #[test]
+    fn split_flight_keeps_one_timeline_and_never_bridges_missing_parts() {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("sc-replay-{}-{nonce}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let base = dir.join("flight.v1.jsonl");
+        let part = |index| crate::capture::segmented_path(&base, index);
+        let line = |time, state| record(&frame(ActorLocomotionState::Seated, state), time);
+        std::fs::write(&base, line(1000, QuantumTravelState::Traveling)).unwrap();
+        std::fs::write(part(3), line(1100, QuantumTravelState::Cooldown)).unwrap();
+        let groups = recording_groups(&dir).unwrap();
+        assert_eq!(groups.len(), 2);
+        assert!(groups.iter().all(|group| group.incomplete));
+        assert_eq!(load_recording(&base).unwrap().frames.len(), 1);
+        std::fs::write(part(2), line(1050, QuantumTravelState::Traveling)).unwrap();
+        let replay = load_recording(&part(2)).unwrap();
+        assert_eq!(replay.path, base);
+        assert_eq!(replay.frames.len(), 3);
+        assert_eq!(replay.duration_ms, 100);
+        assert_eq!(replay.summary(1, false, 1.0, false)["segment"], 2);
+        assert_eq!(replay.stages.len(), 2);
+        assert_eq!(replay.stages[1].kind, "quantum-travel-end");
+        assert_eq!(replay.stages[1].index, 2);
+        std::fs::write(part(2), line(950, QuantumTravelState::Traveling)).unwrap();
+        assert!(load_recording(&base).is_err());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn seat_animation_and_first_instrument_readings_are_distinct() {
+        let mut detector = StageDetector::default();
+        let foot = json!({"actor":{"state":{"locomotion":"ON_FOOT"}}});
+        let seated = json!({"actor":{"state":{"locomotion":"SEATED"}}});
+        let mut ship = seated.clone();
+        ship["vehicle"] =
+            json!({"name":"600i","flight":{"state":{"is_landed":true,"gear":"DEPLOYED"}}});
+        let mut flying = ship.clone();
+        flying["vehicle"]["flight"]["state"]["is_landed"] = json!(false);
+        for (i, data) in [&foot, &seated, &ship, &flying, &ship, &seated, &foot]
+            .iter()
+            .enumerate()
+        {
+            detector.observe(i, i as u64 * 50, data);
+        }
+        let stages = detector.finish();
+        assert_eq!(
+            stages.iter().map(|s| s.kind.as_str()).collect::<Vec<_>>(),
+            [
+                "start",
+                "seat-enter",
+                "vehicle-ready",
+                "takeoff",
+                "landing",
+                "seat-leave"
+            ]
+        );
+        assert!(!stages[2].label.contains("起落架"));
+        assert_eq!(stages.last().unwrap().index, 6);
     }
 
     #[test]

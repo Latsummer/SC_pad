@@ -74,7 +74,10 @@ function sourceStateLabel(source) {
 
 function renderConnection() {
   const source = runtime.source || {};
-  const label = sourceStateLabel(source);
+  const loading = source.mode === 'loading';
+  const label = loading ? '正在载入回放' : sourceStateLabel(source);
+  $('#replay-load').textContent = loading ? '解析中…' : '载入回放';
+  $('#replay-load').disabled = loading || !$('#replay-file-select').value;
   $('#status-label').textContent = label;
   const dot = $('#status-dot');
   dot.className = 'status-dot';
@@ -106,6 +109,16 @@ function renderRecording() {
   $('#recording-stop').disabled = !recording.active;
 }
 
+const mainStages = new Set([
+  'start', 'game', 'seat-enter', 'seat-leave', 'seat-change', 'vehicle',
+  'takeoff', 'landing', 'eva', 'quantum-travel', 'quantum-travel-end', 'vehicle-destroyed',
+]);
+
+function visibleStages(replay) {
+  const stages = Array.isArray(replay.stages) ? replay.stages : [];
+  return $('#replay-scope').value === 'all' ? stages : stages.filter(stage => mainStages.has(stage.kind));
+}
+
 function renderReplayTransport() {
   const replay = runtime.replay || { active: false };
   const active = Boolean(replay.active);
@@ -130,10 +143,11 @@ function renderReplayTransport() {
   $('#replay-toggle').textContent = replay.playing ? '暂停' : replay.state === 'ended' ? '重播' : '播放';
   const speed = $('#replay-speed');
   if (document.activeElement !== speed) speed.value = String(replay.speed || 1);
-  $('#replay-frame-info').textContent = `第 ${position + 1} / ${frameCount} 帧`;
+  const part = replay.segment_count > 1 ? `分片 ${replay.segment} / ${replay.segment_count} · ` : '';
+  $('#replay-frame-info').textContent = `${part}第 ${position + 1} / ${frameCount} 帧`;
 
-  const stages = Array.isArray(replay.stages) ? replay.stages : [];
-  const signature = JSON.stringify(stages.map((stage) => [stage.index, stage.label]));
+  const stages = visibleStages(replay);
+  const signature = JSON.stringify(stages.map((stage) => [stage.index, stage.offset_ms, stage.label]));
   const stageSelect = $('#replay-stage');
   if (signature !== replayStageSignature) {
     replayStageSignature = signature;
@@ -145,9 +159,9 @@ function renderReplayTransport() {
       stageSelect.append(option);
       stageSelect.disabled = true;
     } else {
-      stages.forEach((stage, index) => {
+      stages.forEach((stage) => {
         const option = document.createElement('option');
-        option.value = String(index);
+        option.value = String(stage.index);
         option.textContent = `${formatClock(stage.offset_ms)} · ${stage.label}`;
         stageSelect.append(option);
       });
@@ -159,7 +173,8 @@ function renderReplayTransport() {
     stages.forEach((stage, index) => {
       if (Number(stage.index) <= position) activeStage = index;
     });
-    if (document.activeElement !== stageSelect) stageSelect.value = String(activeStage);
+    const activeFrame = String(stages[activeStage].index);
+    if (stageSelect.value !== activeFrame && document.activeElement !== stageSelect) stageSelect.value = activeFrame;
     $('#replay-prev-stage').disabled = !stages.some((stage) => Number(stage.index) < position);
     $('#replay-next-stage').disabled = !stages.some((stage) => Number(stage.index) > position);
     $('#replay-stage-info').textContent = `阶段 ${activeStage + 1} / ${stages.length}`;
@@ -204,10 +219,13 @@ async function refreshRecordings(preferredPath = '') {
         const option = document.createElement('option');
         option.value = file.path;
         const megabytes = Math.max(0, Number(file.size_bytes || 0) / 1024 / 1024);
-        option.textContent = `${file.name} · ${megabytes.toFixed(1)} MB`;
+        const parts = file.parts?.length > 1 ? ` · ${file.parts.length} 片` : '';
+        const warning = file.incomplete ? ' · 缺片' : '';
+        option.textContent = `${file.name}${parts}${warning} · ${megabytes.toFixed(1)} MB`;
         select.append(option);
       });
-      if (wanted && data.files.some((file) => file.path === wanted)) select.value = wanted;
+      const match = data.files.find(file => file.path === wanted || file.parts?.includes(wanted));
+      if (match) select.value = match.path;
     }
   } catch (error) {
     const option = document.createElement('option');
@@ -216,7 +234,7 @@ async function refreshRecordings(preferredPath = '') {
     select.replaceChildren(option);
     showFeedback(option.textContent);
   }
-  $('#replay-load').disabled = !select.value;
+  $('#replay-load').disabled = runtime.source?.mode === 'loading' || !select.value;
 }
 
 function uploadRecording(file, directory, onProgress) {
@@ -248,13 +266,13 @@ function uploadRecording(file, directory, onProgress) {
 
 function stepStage(direction) {
   const replay = runtime.replay || {};
-  const stages = Array.isArray(replay.stages) ? replay.stages : [];
+  const stages = visibleStages(replay);
   const position = Number(replay.position || 0);
   const target = direction < 0
     ? [...stages].reverse().find((stage) => Number(stage.index) < position)
     : stages.find((stage) => Number(stage.index) > position);
   if (!target) return;
-  postJson('/api/replay', { action: 'seek_stage', index: stages.indexOf(target) })
+  postJson('/api/replay', { action: 'seek_frame', index: target.index })
     .catch((error) => showFeedback(error.message));
 }
 
@@ -349,14 +367,13 @@ function bindControls() {
     }
   });
   $('#replay-file-select').addEventListener('change', (event) => {
-    $('#replay-load').disabled = !event.target.value;
+    $('#replay-load').disabled = runtime.source?.mode === 'loading' || !event.target.value;
   });
   $('#replay-load').addEventListener('click', async () => {
     const path = $('#replay-file-select').value;
     if (!path) return;
     try {
       await postJson('/api/replay', { action: 'load', path, speed: 1 });
-      showFeedback('录制已载入');
     } catch (error) {
       showFeedback(error.message);
     }
@@ -381,7 +398,8 @@ function bindControls() {
     const max = Math.max(1, Number(replay.frame_count || 1) - 1);
     const positionMs = (Number(progress.value) / max) * Number(replay.duration_ms || 0);
     $('#replay-time').textContent = `${formatClock(positionMs)} / ${formatClock(replay.duration_ms)}`;
-    $('#replay-frame-info').textContent = `第 ${Number(progress.value) + 1} / ${Number(replay.frame_count || 1)} 帧`;
+    const part = replay.segment_count > 1 ? `分片 ${replay.segment} / ${replay.segment_count} · ` : '';
+  $('#replay-frame-info').textContent = `${part}第 ${Number(progress.value) + 1} / ${Number(replay.frame_count || 1)} 帧`;
     if (scrubTimer) clearTimeout(scrubTimer);
     scrubTimer = setTimeout(() => { scrubTimer = null; }, 250);
   });
@@ -391,9 +409,11 @@ function bindControls() {
     postJson('/api/replay', { action: 'seek_frame', index: Number(progress.value) })
       .catch((error) => showFeedback(error.message));
   });
+  $('#replay-scope').addEventListener('change', renderReplayTransport);
   $('#replay-stage').addEventListener('change', (event) => {
     if (event.target.value === '') return;
-    postJson('/api/replay', { action: 'seek_stage', index: Number(event.target.value) })
+    event.target.blur();
+    postJson('/api/replay', { action: 'seek_frame', index: Number(event.target.value) })
       .catch((error) => showFeedback(error.message));
   });
   $('#replay-prev-stage').addEventListener('click', () => stepStage(-1));

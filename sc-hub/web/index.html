@@ -1,11 +1,13 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="rsi">
+<html lang="zh-CN" data-theme="rsi-mk2">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SC Pad · RSI 飞船控制台</title>
-  <link rel="stylesheet" href="./styles.css?v=walk-page-70" />
-  <link rel="stylesheet" href="./themes/rsi.css?v=walk-page-62" />
+  <link rel="stylesheet" href="./styles.css?v=holo-walk-14" />
+  <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-3" />
+  <link rel="stylesheet" href="./themes/walk-holo.css?v=holo-walk-14" />
+  <link rel="stylesheet" href="./themes/manufacturer-reveal.css?v=manufacturer-reveal-8" />
 </head>
 <body>
   <main class="console panel">
@@ -15,7 +17,7 @@
           <img src="./assets/rsi-logo.svg" alt="Roberts Space Industries" />
         </span>
         <div class="brand-copy">
-          <span class="eyebrow">ROBERTS SPACE INDUSTRIES</span>
+          <span class="eyebrow" id="console-eyebrow">ROBERTS SPACE INDUSTRIES</span>
           <div class="brand-line">
             <strong id="console-title">飞船控制台</strong>
             <span class="ship-name" id="console-subtitle">宙斯 Mk II ES</span>
@@ -125,17 +127,17 @@
           <footer class="fuel-strip">
             <div class="fuel-item">
               <div class="fuel-label">
-                <span>氢燃料</span>
+                <span>氢</span>
                 <b id="hydrogen-fuel-value">99%</b>
               </div>
-              <div class="fuel-bar"><i id="hydrogen-fuel-bar" style="width: 99%"></i></div>
+              <div class="fuel-bar"><i id="hydrogen-fuel-bar" style="--level: 99%"></i></div>
             </div>
             <div class="fuel-item">
               <div class="fuel-label">
-                <span>量子燃料</span>
+                <span>量子</span>
                 <b id="quantum-fuel-value">100%</b>
               </div>
-              <div class="fuel-bar quantum"><i id="quantum-fuel-bar" style="width: 100%"></i></div>
+              <div class="fuel-bar quantum"><i id="quantum-fuel-bar" style="--level: 100%"></i></div>
             </div>
           </footer>
         </div>
@@ -144,6 +146,28 @@
       <section class="controls-panel">
         <div class="controls-content">
           <div class="quantum-control is-off" id="quantum-control">
+            <svg class="orbit-art" aria-hidden="true" viewBox="0 0 320 160" fill="none">
+              <defs>
+                <radialGradient id="limb" cx=".3" cy=".2" r=".8">
+                  <stop stop-color="#879ce5" stop-opacity=".5"/>
+                  <stop offset=".7" stop-color="#586eae" stop-opacity=".26"/>
+                  <stop offset="1" stop-color="#263254" stop-opacity=".12"/>
+                </radialGradient>
+              </defs>
+              <g transform="translate(197 94) rotate(-25)" stroke="currentColor">
+                <circle r="71" fill="url(#limb)" stroke-opacity=".52"/>
+                <circle r="76" stroke-opacity=".22"/>
+                <ellipse rx="158" ry="37" stroke-opacity=".64"/>
+                <ellipse rx="130" ry="26" stroke-opacity=".44" stroke-dasharray="2 5"/>
+                <path d="M-71 0H71 M0 -71V71" opacity=".17"/>
+                <circle cx="-119" cy="24.3" r="4" fill="#ffaf77" stroke="none"/>
+                <circle cx="-119" cy="24.3" r="9" stroke="#ffaf77" opacity=".6"/>
+                <circle cx="94" cy="-29.7" r="2.8" fill="currentColor"/>
+              </g>
+            </svg>
+            <svg class="drive-frame" aria-hidden="true" width="100%" height="100%" fill="none">
+              <rect width="100%" height="100%" rx="8" pathLength="100"/>
+            </svg>
             <span class="quantum-calibration-ring" aria-hidden="true"></span>
             <button class="quantum-mode-toggle" id="quantum-mode-toggle" type="button" aria-pressed="false">
               <span class="quantum-idle-label" aria-hidden="true">量子航行</span>
@@ -261,49 +285,51 @@
           <div class="personnel-body">
             <section class="personnel-section vitals-card">
               <div class="vitals-body">
-            <div class="vital-hero">
-              <div class="vital-hero-head">
-                <span class="vital-name">健康</span>
-                <span class="vital-range">生命值</span>
-              </div>
-              <div class="vital-hero-value">
-                <strong id="walk-health-value">100</strong>
-                <small>%</small>
-              </div>
-              <div class="vital-health-track"><i id="walk-health-bar" style="width: 100%"></i></div>
-            </div>
-
-            <div class="vital-grid">
-              <div class="vital-stat vital-oxygen">
-                <span>血氧</span>
-                <b><span id="walk-oxygen-value">100</span><small>%</small></b>
-              </div>
-              <div class="vital-stat vital-temperature">
-                <span>体温</span>
-                <b><span id="walk-body-temp-value">36.5</span><small>°C</small></b>
-              </div>
-              <div class="vital-stat vital-heart-rate">
-                <span>心率</span>
-                <b><span id="walk-heart-rate-value">61</span><small>BPM</small></b>
-              </div>
-            </div>
-
-            <div class="vital-supplies">
-              <div class="vital-supply">
-                <div class="supply-head">
-                  <span>饱食</span>
-                  <b id="walk-hunger-value">92%</b>
+                <div class="vital-rings">
+                  <div class="vital-ring vital-ring-health" style="--value: 100%">
+                    <div class="vital-ring-dial">
+                      <div class="vital-ring-reading">
+                        <strong id="walk-health-value">100</strong><small>%</small>
+                      </div>
+                    </div>
+                    <span class="vital-ring-label">健康</span>
+                  </div>
+                  <div class="vital-ring vital-ring-oxygen" style="--value: 100%">
+                    <div class="vital-ring-dial">
+                      <div class="vital-ring-reading">
+                        <strong id="walk-oxygen-value">100</strong><small>%</small>
+                      </div>
+                    </div>
+                    <span class="vital-ring-label">血氧</span>
+                  </div>
+                  <div class="vital-ring vital-ring-hunger" style="--value: 92%">
+                    <div class="vital-ring-dial">
+                      <div class="vital-ring-reading">
+                        <strong id="walk-hunger-value">92</strong><small>%</small>
+                      </div>
+                    </div>
+                    <span class="vital-ring-label">饱食</span>
+                  </div>
+                  <div class="vital-ring vital-ring-thirst" style="--value: 100%">
+                    <div class="vital-ring-dial">
+                      <div class="vital-ring-reading">
+                        <strong id="walk-thirst-value">100</strong><small>%</small>
+                      </div>
+                    </div>
+                    <span class="vital-ring-label">水分</span>
+                  </div>
                 </div>
-                <div class="supply-track hunger"><i id="walk-hunger-bar" style="width: 92%"></i></div>
-              </div>
-              <div class="vital-supply">
-                <div class="supply-head">
-                  <span>水分</span>
-                  <b id="walk-thirst-value">100%</b>
+
+                <div class="vital-secondary">
+                  <div class="vital-stat vital-temperature">
+                    <span>体温</span>
+                    <b><span id="walk-body-temp-value">36.5</span><small>°C</small></b>
+                  </div>
+                  <div class="vital-stat vital-heart-rate">
+                    <span>心率</span>
+                    <b><span id="walk-heart-rate-value">61</span><small>BPM</small></b>
+                  </div>
                 </div>
-                <div class="supply-track thirst"><i id="walk-thirst-bar" style="width: 100%"></i></div>
-              </div>
-            </div>
               </div>
             </section>
 
@@ -420,6 +446,29 @@
     </footer>
   </main>
 
-  <script type="module" src="./app.js?v=walk-page-43"></script>
+  <div class="manufacturer-reveal" id="manufacturer-reveal" aria-hidden="true" hidden>
+    <div class="draft-sheet">
+      <canvas class="draft-canvas" id="draft-canvas" aria-hidden="true"></canvas>
+      <svg class="draft-source" id="draft-source" viewBox="0 42 192 112" aria-hidden="true">
+            <g class="draft-ink">
+              <path pathLength="1" d="M66.44 109.91c-1.26 0-2.41-.94-2.71-2.08l-3.14-13.25 14.3-7.09c3.44-1.66 6.37-5.1 7.42-9.29l4.91-18.79c1.24-4.7-1.78-8.57-6.67-8.57H27.61L8 127.84h18.58l4.8-18.68 12.52-6.27 4.49 18.58c.84 3.44 4.38 6.37 8.03 6.37h14.81l4.59-17.95h-9.39v.02Z"/>
+              <path pathLength="1" d="M37.11 86.74l.14-.56L41.7 68.7h21.51c1.66 0 2.81.63 2.41 1.99-.3 1.05-1.05 2.29-3.14 3.35L37.11 86.75Z"/>
+              <path pathLength="1" d="M139.34 94.68L109.5 74.95c-1.66-1.05-2.29-2.29-1.87-3.96s1.66-2.29 3.35-2.29l27.92.07h.02l.02-.07 4.59-17.83v-.05h-.02l-43.09.05c-3.65 0-7.3 2.93-8.14 6.37L88 74.14c-.84 3.44.84 8.03 3.86 10.02l30.05 20.03c1.66 1.15 1.99 2.2 1.57 3.56-.3 1.05-1.57 2.2-3.23 2.2H97.59L93 127.9h37.56c3.74 0 7.51-2.93 8.36-6.37l4.28-16.8c.82-3.46-.84-8.05-3.86-10.04Z"/>
+              <path pathLength="1" d="M165.42 50.82v.02h-.07l-19.85 77.02h18.77L184 50.84z"/>
+            </g>
+            <g class="draft-amber">
+              <path pathLength="1" d="M88.04 109.91h-3.06l-4.61 17.95h3.09l4.63-17.95z"/>
+              <path pathLength="1" d="M81.82 109.91h-3l-.02.03-4.68 17.92h3.2l4.64-17.95z"/>
+              <path pathLength="1" d="M91.3 109.91h-.21l-4.59 17.95h3.23l4.58-17.95z"/>
+              <path pathLength="1" d="M157.55 68.7l4.57-17.86h-3.02l-4.59 17.86z"/>
+              <path pathLength="1" d="M151.42 68.7l4.57-17.86h-3l-4.61 17.86z"/>
+              <path pathLength="1" d="M149.83 50.84h-.07v-.02h-3.21l-.02.02-4.56 17.86-.03.07h3.23l.03-.07z"/>
+            </g>
+      </svg>
+      <img class="draft-logo-final" src="./assets/rsi-logo-revealed.svg" alt="" draggable="false" />
+    </div>
+  </div>
+
+  <script type="module" src="./app.js?v=manufacturer-reveal-19"></script>
 </body>
 </html>

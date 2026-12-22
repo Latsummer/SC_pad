@@ -97,7 +97,7 @@
           <button class="primary-button" id="replay-load" type="button">载入回放</button>
           <button id="replay-exit" type="button" disabled>退出回放</button>
         </div>
-        <p class="panel-note">可一次选择一个或多个原始 .jsonl 分段，上传到当前录制目录。载入回放会断开当前遥测并停止录制，退出后需重新连接。</p>
+        <p class="panel-note">同一目录下的原始 .jsonl 和连续的 .part0002、.part0003 等分片自动合并回放。缺片时分开列出。载入回放会断开当前遥测并停止录制，退出后需重新连接。</p>
       </section>
 
       <section class="control-panel transport-panel" id="transport-panel">
@@ -133,7 +133,10 @@
             <input id="replay-progress" type="range" min="0" max="0" value="0" aria-label="回放进度">
           </div>
           <div class="stage-row">
-            <span class="stage-label">阶段跳转</span>
+            <select class="stage-label" id="replay-scope" aria-label="阶段范围">
+              <option value="main">主要阶段</option>
+              <option value="all">全部事件</option>
+            </select>
             <button id="replay-prev-stage" type="button">上一阶段</button>
             <select id="replay-stage" aria-label="选择回放阶段"></select>
             <button id="replay-next-stage" type="button">下一阶段</button>

@@ -84,11 +84,16 @@ fn send_windows(hotkey: Hotkey) -> Result<(), String> {
         Hotkey::CruiseToggle => (VK_LMENU, VK_C),
     };
 
+    // Allow the game to sample the modifier and chord on separate frames.
+    let (lead_ms, hold_ms) = match hotkey {
+        Hotkey::MissileMode => (45, 100),
+        Hotkey::CruiseToggle => (12, 35),
+    };
     send_key(modifier, false)?;
-    std::thread::sleep(Duration::from_millis(12));
+    std::thread::sleep(Duration::from_millis(lead_ms));
     let key_down = send_key(key, false);
     if key_down.is_ok() {
-        std::thread::sleep(Duration::from_millis(35));
+        std::thread::sleep(Duration::from_millis(hold_ms));
     }
     let key_up = send_key(key, true);
     std::thread::sleep(Duration::from_millis(8));

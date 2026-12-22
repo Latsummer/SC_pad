@@ -828,7 +828,14 @@ pub async fn send_web_hotkey(hub: &UiHub, name: &str) -> Result<(), String> {
         _ => return Err(format!("未知快捷键动作: {name}")),
     };
     keyboard_input_available(hub).await?;
-    keyboard::send(hotkey)?;
+    static WEB_KEYBOARD: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let guard = WEB_KEYBOARD.try_lock().map_err(|_| "快捷键正在执行")?;
+    tokio::task::spawn_blocking(move || {
+        let _guard = guard;
+        keyboard::send(hotkey)
+    })
+    .await
+    .map_err(|error| error.to_string())??;
     eprintln!("Web hotkey: {}", hotkey.description());
     Ok(())
 }

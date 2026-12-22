@@ -32,8 +32,7 @@ use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 use tokio::time::MissedTickBehavior;
 
-const MIN_PUBLISH_INTERVAL: Duration = Duration::from_millis(500);
-const REPLAY_PUBLISH_INTERVAL: Duration = Duration::from_millis(40);
+const MIN_PUBLISH_INTERVAL: Duration = Duration::from_millis(40);
 const TERMINAL_STATE_INTERVAL: Duration = Duration::from_millis(50);
 const FLUSH_TICK_INTERVAL: Duration = Duration::from_millis(20);
 const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(5);
@@ -360,13 +359,8 @@ async fn flush_pending(
     ui_updates: &mut u64,
 ) -> Result<(), Box<dyn Error>> {
     let now = Instant::now();
-    let publish_interval = if status.get("code").and_then(Value::as_str) == Some("replay") {
-        REPLAY_PUBLISH_INTERVAL
-    } else {
-        MIN_PUBLISH_INTERVAL
-    };
     let broadcast_due = pending.is_some()
-        && last_publish_at.is_none_or(|at| now.duration_since(at) >= publish_interval);
+        && last_publish_at.is_none_or(|at| now.duration_since(at) >= MIN_PUBLISH_INTERVAL);
     let terminal_due = terminal_pending.is_some()
         && last_terminal_update_at
             .is_none_or(|at| now.duration_since(at) >= TERMINAL_STATE_INTERVAL);
@@ -1253,7 +1247,17 @@ async fn run_ui(
                         last_error = None;
                         hub.set_actions(Vec::new()).await;
                         hub.set_link(None).await;
-                        match replay::load_recording(&path) {
+                        // Release the previous decoded flight before loading a multi-part one.
+                        replay = None;
+                        mode = "loading".to_owned();
+                        source_label = "正在载入回放".to_owned();
+                        current_status = json!({"code": "loading"});
+                        sync_runtime!();
+                        let input = path.clone();
+                        let loaded = tokio::task::spawn_blocking(move || replay::load_recording(&input))
+                            .await
+                            .unwrap_or_else(|error| Err(format!("载入回放失败: {error}")));
+                        match loaded {
                             Ok(recording) => {
                                 let label = recording
                                     .path
