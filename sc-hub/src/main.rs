@@ -59,7 +59,8 @@ struct Cli {
 
 fn parse_args() -> Result<Option<Cli>, Box<dyn Error>> {
     let mut mock = false;
-    let mut ui = false;
+    let mut ui = true;
+    let mut ui_explicit = false;
     let mut control_port = 21818;
     let mut display_port = 21919;
     let mut terminal = false;
@@ -75,7 +76,14 @@ fn parse_args() -> Result<Option<Cli>, Box<dyn Error>> {
     while let Some(argument) = args.next() {
         match argument.as_str() {
             "--mock" => mock = true,
-            "--ui" => ui = true,
+            "--ui" => {
+                ui = true;
+                ui_explicit = true;
+            }
+            "--no-ui" => {
+                ui = false;
+                ui_explicit = true;
+            }
             "--terminal" => terminal = true,
             "--control-port" => {
                 let value = args.next().ok_or("--control-port requires a port number")?;
@@ -136,11 +144,11 @@ fn parse_args() -> Result<Option<Cli>, Box<dyn Error>> {
             "--help" | "-h" => {
                 println!(
                     "Usage:\n  \
-                     sc-hub [--mock]\n  \
-                     sc-hub [--mock] (--ui | --terminal) [--control-port PORT] [--display-port PORT] [--terminal-port PORT] [--terminal-serial PORT] [--terminal-baud RATE] [--record FILE] [--record-dir DIR] [--record-segment-mb 50..80]\n\n\
+                     sc-hub [--mock] [--ui | --no-ui]\n  \
+                     sc-hub [--mock] [--terminal] [--control-port PORT] [--display-port PORT] [--terminal-port PORT] [--terminal-serial PORT] [--terminal-baud RATE] [--record FILE] [--record-dir DIR] [--record-segment-mb 50..80]\n\n\
                      sc-hub --decode-record FILE\n\n\
-                     Without --ui, JSONL frames are written to stdout.\n\
-                     With --ui, the local control plane listens on 127.0.0.1:21818 and the RSI page listens on 0.0.0.0:21919 by default.\n\
+                     UI mode starts by default. Use --no-ui to write raw JSONL frames to stdout.\n\
+                     In UI mode, the local control plane listens on 127.0.0.1:21818 and the display page listens on 0.0.0.0:21919 by default.\n\
                      With --terminal, the SC Pad terminal protocol listens on 127.0.0.1:PORT (default 3950).\n\
                      With --terminal-serial, the terminal protocol is bridged over USB serial (default 921600 baud).\n\
                      With --decode-record, raw JSONL frames are decoded into prototype-ready snapshots on stdout.\n\
@@ -152,8 +160,11 @@ fn parse_args() -> Result<Option<Cli>, Box<dyn Error>> {
         }
     }
 
+    if decode_record.is_some() && !ui_explicit {
+        ui = false;
+    }
     if record.is_some() && !ui {
-        return Err("--record requires --ui; without --ui, redirect stdout instead".into());
+        return Err("--record requires UI mode; without --ui, redirect stdout instead".into());
     }
     if decode_record.is_some()
         && (mock || ui || terminal || terminal_serial.is_some() || record.is_some())
@@ -642,6 +653,7 @@ fn runtime_json(
     default_record_dir: &str,
     default_segment_mb: u64,
     default_display_port: u16,
+    default_display_host: Option<&str>,
     mock_available: bool,
     error: Option<&str>,
 ) -> Value {
@@ -658,6 +670,7 @@ fn runtime_json(
             "record_directory": default_record_dir,
             "segment_mb": default_segment_mb,
             "display_port": default_display_port,
+            "display_host": default_display_host,
             "mock_available": mock_available,
         },
         "error": error,
@@ -666,6 +679,36 @@ fn runtime_json(
 
 fn idle_status_json() -> Value {
     json!({ "code": "idle", "error": null })
+}
+
+fn local_display_host() -> Option<String> {
+    if let Some(host) = std::env::var_os("SC_HUB_DISPLAY_HOST").filter(|value| !value.is_empty()) {
+        return Some(host.to_string_lossy().into_owned());
+    }
+    // UDP connect selects the primary outbound interface without sending packets.
+    for target in ["8.8.8.8:80", "1.1.1.1:80", "192.168.1.1:80"] {
+        let Ok(socket) = std::net::UdpSocket::bind("0.0.0.0:0") else {
+            continue;
+        };
+        if socket.connect(target).is_err() {
+            continue;
+        }
+        let Ok(address) = socket.local_addr() else {
+            continue;
+        };
+        match address.ip() {
+            std::net::IpAddr::V4(ip)
+                if !ip.is_loopback() && !ip.is_link_local() && !ip.is_unspecified() =>
+            {
+                return Some(ip.to_string());
+            }
+            std::net::IpAddr::V6(ip) if !ip.is_loopback() && !ip.is_unspecified() => {
+                return Some(ip.to_string());
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 fn replay_status_json() -> Value {
@@ -960,6 +1003,7 @@ async fn run_ui(
     env_passphrase: Option<Passphrase>,
 ) -> Result<(), Box<dyn Error>> {
     let hub = UiHub::new();
+    let display_host = local_display_host();
     let mut controls = hub
         .take_control_receiver()
         .ok_or("telemetry control receiver was already taken")?;
@@ -978,7 +1022,10 @@ async fn run_ui(
         });
         let display_port = display_addr.port();
         println!("Control plane (localhost only): http://{control_addr}");
-        println!("RSI console (LAN): http://127.0.0.1:{display_port}  |  http://<本机局域网 IP>:{display_port}");
+        println!("Display page (localhost): http://127.0.0.1:{display_port}");
+        if let Some(host) = &display_host {
+            println!("Display page (LAN): http://{host}:{display_port}");
+        }
         println!("SC Pad observer: http://{control_addr}/observer/");
     }
     if cli.terminal {
@@ -1105,6 +1152,7 @@ async fn run_ui(
                 &default_record_directory,
                 default_segment_mb,
                 default_display_port,
+                display_host.as_deref(),
                 mock_available,
                 last_error.as_deref(),
             );

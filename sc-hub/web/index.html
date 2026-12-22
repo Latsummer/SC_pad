@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <script src="./theme-init.js?v=theme-3"></script>
   <title>SC Pad · RSI 飞船控制台</title>
-  <link rel="stylesheet" href="./styles.css?v=holo-walk-15" />
+  <link rel="stylesheet" href="./styles.css?v=fullscreen-1" />
   <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-3" />
   <link rel="stylesheet" href="./themes/walk-holo.css?v=holo-walk-15" />
   <link rel="stylesheet" href="./themes/manufacturer-reveal.css?v=manufacturer-reveal-8" />
-  <link rel="stylesheet" href="./themes/origin.css?v=origin-4" />
+  <link rel="stylesheet" href="./themes/origin.css?v=origin-5" />
 </head>
 <body>
   <svg class="origin-silk" aria-hidden="true" width="0" height="0" viewBox="0 0 1600 1000" preserveAspectRatio="none">
@@ -82,6 +82,10 @@
       </div>
 
       <div class="top-status">
+        <button class="screen-toggle" id="screen-toggle" type="button" aria-label="全屏显示" aria-pressed="false" title="全屏显示">
+          <svg class="screen-enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
+          <svg class="screen-exit" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+        </button>
         <span class="live-dot" id="connection-dot"></span>
         <span id="connection-label">模拟数据</span>
         <b id="clock">--:--:--</b>
@@ -516,6 +520,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=origin-17"></script>
+  <script type="module" src="./app.js?v=fullscreen-3"></script>
 </body>
 </html>

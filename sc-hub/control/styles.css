@@ -99,6 +99,74 @@ input[type="range"] {
   color: #fff1ce;
 }
 
+.display-access {
+  display: grid;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.access-item {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  background: linear-gradient(145deg, rgba(27, 31, 35, 0.94), rgba(16, 19, 22, 0.94));
+}
+
+.access-item > span {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.access-item a {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font: 500 12px "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.access-item a[href]:hover {
+  color: var(--gold);
+  text-decoration: underline;
+}
+
+.access-item.is-lan {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  border-color: rgba(244, 189, 53, 0.42);
+}
+
+.access-item.is-lan a {
+  color: #ffdda0;
+}
+
+.access-item button {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid rgba(244, 189, 53, 0.38);
+  color: #ffdda0;
+  background: rgba(244, 189, 53, 0.08);
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.access-item button:hover {
+  border-color: var(--gold);
+  background: rgba(244, 189, 53, 0.16);
+}
+
+.access-item button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .control-statusbar {
   min-height: 42px;
   display: flex;
@@ -440,6 +508,10 @@ button:disabled {
   }
 
   .control-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .display-access {
     grid-template-columns: 1fr;
   }
 

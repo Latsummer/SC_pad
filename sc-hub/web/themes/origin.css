@@ -44,6 +44,16 @@ html[data-theme="origin"] {
   .view-switch button.is-active::after { display: none; }
   .metric b, .top-status b { font-family: var(--num); }
   .metric, .status-footer, .top-status { color: var(--text-soft); }
+  .screen-toggle {
+    width: 44px; height: 40px; border-radius: 14px; color: white;
+    border: 1px solid #f8ffff38;
+    background: radial-gradient(ellipse 76% 100% at 24% -40%,#fff3,transparent),
+                linear-gradient(165deg,#c9ebff14,#0a193846 70%,#03173830);
+    -webkit-backdrop-filter: blur(14px) saturate(1.18);
+    backdrop-filter: blur(14px) saturate(1.18);
+    box-shadow: var(--edge);
+  }
+  .screen-toggle:hover { color: white; border-color: #ffffff70; background: #ffffff18; }
   .status-panel {
     background: linear-gradient(145deg,#132c5066,#081b3780 70%,#1e244a73);
     -webkit-backdrop-filter: blur(24px) saturate(1.18);

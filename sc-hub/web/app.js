@@ -8,11 +8,20 @@ const themePicker = document.querySelector('#theme-picker');
 const demo = displayOptions.get('demo') === '1';
 let shipClass = '';
 let usePreview = true;
+let shipIdentityKnown = false;
+let hasActorOccupancy = false;
 
 function matchedTheme(vehicle) {
   if (demo || (usePreview && ['origin', 'rsi-mk2'].includes(previewTheme))) return shipTheme.initial;
   return /^(?:orig(?:in)?(?:$|[ _-]|jumpworks)|起源)/i.test(vehicle?.manufacturer?.trim()) ||
     /^orig(?:in)?_/i.test(vehicle?.class_name) ? 'origin' : 'rsi-mk2';
+}
+
+function vehicleHasIdentity(vehicle) {
+  return Boolean(
+    vehicle?.class_name?.trim?.() ||
+    vehicle?.manufacturer?.trim?.()
+  );
 }
 
 function toggleThemePicker(open) {
@@ -55,7 +64,7 @@ function syncShipTheme(vehicle, previousOccupancy) {
     toggleThemePicker(false);
   }
   if (current) shipClass = current;
-  if (!vehicle) {
+  if (!vehicle || !shipIdentityKnown) {
     const resetTheme = shipTheme.saved?.theme;
     if (boarded && resetTheme && resetTheme !== document.documentElement.dataset.theme) {
       applyShipTheme(resetTheme);
@@ -210,6 +219,7 @@ const walkState = {
   manualView: null,
   view: 'ship',
   locomotion: 'ON_FOOT',
+  seatName: '',
   playerName: 'LeozoeL',
   vitals: {
     health: 1,
@@ -2094,7 +2104,9 @@ function renderFooterState() {
 }
 
 function selectedView() {
-  const automaticView = walkState.occupancy === 'ship' ? 'ship' : 'walk';
+  const waitingForShipIdentity = liveTelemetry && hasActorOccupancy &&
+    walkState.occupancy === 'ship' && !shipIdentityKnown;
+  const automaticView = walkState.occupancy === 'ship' && !waitingForShipIdentity ? 'ship' : 'walk';
   return walkState.manualView || automaticView;
 }
 
@@ -3054,7 +3066,8 @@ function renderView() {
     cancelOriginReveal();
     cancelManufacturerReveal();
   }
-  if (previousView === 'walk' && view === 'ship' && !reduceMotion) {
+  if (previousView === 'walk' && view === 'ship' && !reduceMotion &&
+      (!liveTelemetry || shipIdentityKnown)) {
     if (document.documentElement.dataset.theme === 'origin') {
       void playOriginReveal();
     } else {
@@ -3649,7 +3662,18 @@ function mapTelemetryActor(actor) {
       if (balance != null) walkState.uecBalance = balance;
     }
     if (actorState.locomotion) {
+      hasActorOccupancy = true;
       walkState.locomotion = actorState.locomotion;
+      if (['ON_FOOT', 'EVA'].includes(actorState.locomotion)) {
+        walkState.seatName = '';
+        shipIdentityKnown = false;
+      } else if (typeof actorState.seat_name === 'string') {
+        const seatName = actorState.seat_name.trim();
+        if (seatName && seatName !== walkState.seatName) {
+          walkState.seatName = seatName;
+          shipIdentityKnown = false;
+        }
+      }
       const suggested = ['ON_FOOT', 'EVA'].includes(actorState.locomotion)
         ? 'walk'
         : actorState.locomotion === 'SEATED'
@@ -3748,6 +3772,11 @@ function applyTelemetryState() {
   const previous = walkState.occupancy;
   if (vehicle) mapTelemetryVehicle(vehicle);
   if (actor) mapTelemetryActor(actor);
+  if (vehicle && vehicleHasIdentity(vehicle)) {
+    shipIdentityKnown = true;
+  } else if (walkState.occupancy === 'ship' && previous !== 'ship') {
+    shipIdentityKnown = false;
+  }
   syncShipTheme(vehicle, previous);
   mapTelemetryQuantum(actor?.state, vehicle || dashboardState.telemetryVehicle);
 
@@ -3934,9 +3963,41 @@ async function initializeTelemetryBackend() {
   scheduleTelemetryRender();
 }
 
+function initializeScreenToggle() {
+  const button = document.querySelector('#screen-toggle');
+  if (!button) return;
+  if (!document.fullscreenEnabled || typeof document.documentElement.requestFullscreen !== 'function') {
+    button.hidden = true;
+    return;
+  }
+  const sync = () => {
+    const active = Boolean(document.fullscreenElement);
+    const label = active ? '退出全屏' : '全屏显示';
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', String(active));
+    button.setAttribute('aria-label', label);
+    button.title = label;
+  };
+  document.addEventListener('fullscreenchange', sync);
+  button.addEventListener('click', async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      }
+    } catch (error) {
+      console.warn('Fullscreen request was rejected', error);
+    }
+    sync();
+  });
+  sync();
+}
+
 initializeDashboard();
 initializeWalk();
 createShieldScene();
+initializeScreenToggle();
 applyShipTheme(document.documentElement.dataset.theme);
 render();
 renderWalk();

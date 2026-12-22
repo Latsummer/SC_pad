@@ -27,4 +27,13 @@ python3 -m http.server 8080 -d sc-hub/web
 
 最近应用的主题保存在浏览器本地存储中，默认按飞船自动匹配。飞船页可以手动选择主题，选择结果会立即持久化；换船、上船或下船时仍会自动切换到当前飞船对应的风格。
 
+主题识别只使用 SDK 的 `vehicle.class_name` 和 `vehicle.manufacturer`。角色刚上座但第一帧载具数据尚未到达时，页面会暂缓切到飞船页，等真实载具身份到达后再决定主题并播放入场动画，不使用没有格式约定的 `seat_name` 猜测厂商。
+
+## 厂商入场动画
+
+- RSI：约 8 秒的制图台过场，辅助线与 RSI 标志同步起笔，辅助线先完成并退场，随后进入飞船界面。
+- Origin：约 8 秒的液态玻璃过场，光源先在黑暗中建立，Logo 的轨道、字母等独立部件依次以折射玻璃形态生长，随后凝成黑色静态标志并过渡到毛玻璃飞船界面。
+
+平板上点击右上角全屏按钮可调用 Fullscreen API 隐藏浏览器地址栏、标签页和系统状态栏；再次点击退出。iPad Safari 若不支持文档全屏，可通过“添加到主屏幕”以独立窗口打开。
+
 飞船和步行页共用的图标来自 [SharedIcons](https://github.com/The-Star-Citizen-Wikis/SharedIcons/tree/c21ca07f7bb0a2fc1fb4de93fd7982d0e83622d8/icons)。`assets/shared-icons.svg` 中的符号 ID 对应上游 `sc-icon-{id}.svg`，颜色跟随界面状态。

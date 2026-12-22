@@ -179,6 +179,42 @@ button:focus-visible {
   font-weight: 500;
 }
 
+.screen-toggle {
+  flex: none;
+  width: 42px;
+  height: 38px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text-soft);
+  background: rgba(10, 20, 35, 0.58);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.screen-toggle:hover {
+  color: var(--text);
+  border-color: var(--cyan);
+  background: rgba(19, 37, 62, 0.72);
+}
+
+.screen-toggle svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.screen-toggle .screen-exit { display: none; }
+.screen-toggle.is-active .screen-enter { display: none; }
+.screen-toggle.is-active .screen-exit { display: block; }
+
 .live-dot {
   width: 8px;
   height: 8px;

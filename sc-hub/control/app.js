@@ -5,7 +5,13 @@ let runtime = {
   source: { mode: 'idle', label: '未连接', connected: false, status: { code: 'idle' } },
   recording: { active: false },
   replay: { active: false },
-  defaults: { record_directory: 'recordings', segment_mb: 64, mock_available: false, display_port: 21919 },
+  defaults: {
+    record_directory: 'recordings',
+    segment_mb: 64,
+    mock_available: false,
+    display_port: 21919,
+    display_host: null,
+  },
 };
 let feedback = '';
 let feedbackTimer = null;
@@ -189,10 +195,26 @@ function renderReplayTransport() {
 
 function renderDisplayLink() {
   const port = Number(runtime.defaults?.display_port) || 21919;
-  const host = location.hostname || '127.0.0.1';
-  const url = `${location.protocol}//${host}:${port}/`;
-  $('#display-link').href = url;
-  $('#display-endpoint').textContent = `飞船页面 · ${host}:${port}`;
+  const localHost = location.hostname || '127.0.0.1';
+  const localUrl = `${location.protocol}//${localHost}:${port}/`;
+  const lanAddress = runtime.defaults?.display_host || '';
+  const lanHost = lanAddress.includes(':') && !lanAddress.startsWith('[')
+    ? `[${lanAddress}]`
+    : lanAddress;
+  const lanUrl = lanHost ? `${location.protocol}//${lanHost}:${port}/` : '';
+  for (const selector of ['#display-link', '#display-quick-link']) {
+    $(selector).href = localUrl;
+  }
+  $('#display-endpoint').textContent = `本机展示页 · ${localUrl}`;
+  const lanLink = $('#display-lan-link');
+  if (lanUrl) {
+    lanLink.href = lanUrl;
+    lanLink.textContent = lanUrl;
+  } else {
+    lanLink.removeAttribute('href');
+    lanLink.textContent = '未检测到可用的局域网地址';
+  }
+  $('#copy-lan-link').disabled = !lanUrl;
 }
 
 function render() {
@@ -279,6 +301,16 @@ function stepStage(direction) {
 }
 
 function bindControls() {
+  $('#copy-lan-link').addEventListener('click', async () => {
+    const url = $('#display-lan-link').href;
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      showFeedback('已复制局域网展示页地址');
+    } catch {
+      showFeedback('复制失败，请手动选择地址');
+    }
+  });
   $('#live-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const input = $('#passphrase-input');

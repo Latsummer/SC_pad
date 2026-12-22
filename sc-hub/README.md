@@ -5,39 +5,41 @@
 在仓库根目录执行以下命令即可在 macOS 上启动官方模拟服务并录制。按 Ctrl+C 停止，已写入的行可直接读取。
 
 ```sh
-cargo run --locked --manifest-path sc-hub/Cargo.toml -- --mock > sc-hub/mock.jsonl
+cargo run --locked --manifest-path sc-hub/Cargo.toml -- --no-ui --mock > sc-hub/mock.jsonl
 ```
 
 在 Windows 游戏机上开启 Game Telemetry，将游戏设置里的口令设为 `SC_TELEMETRY_PASSPHRASE` 环境变量，再在同一环境的命令提示符中执行以下命令。采集器会连接本机 `127.0.0.1:2942`。遥测流断开时会结束采集，可重新运行开始下一次录制。
 
 ```bat
-cargo run --locked --manifest-path sc-hub\Cargo.toml > sc-hub\live.jsonl
+cargo run --locked --manifest-path sc-hub\Cargo.toml -- --no-ui > sc-hub\live.jsonl
 ```
 
 每行记录一帧，包含接收时间、序号、生命体征和飞行状态摘要。未提供的区段或可选字段为 `null`。起落架和 VTOL 使用官方 Protobuf 枚举编号。完整的已解码消息重新编码为 Protobuf，保存在 `protobuf_base64`，可用同版本 SDK 解读其他字段。采集文件会包含游戏数据，口令只用于认证。
 
 ## 本机控制面与局域网展示页
 
-在 macOS 上用官方模拟数据启动本地页面：
+程序默认启动本机控制面和局域网展示页。在 macOS 上用官方模拟数据启动：
 
 ```sh
-cargo run --locked --manifest-path sc-hub/Cargo.toml -- --mock --ui
+cargo run --locked --manifest-path sc-hub/Cargo.toml -- --mock
 ```
 
 在 Windows 游戏机上启动实时遥测和页面：
 
 ```bat
-cargo run --locked --manifest-path sc-hub\Cargo.toml -- --ui
+cargo run --locked --manifest-path sc-hub\Cargo.toml
 ```
 
 启动后有两个互相隔离的页面入口：
 
 - 本机控制面：`http://127.0.0.1:21818`，只监听本机回环地址。用于输入游戏遥测口令、连接实时或模拟数据、录制、上传录制文件以及回放管理。
-- 飞船 / 步行展示页：局域网监听 `0.0.0.0:21919`，本机打开 `http://127.0.0.1:21919`，其他平板或手机使用 `http://<宿主机局域网 IP>:21919`。这个页面只保留 RSI 飞船 / 步行界面和状态展示，不包含录制、回放管理入口。
+- 飞船 / 步行展示页：局域网监听 `0.0.0.0:21919`，本机打开 `http://127.0.0.1:21919`，其他平板或手机使用 `http://<宿主机局域网 IP>:21919`。这个页面只保留 RSI / Origin 飞船与步行界面和状态展示，不包含录制、回放管理入口。平板浏览器可点击右上角全屏按钮隐藏地址栏和标签页。
 
-`--control-port PORT` 和 `--display-port PORT` 可分别修改两个端口，`--port PORT` 保留为 `--display-port` 的兼容写法，两个端口不能相同。启用 `--mock` 时可以在控制面切换模拟源；未启用时不会显示模拟源按钮。实时模式可在控制面输入游戏内设置的遥测口令，设置 `SC_TELEMETRY_PASSPHRASE` 环境变量则会在启动时直接连接。
+控制面会同时列出本机展示页地址和检测到的局域网展示页地址，可以直接打开或复制给平板。自动检测不对或需要指定网卡地址时，可通过环境变量 `SC_HUB_DISPLAY_HOST=192.168.x.x` 覆盖。
 
-启用 `--ui` 后，首次通过控制面连接并收到实时遥测帧时，服务会将口令以**明文**写入当前用户的 JSON 配置文件（字段 `passphrase`）。Windows 默认使用 `%APPDATA%\sc-hub\config.json`，macOS 使用 `~/Library/Application Support/sc-hub/config.json`，Linux 使用 `$XDG_CONFIG_HOME/sc-hub/config.json` 或 `~/.config/sc-hub/config.json`。可用环境变量 `SC_HUB_CONFIG` 指定文件路径。请勿分享配置文件。
+`--no-ui` 关闭页面服务并把原始 JSONL 写到 stdout。`--control-port PORT` 和 `--display-port PORT` 可分别修改两个端口，`--port PORT` 保留为 `--display-port` 的兼容写法，两个端口不能相同。启用 `--mock` 时可以在控制面切换模拟源；未启用时不会显示模拟源按钮。实时模式可在控制面输入游戏内设置的遥测口令，设置 `SC_TELEMETRY_PASSPHRASE` 环境变量则会在启动时直接连接。
+
+UI 模式下，首次通过控制面连接并收到实时遥测帧时，服务会将口令以**明文**写入当前用户的 JSON 配置文件（字段 `passphrase`）。Windows 默认使用 `%APPDATA%\sc-hub\config.json`，macOS 使用 `~/Library/Application Support/sc-hub/config.json`，Linux 使用 `$XDG_CONFIG_HOME/sc-hub/config.json` 或 `~/.config/sc-hub/config.json`。可用环境变量 `SC_HUB_CONFIG` 指定文件路径。请勿分享配置文件。
 
 启动时优先使用 `--mock`，其次是环境变量 `SC_TELEMETRY_PASSPHRASE`，最后使用已保存的口令自动连接。控制面留空可复用已存口令，输入新口令并收到实时帧后会替换旧值。“清除已存口令”不影响当前连接。模拟源、回放和环境变量不会写入口令。
 
@@ -46,6 +48,20 @@ cargo run --locked --manifest-path sc-hub\Cargo.toml -- --ui
 采集器仍以游戏遥测流的约 20Hz 接收数据，先在宿主机归一化并比较展示状态。网页连上时收到一份完整快照，之后只接收变化补丁，实时和模拟模式通常随新帧推送（约 20 Hz），与回放共用 40ms 的最小推送间隔，间隔内的变化合并到最新状态，另外每 5 秒发送一次连接心跳。相同帧不会重复推送。
 
 展示页按顺序合并补丁，每个浏览器动画帧只刷新当前页面有变化的仪表区。服务端为每个 SSE 订阅保留最近 8 条事件。订阅落后超出容量时，服务端跳过积压事件，重新发送最新快照和对应页面可见的运行状态。已经写入网络缓冲区的数据仍会按序送达。
+
+## 发布二进制
+
+控制面、观察台、飞船 / 步行展示页、主题样式、Logo、SharedIcons、Three.js 和过场动画脚本均通过 `include_str!` / `include_bytes!` 在编译时嵌入可执行文件。发布包运行时不依赖源码目录里的 `web/`、`control/` 或 `observer/`。
+
+在仓库根目录构建 Release：
+
+```bash
+cargo build --release --locked --manifest-path sc-hub/Cargo.toml
+```
+
+产物位于 `sc-hub/target/release/sc-hub`，Windows 上为 `sc-hub\target\release\sc-hub.exe`。前端资源修改后必须重新编译二进制。正式 Windows 包建议在 Windows 机器或 Windows CI 上构建，macOS 默认产物不是 Windows EXE。
+
+程序不带参数时默认启动 UI 服务，Windows 可直接双击 `sc-hub.exe`。需要模拟源时使用 `sc-hub.exe --mock`；纯 stdout 采集使用 `sc-hub.exe --no-ui`。发布包只需要可执行文件；录制文件默认写入启动目录下的 `recordings/`，遥测口令配置保存在当前用户的 sc-hub 配置目录中。
 
 ## 录制、上传与回放
 
@@ -72,6 +88,8 @@ cargo run --locked --manifest-path sc-hub\Cargo.toml -- --ui --record sc-hub\liv
 ```bash
 cargo run --locked --manifest-path sc-hub/Cargo.toml -- --mock --terminal
 ```
+
+默认会同时启动 UI；只需要终端服务时追加 `--no-ui`。
 
 接真实游戏时去掉 `--mock`，并设置游戏内遥测口令 `SC_TELEMETRY_PASSPHRASE`。终端服务默认监听 `127.0.0.1:3950`，可用 `--terminal-port PORT` 修改，只会接收本机回环连接。
 
