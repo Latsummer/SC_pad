@@ -35,8 +35,9 @@ themePicker.addEventListener('click', event => {
   const theme = button.dataset.shipTheme;
   if (!shipTheme.save({ theme, shipClass })) showTelemetryFeedback('浏览器无法保存主题，仅本次生效');
   applyShipTheme(theme);
-  if (theme === 'origin' && document.documentElement.dataset.view === 'ship') {
-    void playOriginReveal();
+  if (document.documentElement.dataset.view === 'ship' && !reduceMotion) {
+    if (theme === 'origin') void playOriginReveal();
+    else void playManufacturerReveal();
   }
   toggleThemePicker(false);
   themeTrigger.focus({ preventScroll: true });

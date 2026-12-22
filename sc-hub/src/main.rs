@@ -685,7 +685,68 @@ fn local_display_host() -> Option<String> {
     if let Some(host) = std::env::var_os("SC_HUB_DISPLAY_HOST").filter(|value| !value.is_empty()) {
         return Some(host.to_string_lossy().into_owned());
     }
-    // UDP connect selects the primary outbound interface without sending packets.
+    if let Ok(interfaces) = if_addrs::get_if_addrs() {
+        let mut candidates = Vec::new();
+        for interface in interfaces {
+            let if_addrs::IfAddr::V4(address) = interface.addr else {
+                continue;
+            };
+            let ip = address.ip;
+            if ip.is_loopback() || ip.is_link_local() || ip.is_unspecified() {
+                continue;
+            }
+            let name = interface.name.to_ascii_lowercase();
+            const VIRTUAL: &[&str] = &[
+                "utun",
+                "tun",
+                "tap",
+                "awdl",
+                "llw",
+                "bridge",
+                "docker",
+                "veth",
+                "vmnet",
+                "vbox",
+                "tailscale",
+                "zerotier",
+                "wireguard",
+                "wg",
+                "ppp",
+                "loopback",
+                "anpi",
+                "ap",
+            ];
+            if VIRTUAL.iter().any(|prefix| name.starts_with(prefix)) {
+                continue;
+            }
+            let mut score = if name.starts_with("en") {
+                let suffix: String = name
+                    .chars()
+                    .skip(2)
+                    .take_while(char::is_ascii_digit)
+                    .collect();
+                1000 - suffix.parse::<i32>().unwrap_or(99)
+            } else if name.contains("wi-fi") || name.contains("wlan") || name.contains("wireless") {
+                900
+            } else if name.contains("ethernet")
+                || name.contains("以太网")
+                || name.starts_with("eth")
+            {
+                800
+            } else {
+                500
+            };
+            if ip.is_private() {
+                score += 50;
+            }
+            candidates.push((score, ip.to_string()));
+        }
+        candidates.sort_by(|left, right| right.0.cmp(&left.0).then(left.1.cmp(&right.1)));
+        if let Some((_, host)) = candidates.into_iter().next() {
+            return Some(host);
+        }
+    }
+    // Fallback: choose the primary outbound address without sending packets.
     for target in ["8.8.8.8:80", "1.1.1.1:80", "192.168.1.1:80"] {
         let Ok(socket) = std::net::UdpSocket::bind("0.0.0.0:0") else {
             continue;
