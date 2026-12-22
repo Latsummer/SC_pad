@@ -292,16 +292,42 @@
     type:['type','类型'], armorClass:['armor class','护甲等级','护甲类型'],
     armorSlot:['armor slot','护甲部位'], subtype:['subtype','子类型'],
     ammo:['ammo type','弹药类型'], componentClass:['component class','组件类别'],
-    grade:['grade','等级'], manufacturer:['manufacturer','制造商'], material:['material','材料'],
+    grade:['grade','等级'], manufacturer:['manufacturer','制造商'], material:['material','materials','材料'],
   };
+  const sectionNames = {
+    type:['type','类型'], manufacturer:['manufacturer','制造商'], material:['material','materials','材料'],
+  };
+  const headingName=heading=>text(heading?.querySelector('span') || heading).toLowerCase();
+  function filterSection(key) {
+    const names=sectionNames[key] || ['properties','属性'];
+    return [...document.querySelectorAll('.filter-section')].find(section=>{
+      const name=headingName(section.querySelector('.filter-section-label'));
+      return names.includes(name);
+    });
+  }
   function filterGroup(key) {
+    const names=groupNames[key] || [];
+    const section=filterSection(key);
+    if(section && names.includes(headingName(section.querySelector('.filter-section-label')))) return section;
+    const row=[...document.querySelectorAll('.fab-filter-subrow')].find(item=>{
+      const name=headingName(item.querySelector('.fab-filter-subrow-label'));
+      return names.includes(name);
+    });
+    if(row) return row;
     return [...document.querySelectorAll('.fab-filter-group')].find(group=>{
-      const heading=group.querySelector('.fab-filter-label');
-      const name=text(heading?.querySelector('span') || heading).toLowerCase();
-      return groupNames[key]?.includes(name);
+      return names.includes(headingName(group.querySelector('.fab-filter-label')));
     });
   }
   async function expandedGroup(key) {
+    const section=filterSection(key);
+    if(section) {
+      const toggle=section.querySelector('.filter-section-toggle');
+      if(toggle?.getAttribute('aria-expanded')==='false') {
+        toggle.click();
+        await delay(80);
+      }
+      return filterGroup(key);
+    }
     let group=filterGroup(key);
     if(!group) return null;
     if(!group.querySelectorAll('.fab-chip').length) {
@@ -311,10 +337,20 @@
     return group;
   }
   function filterOptionKey(key,chip) { return key==='type' ? chip.getAttribute('title') : text(chip); }
+  function isTypeOption(chip) {
+    return !chip.classList.contains('fab-chip-mission-bp') && !chip.classList.contains('fab-chip-default-bp');
+  }
+  function clearFilterGroup(group) {
+    const inline=group?.querySelector('.fab-clear-inline');
+    if(inline) return inline;
+    return group?.classList.contains('filter-section') ? group.querySelector('.filter-section-clear') : null;
+  }
   async function filterOptions(key) {
     const group=await expandedGroup(key);
     if(!group) return [];
-    return [...group.querySelectorAll('.fab-chip')].map(chip=>({value:filterOptionKey(key,chip),label:text(chip)}))
+    return [...group.querySelectorAll('.fab-chip')]
+      .filter(chip=>key!=='type' || isTypeOption(chip))
+      .map(chip=>({value:filterOptionKey(key,chip),label:text(chip)}))
       .filter(option=>option.value && (key!=='type' || option.value!=='all'));
   }
   async function stableList() {
@@ -349,7 +385,7 @@
       // Clear deepest child first, preserving the common parent filter.
       for(let i=applied.length-1;i>=Math.max(common,1);i--) {
         if(!check()) return false;
-        const clear=filterGroup(applied[i].key)?.querySelector('.fab-clear-inline');
+        const clear=clearFilterGroup(filterGroup(applied[i].key));
         if(!clear) throw Error('未找到子筛选清除按钮，请检查页面');
         clear.click(); if(!await stableList()) return false;
       }
@@ -602,7 +638,7 @@
     finally {importFile.value='';}
   });
   function exportDetails() {
-    const payload = {format:'scmdb-public-fabricator-details-v1', helper_version:8, source_url:location.href,
+    const payload = {format:'scmdb-public-fabricator-details-v1', helper_version:9, source_url:location.href,
       captured_at:new Date().toISOString(), source_version_text:text(document.querySelector('select:disabled')),
       note:'Public rendered Craft DOM only. Preset samples are observed outputs, not a claim that formulas are verified. No app state, shopping actions, disassembly actions or /data/ requests.',
       card_recipe_links:[...cardRecipes], page_language:document.documentElement?.lang, cards:[...records.values()], grouped_runs:groupedRuns, automation_runs:runs, details:[...detailRecords.values()]};
