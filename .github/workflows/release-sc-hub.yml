@@ -1,0 +1,85 @@
+name: Release sc-hub
+
+on:
+  push:
+    tags:
+      - 'sc-hub-v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, for example sc-hub-v0.1.0'
+        required: true
+        default: 'sc-hub-v0.1.0'
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-sc-hub-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Validate release request
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and $env:GITHUB_REF -ne 'refs/heads/main') {
+            throw 'Manual releases must be started from the main branch.'
+          }
+          if ($env:RELEASE_TAG -notmatch '^sc-hub-v\d+\.\d+\.\d+(?:[-.][0-9A-Za-z.-]+)?$') {
+            throw "Invalid release tag '$env:RELEASE_TAG'. Expected a name such as sc-hub-v0.1.0."
+          }
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: '1.88.0'
+      - uses: arduino/setup-protoc@v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Run tests
+        run: cargo test --locked --manifest-path sc-hub/Cargo.toml
+      - name: Build release binary
+        run: cargo build --release --locked --manifest-path sc-hub/Cargo.toml
+      - name: Package Windows binary
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $package = 'dist/sc-hub-windows-x64'
+          New-Item -ItemType Directory -Force $package | Out-Null
+          Copy-Item 'sc-hub/target/release/sc-hub.exe' $package
+          Copy-Item 'sc-hub/README.md' $package
+          Compress-Archive -Path "$package/*" -DestinationPath 'dist/sc-hub-windows-x64.zip' -Force
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sc-hub-windows-x64-${{ env.RELEASE_TAG }}
+          path: dist/sc-hub-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:RELEASE_TAG
+          $asset = 'dist/sc-hub-windows-x64.zip'
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $asset --repo $env:GITHUB_REPOSITORY --clobber
+          } else {
+            gh release create $tag $asset `
+              --repo $env:GITHUB_REPOSITORY `
+              --target $env:GITHUB_SHA `
+              --title $tag `
+              --generate-notes
+          }
