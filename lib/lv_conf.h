@@ -48,9 +48,8 @@
 /*1: use custom malloc/free, 0: use the built-in `lv_mem_alloc()` and `lv_mem_free()`*/
 #define LV_MEM_CUSTOM 0
 #if LV_MEM_CUSTOM == 0
-    // The System theme list keeps one current logo on screen, avoiding the
-    // former peak from rendering every manufacturer mark at once.
-    #define LV_MEM_SIZE (64U * 1024U)          /*[bytes]*/
+    // The terminal UI keeps two full dashboard views allocated at once.
+    #define LV_MEM_SIZE (160U * 1024U)          /*[bytes]*/
 
     /*Set an address for the memory pool instead of allocating it as a normal array. Can be in external SRAM too.*/
     #define LV_MEM_ADR 0     /*0: unused*/

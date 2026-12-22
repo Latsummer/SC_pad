@@ -43,6 +43,14 @@ fn number_f64(value: f64) -> Value {
     }
 }
 
+fn radar_altitude_json(value: f32) -> Value {
+    if value.is_finite() && value.abs() < f32::MAX {
+        number_f32(value)
+    } else {
+        Value::Null
+    }
+}
+
 fn gauge_json(gauge: &Gauge) -> Value {
     json!({
         "current": number_f32(gauge.current),
@@ -478,7 +486,7 @@ fn instruments_json(instruments: &VehicleFlightInstruments) -> Value {
     }
     value.insert(
         "radar_altitude".into(),
-        number_f32(instruments.radar_altitude),
+        radar_altitude_json(instruments.radar_altitude),
     );
     value.insert(
         "vertical_speed_indicator".into(),
@@ -810,5 +818,19 @@ mod tests {
         assert_eq!(snapshot["vehicle"]["power"]["shield_generators"], true);
         assert_eq!(snapshot["vehicle"]["master_mode"]["mode"], "SCM");
         assert_eq!(snapshot["game"]["state"], "IN_GAME");
+    }
+
+    #[test]
+    fn radar_altitude_float_max_sentinel_is_missing() {
+        let mut instruments = VehicleFlightInstruments {
+            radar_altitude: f32::MAX,
+            ..VehicleFlightInstruments::default()
+        };
+        let invalid = instruments_json(&instruments);
+        assert_eq!(invalid["radar_altitude"], Value::Null);
+
+        instruments.radar_altitude = 15.236;
+        let valid = instruments_json(&instruments);
+        assert_eq!(valid["radar_altitude"], json!(15.236));
     }
 }

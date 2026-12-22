@@ -51,6 +51,7 @@ simulator/font_sources/
 
 # Kernel Module Compile Results
 *.mod*
+!sc-hub/web/vendor/three.module.min.js
 .tmp_versions/
 modules.order
 Module.symvers

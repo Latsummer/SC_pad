@@ -72,6 +72,20 @@ select {
   flex-wrap: wrap;
 }
 
+.observer-switch {
+  padding: 7px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--cyan);
+  text-decoration: none;
+  font: 600 11px var(--mono);
+}
+
+.observer-switch:hover {
+  border-color: var(--border-bright);
+  background: var(--cyan-soft);
+}
+
 .brand {
   display: flex;
   align-items: center;

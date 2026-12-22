@@ -43,15 +43,15 @@ endif()
 
 add_executable(sc_pad_simulator
     ${SIMULATOR_PLATFORM_SOURCE}
-    "${PROJECT_ROOT}/src/sc_pad_font_source_han_22.c"
+    terminal_client.cpp
+    terminal_session.cpp
     "${PROJECT_ROOT}/src/sc_pad_font_jetbrains_mono_12.c"
     "${PROJECT_ROOT}/src/sc_pad_font_jetbrains_mono_16.c"
     "${PROJECT_ROOT}/src/sc_pad_font_jetbrains_mono_20.c"
-    "${PROJECT_ROOT}/src/sc_pad_logos.c"
-    "${PROJECT_ROOT}/src/sc_pad_neumorphic.c"
-    "${PROJECT_ROOT}/src/sc_pad_keymap.cpp"
-    "${PROJECT_ROOT}/src/sc_pad_theme.cpp"
-    "${PROJECT_ROOT}/src/sc_pad_ui.cpp"
+    "${PROJECT_ROOT}/src/sc_pad_font_jetbrains_mono_bold_26.c"
+    "${PROJECT_ROOT}/src/sc_pad_font_noto_sans_sc_16.c"
+    "${PROJECT_ROOT}/src/sc_pad_terminal_protocol.cpp"
+    "${PROJECT_ROOT}/src/sc_pad_terminal_ui.cpp"
 )
 
 target_include_directories(sc_pad_simulator PRIVATE

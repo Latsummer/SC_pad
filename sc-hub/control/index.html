@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SC Pad · 遥测控制面</title>
+  <link rel="stylesheet" href="/control.css">
+</head>
+<body>
+  <main class="control-shell">
+    <header class="control-header">
+      <div>
+        <span class="eyebrow">SC PAD · LOCAL CONTROL</span>
+        <h1>遥测控制面</h1>
+      </div>
+      <div class="header-actions">
+        <a id="display-quick-link" href="http://127.0.0.1:21919/" target="_blank" rel="noreferrer">打开展示页</a>
+        <a href="/observer/" target="_blank" rel="noreferrer">SC Pad 观察台</a>
+      </div>
+    </header>
+
+    <section class="display-access" aria-label="展示页访问地址">
+      <div class="access-item">
+        <span>本机打开</span>
+        <a id="display-link" href="http://127.0.0.1:21919/" target="_blank" rel="noreferrer">http://127.0.0.1:21919/</a>
+      </div>
+      <div class="access-item is-lan">
+        <span>平板 / 局域网打开</span>
+        <a id="display-lan-link">检测本机局域网地址…</a>
+        <button id="copy-lan-link" type="button" disabled>复制</button>
+      </div>
+    </section>
+
+    <div class="control-statusbar">
+      <span class="status-dot" id="status-dot"></span>
+      <strong id="status-label">未连接</strong>
+      <span id="source-detail">等待遥测源</span>
+      <span class="status-spacer"></span>
+      <span id="feedback" role="status"></span>
+    </div>
+
+    <div class="control-grid">
+      <section class="control-panel source-panel">
+        <header class="panel-head">
+          <div>
+            <span class="panel-index">01</span>
+            <h2>游戏遥测</h2>
+          </div>
+          <span class="panel-meta" id="source-mode">IDLE</span>
+        </header>
+        <form class="passphrase-form" id="live-form">
+          <input id="passphrase-input" type="password" autocomplete="off" maxlength="512" placeholder="输入游戏遥测口令" aria-label="游戏遥测口令">
+          <button class="primary-button" type="submit">连接实时</button>
+        </form>
+        <div class="button-row">
+          <button id="mock-source" type="button">使用模拟源</button>
+          <button id="disconnect-source" type="button">断开</button>
+          <button id="forget-passphrase" type="button" hidden>清除已存口令</button>
+        </div>
+        <p class="panel-error" id="telemetry-error" hidden></p>
+        <p class="panel-note">收到实时遥测后，口令将以明文保存在本机配置文件中。</p>
+      </section>
+
+      <section class="control-panel recording-panel">
+        <header class="panel-head">
+          <div>
+            <span class="panel-index">02</span>
+            <h2>录制</h2>
+          </div>
+          <span class="panel-meta" id="recording-status">未录制</span>
+        </header>
+        <label class="field">
+          <span>保存目录</span>
+          <input id="record-directory" type="text" spellcheck="false">
+        </label>
+        <div class="field-row">
+          <label class="field">
+            <span>文件名</span>
+            <input id="record-name" type="text" spellcheck="false">
+          </label>
+          <label class="field compact-field">
+            <span>单片 MB</span>
+            <input id="record-segment" type="number" min="50" max="80" step="1" value="64">
+          </label>
+        </div>
+        <div class="button-row">
+          <button class="primary-button" id="recording-start" type="button">开始录制</button>
+          <button id="recording-stop" type="button">停止录制</button>
+        </div>
+        <p class="panel-note">达到单片上限前自动切到下一文件，范围 50–80 MB。</p>
+      </section>
+
+      <section class="control-panel replay-panel">
+        <header class="panel-head">
+          <div>
+            <span class="panel-index">03</span>
+            <h2>录制回放</h2>
+          </div>
+          <button class="text-button" id="refresh-recordings" type="button">刷新文件</button>
+        </header>
+        <label class="field">
+          <span>录制文件</span>
+          <select id="replay-file-select">
+            <option value="">目录中没有录制文件</option>
+          </select>
+        </label>
+        <input id="replay-upload-input" type="file" accept=".jsonl,application/x-ndjson" multiple hidden>
+        <div class="button-row">
+          <button id="replay-upload" type="button">上传文件</button>
+          <button class="primary-button" id="replay-load" type="button">载入回放</button>
+          <button id="replay-exit" type="button" disabled>退出回放</button>
+        </div>
+        <p class="panel-note">同一目录下的原始 .jsonl 和连续的 .part0002、.part0003 等分片自动合并回放。缺片时分开列出。载入回放会断开当前遥测并停止录制，退出后需重新连接。</p>
+      </section>
+
+      <section class="control-panel transport-panel" id="transport-panel">
+        <header class="panel-head">
+          <div>
+            <span class="panel-index">04</span>
+            <h2>回放控制</h2>
+          </div>
+          <span class="panel-meta" id="replay-filename">未载入</span>
+        </header>
+        <div class="transport-empty" id="transport-empty">
+          <strong>尚未载入录制</strong>
+          <span>载入后可拖动进度、调整倍速，并按阶段跳转。</span>
+        </div>
+        <div class="transport-body" id="transport-body" hidden>
+          <div class="transport-primary">
+            <button class="primary-button play-button" id="replay-toggle" type="button">播放</button>
+            <span id="replay-time">00:00 / 00:00</span>
+            <label class="speed-field" for="replay-speed">
+              <span>倍速</span>
+              <select id="replay-speed">
+                <option value="0.5">0.5x</option>
+                <option value="1" selected>1x</option>
+                <option value="2">2x</option>
+                <option value="4">4x</option>
+                <option value="8">8x</option>
+                <option value="16">16x</option>
+                <option value="32">32x</option>
+              </select>
+            </label>
+          </div>
+          <div class="timeline-row">
+            <input id="replay-progress" type="range" min="0" max="0" value="0" aria-label="回放进度">
+          </div>
+          <div class="stage-row">
+            <select class="stage-label" id="replay-scope" aria-label="阶段范围">
+              <option value="main">主要阶段</option>
+              <option value="all">全部事件</option>
+            </select>
+            <button id="replay-prev-stage" type="button">上一阶段</button>
+            <select id="replay-stage" aria-label="选择回放阶段"></select>
+            <button id="replay-next-stage" type="button">下一阶段</button>
+          </div>
+          <div class="transport-meta">
+            <span id="replay-frame-info">第 1 / 1 帧</span>
+            <span id="replay-stage-info">阶段 — / —</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="control-footer">
+      <span>控制面仅监听 127.0.0.1，请勿将本页端口映射到局域网。</span>
+      <span id="display-endpoint">展示页 · 21919</span>
+    </footer>
+  </main>
+  <script src="/control.js"></script>
+</body>
+</html>

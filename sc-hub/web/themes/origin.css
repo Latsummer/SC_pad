@@ -1,0 +1,189 @@
+/* Origin Jumpworks · pearl glass over a continuous silk backdrop. */
+.origin-silk, .origin-mark, .origin-lens { display: none; }
+html[data-theme="origin"] {
+  --line: #e3f5ff26;
+  --text: #f7fcff;
+  --text-soft: #e1f3ff;
+  --muted: #c1d5e9;
+  --cyan: #adf8ff;
+  --green: #85ffdc;
+  --amber: #ffdfad;
+  --radius: clamp(20px, 2.2vw, 36px);
+  --edge: inset 0 1px 1px #fff9, inset 1px 0 1px #e0ffff35,
+          inset -1px -1px 1px #bfeaff45, inset 0 -4px 12px #bddfff17,
+          0 5px 16px #05173429;
+  --num: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+
+  body { position: relative; height: auto; min-height: 100dvh; background: #102443; isolation: isolate; }
+  .origin-silk {
+    display: block; position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: -2; filter: blur(12px);
+  }
+  body::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(#07183194, #08193520 34%, #04173347 68%, #07172bba);
+  }
+  .topbar { border: none; }
+  .brand { gap: var(--pad); }
+  .brand-mark img:not(.origin-mark) { display: none; }
+  .brand-mark { width: clamp(78px,8vw,115px); color: white; }
+  .brand-mark .origin-mark { display: block; width: 100%; height: auto; filter: brightness(0) invert(1); }
+  .brand-copy { padding: 0; border: none; }
+  .brand-copy .eyebrow { display: none; }
+  .brand-line strong { font-size: 14px; }
+  @media (min-width: 911px) {
+    .ship-name { display: block; max-width: 15vw; }
+  }
+  .topbar-center { align-items: center; }
+  .view-switch {
+    height: 42px; border: 1px solid #ffffff29; padding: 3px;
+    background: #0b244b45; border-radius: 40px;
+  }
+  .view-switch button { color: var(--text-soft); border-radius: 32px; font-size: 14px; }
+  .view-switch button.is-active { background: #ffffff35; box-shadow: var(--edge); color: white; }
+  .view-switch button.is-active::after { display: none; }
+  .metric b, .top-status b { font-family: var(--num); }
+  .metric, .status-footer, .top-status { color: var(--text-soft); }
+  .screen-toggle {
+    width: 44px; height: 40px; border-radius: 14px; color: white;
+    border: 1px solid #f8ffff38;
+    background: radial-gradient(ellipse 76% 100% at 24% -40%,#fff3,transparent),
+                linear-gradient(165deg,#c9ebff14,#0a193846 70%,#03173830);
+    -webkit-backdrop-filter: blur(14px) saturate(1.18);
+    backdrop-filter: blur(14px) saturate(1.18);
+    box-shadow: var(--edge);
+  }
+  .screen-toggle:hover { color: white; border-color: #ffffff70; background: #ffffff18; }
+  .status-panel {
+    background: linear-gradient(145deg,#132c5066,#081b3780 70%,#1e244a73);
+    -webkit-backdrop-filter: blur(24px) saturate(1.18);
+    backdrop-filter: blur(24px) saturate(1.18);
+    border: 1px solid #deffff33; border-radius: var(--radius);
+    box-shadow: var(--edge);
+  }
+  .module .module-head h2 { font-weight: 500; letter-spacing: 0; }
+  .flight-metric-speed b { font-weight: 350; letter-spacing: -.05em; color: white; }
+  .shield-stage { background: radial-gradient(closest-side,#83dcff20,transparent); }
+  .shield-visual::before { opacity: .8; }
+  .fuel-label b { font-weight: 500; }
+  .annunciator-grid .annunciator {
+    border-radius: 14px;
+    background: radial-gradient(ellipse at top,var(--spill,#b7e8ff1c),transparent 90%),
+                linear-gradient(155deg,#d7f1ff1c,#07163340);
+    -webkit-backdrop-filter: blur(10px) saturate(1.22);
+    backdrop-filter: blur(10px) saturate(1.22);
+    box-shadow: var(--edge);
+  }
+  .annunciator-grid .annunciator.flashing {
+    background: linear-gradient(155deg,#d7f1ff1c,#07163340);
+  }
+  .annunciator .origin-lens { opacity: .8; z-index: 0; }
+  .annunciator::before { position: relative; z-index: 1; }
+  .annunciator:not(.minor,.major,.flashing) { border: 1px solid #f0fbff15; }
+  .annunciator.nominal { --lamp: var(--cyan); }
+
+  /* Static glass at rest. Only a press compresses the lens. */
+  .control-grid .control-card, .power-primary .power-toggle, .controls-content .quantum-control {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+    filter: none; transform: none; touch-action: manipulation;
+    --glint: radial-gradient(ellipse 76% 100% at 24% -40%, #fff3, transparent);
+    border-radius: var(--radius); border: 1px solid #f8ffff38;
+    background: var(--glint), linear-gradient(165deg,#c9ebff14,#0a193846), #03173830;
+    -webkit-backdrop-filter: blur(16px) saturate(1.22);
+    backdrop-filter: blur(16px) saturate(1.22);
+    box-shadow: var(--edge); color: white;
+    transition: transform .36s cubic-bezier(.2,1.6,.4,1), box-shadow .25s;
+  }
+  .control-grid .control-card::after, .power-primary .power-toggle::after { display: none; }
+  .origin-lens {
+    display: block; position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 3; border-radius: inherit;
+  }
+  .control-grid .control-card:not(.is-active), .quantum-mode-toggle {
+    text-shadow: 0 1px 5px #041835aa;
+  }
+  .control-grid .control-card::before, .power-primary .power-toggle::before {
+    inset: 0; border-radius: inherit;
+    background: radial-gradient(ellipse at 20% 100%,#7bf3f473,transparent 74%),
+                linear-gradient(145deg,#ffffffaf,#c2e1ff76);
+    transform: scale(.86); transform-origin: center; transition: opacity .16s, transform .3s;
+  }
+  .control-grid .control-card.is-active, .power-primary .power-toggle.is-on {
+    color: #03233b; border-color: #ffffff8c;
+    box-shadow: var(--edge), 0 0 20px #8eeeff22;
+  }
+  .control-grid .control-card.is-active::before, .power-primary .power-toggle.is-on::before {
+    opacity: 1; transform: scale(1);
+    box-shadow: inset 0 2px 3px #fff9, inset 0 -4px 12px #ffffff45;
+  }
+  .control-grid .control-card.is-busy { border-color: var(--green); }
+  .power-primary .power-toggle { border-radius: 100px; padding: 0 6px; background-color: #07193333; }
+  .power-toggle.is-on svg { color: inherit; filter: none; }
+  .control-grid .control-card :is(.control-icon,.control-copy,.control-card-main),
+  .power-toggle :is(span,svg) { transition: none; }
+  .footer-actions button { color: white; border: 1px solid #ffffff45; border-radius: 16px; background: #09203d55; }
+  .control-grid .control-icon { color: inherit; }
+  .control-grid .control-icon svg { stroke-width: 1.5; width: clamp(24px,3.6vh,38px); height: clamp(24px,3.6vh,38px); }
+  button.control-card, .control-card-main {
+    padding: 0; align-items: center; justify-content: center; gap: clamp(5px,1.15vh,13px);
+  }
+  .control-card:has(.control-accessory) .control-card-main { flex: 0 0 65%; }
+  .control-grid .control-copy b { font-weight: 500; letter-spacing: 0; }
+  .control-grid .control-card .control-accessory {
+    color: inherit; border-left: 1px solid #ffffff38; background: #07132b16;
+    font-weight: 500;
+  }
+  .control-grid .control-card.is-active .control-accessory { border-color: #09284328; background: #152b4e91; color: white; }
+  .control-grid .control-card .control-accessory:is(.is-on,.is-locked) { background: #fff9; color: #0d425f; }
+  .control-grid .control-card:active, .power-primary .power-toggle:active,
+  .controls-content .quantum-control:active {
+    transform: scale(.96); transition-duration: .07s;
+  }
+  .controls-content .quantum-control {
+    background: var(--glint), radial-gradient(ellipse at 90% 100%,#94ecfd75,transparent 65%),#17376552;
+  }
+  .quantum-control .orbit-art { color: #e4f8ff; }
+  .quantum-control .quantum-mode-toggle { padding-left: calc(var(--pad) * 1.4); }
+  .quantum-control.is-off .quantum-idle-label { font-weight: 500; letter-spacing: 0; }
+  .quantum-control .drive-frame rect { rx: var(--radius); ry: var(--radius); }
+  .quantum-control:is(.is-ready,.is-traveling) .quantum-start { border-radius: 60px; }
+  .quantum-control.is-ready .quantum-start:not(:disabled) {
+    transform: translateY(-50%); filter: none; background: #dffff5; color: #004744;
+  }
+  @media (max-width: 620px) {
+    .brand-copy { display: none; }
+    .brand-copy .brand-line, .top-status b { display: none; }
+    .view-switch { height: 36px; }
+    .view-switch button { min-width: 48px; }
+    .topbar { gap: 4px; }
+    .brand { gap: 0; }
+    .brand-mark { width: 78px; }
+  }
+}
+
+/* Origin manufacturer startup: one full-screen shader canvas. */
+.origin-reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow: hidden;
+  background: transparent;
+  pointer-events: auto;
+}
+
+.origin-reveal[hidden] {
+  display: none !important;
+}
+
+.origin-reveal canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+html.is-origin-revealing .console.panel {
+  pointer-events: none;
+  user-select: none;
+}

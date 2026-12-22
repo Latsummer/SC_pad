@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SC Pad · Telemetry UI Prototype</title>
+  <link rel="stylesheet" href="./styles.css?v=scpad-device-20">
+</head>
+<body>
+  <div class="prototype-viewport" id="prototypeViewport">
+  <main class="prototype" id="prototype">
+    <section class="device-screen" id="deviceScreen" aria-label="SC Pad 1024 × 600 设备界面预览">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">SC</span>
+        <div>
+          <span class="eyebrow">SC PAD · TELEMETRY PROTOTYPE</span>
+          <h1 id="pageTitle">SHIP</h1>
+        </div>
+      </div>
+      <div class="mode-switch" role="tablist">
+        <button class="mode active" data-mode="ship">SHIP</button>
+        <button class="mode" data-mode="walk">WALK</button>
+      </div>
+      <div class="connection"><span class="led"></span><span id="connectionText">MOCK DATA</span></div>
+    </header>
+
+    <section id="shipView" class="view">
+      <article class="panel ship-status-panel" id="shipStatusPanel">
+        <div class="panel-title"><span>飞船状态&nbsp; SHIP STATUS</span></div>
+
+        <section class="status-shield-section" aria-label="护盾与船体">
+          <div class="status-section-title"><span>护盾&nbsp; SHIELD</span><small id="shieldMode">4 FACES</small></div>
+          <div class="shield-stage">
+            <div class="shield-visual" id="shieldVisual">
+              <svg class="shield-arcs" viewBox="0 0 260 260" aria-hidden="true">
+                <g id="shieldArcs"></g>
+              </svg>
+              <div class="hull-core" id="hullCore">
+                <small>船体 HULL</small>
+                <strong id="hull">100%</strong>
+                <span class="hull-meter"><i id="hullMeter"></i></span>
+              </div>
+              <div class="shield-labels" id="shieldLabels"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="status-alert-section" aria-label="告警">
+          <div class="status-section-title"><span>告警&nbsp; ALERTS</span><small id="alertCount">0 ACTIVE</small></div>
+          <div class="annunciator-bank" id="annunciatorBank" role="list" aria-label="载具告警灯">
+            <div class="annunciator" role="listitem" data-key="pwr" data-name="电源"><span>电源</span></div>
+            <div class="annunciator" role="listitem" data-key="wpn" data-name="武器"><span>武器</span></div>
+            <div class="annunciator" role="listitem" data-key="thr" data-name="推进器"><span>推进</span></div>
+            <div class="annunciator" role="listitem" data-key="shld" data-name="护盾"><span>护盾</span></div>
+            <div class="annunciator" role="listitem" data-key="cool" data-name="冷却系统"><span>冷却</span></div>
+            <div class="annunciator" role="listitem" data-key="qdrv" data-name="量子引擎"><span>量子</span></div>
+            <div class="annunciator" role="listitem" data-key="radr" data-name="雷达 / 传感器"><span>雷达</span></div>
+            <div class="annunciator" role="listitem" data-key="prox" data-name="近距告警"><span>近距</span></div>
+            <div class="annunciator" role="listitem" data-key="hit" data-name="命中告警"><span>命中</span></div>
+            <div class="annunciator" role="listitem" data-key="misl" data-name="导弹告警"><span>导弹</span></div>
+          </div>
+        </section>
+      </article>
+
+      <div class="control-row" role="group" aria-label="飞船控制">
+        <button class="control-card" id="gearControl" type="button" title="点击预览起落架切换过程（仅原型演示）">
+          <span class="control-icon" aria-hidden="true">↧</span>
+          <span class="control-name"><b>起落架</b><small>GEAR</small></span>
+          <span class="control-state gear-state">
+            <strong id="gear">DEPLOYED</strong>
+            <span class="landed-indicator" id="landedStatus" aria-label="LANDED 已着陆"><small>LANDED</small><i class="status-led" id="landedLed" aria-hidden="true"></i></span>
+          </span>
+        </button>
+        <button class="control-card" type="button">
+          <span class="control-icon" aria-hidden="true">≡</span>
+          <span class="control-name"><b>灯光</b><small>LIGHTS</small></span>
+          <span class="control-state"><strong id="lights">ON</strong></span>
+        </button>
+        <button class="control-card" id="coupledControl" type="button" title="点击预览耦合模式切换（仅原型演示）">
+          <span class="control-icon" aria-hidden="true">⇄</span>
+          <span class="control-name"><b>耦合</b><small>COUPLED</small></span>
+          <span class="control-state"><strong id="coupled">ON</strong></span>
+        </button>
+        <button class="control-card" id="cruiseControl" type="button" title="点击预览定速巡航切换（仅原型演示）">
+          <span class="control-icon" aria-hidden="true">»</span>
+          <span class="control-name"><b>定速巡航</b><small>CRUISE</small></span>
+          <span class="control-state"><strong id="cruise">OFF</strong></span>
+        </button>
+        <button class="control-card" id="doorControl" type="button" title="点击模拟舱门切换（仅原型预览）">
+          <span class="control-icon" aria-hidden="true">▣</span>
+          <span class="control-name"><b>舱门</b><small>DOOR</small></span>
+          <span class="control-state door-badges"><strong id="doorOpen">CLOSED</strong><em id="doorLock">LOCKED</em></span>
+        </button>
+        <button class="control-card" id="quantumControl" type="button" title="点击预览量子准备与跃迁过程（仅原型演示）">
+          <span class="control-icon" aria-hidden="true">◎</span>
+          <span class="control-name"><b>量子</b><small>QUANTUM</small></span>
+          <span class="control-state"><strong id="quantum">IDLE</strong></span>
+        </button>
+        <button class="control-card" id="missileControl" type="button">
+          <span class="control-icon" aria-hidden="true">➶</span>
+          <span class="control-name"><b>导弹</b><small>MISSILE</small></span>
+          <span class="control-state"><strong id="missile">OFF</strong></span>
+        </button>
+        <button class="control-card" id="extractionControl" type="button">
+          <span class="control-icon" aria-hidden="true">◈</span>
+          <span class="control-name"><b>采矿 / 打捞</b><small>MINING / SALVAGE</small></span>
+          <span class="control-state"><strong id="extraction">OFF</strong></span>
+        </button>
+        <button class="control-card is-command" id="hangarControl" type="button">
+          <span class="control-icon" aria-hidden="true">⌂</span>
+          <span class="control-name"><b>请求机库</b><small>REQUEST HANGAR</small></span>
+          <span class="control-state"><strong>ATC</strong></span>
+        </button>
+        <div class="power-strip" role="group" aria-label="飞船电源">
+          <button class="power-button" id="masterPowerControl" type="button" title="点击预览总电源开关（仅原型演示）">
+            <i class="power-led" aria-hidden="true"></i>
+            <span class="power-label"><b>总电源</b><small>MASTER</small></span>
+            <strong id="masterPower">ON</strong>
+          </button>
+          <button class="power-button" id="shieldPowerControl" type="button" title="点击预览护盾电源开关（仅原型演示）">
+            <i class="power-led" aria-hidden="true"></i>
+            <span class="power-label"><b>护盾</b><small>SHIELD</small></span>
+            <strong id="shieldPower">ON</strong>
+          </button>
+          <button class="power-button" id="enginePowerControl" type="button" title="点击预览引擎电源开关（仅原型演示）">
+            <i class="power-led" aria-hidden="true"></i>
+            <span class="power-label"><b>引擎</b><small>ENGINE</small></span>
+            <strong id="enginePower">ON</strong>
+          </button>
+          <button class="power-button" id="weaponPowerControl" type="button" title="点击预览武器电源开关（仅原型演示）">
+            <i class="power-led" aria-hidden="true"></i>
+            <span class="power-label"><b>武器</b><small>WEAPON</small></span>
+            <strong id="weaponPower">ON</strong>
+          </button>
+        </div>
+      </div>
+      <div class="prototype-hidden">
+        <span id="eta">--:--</span><span id="vtol">OFF</span>
+      </div>
+    </section>
+
+    <section id="walkView" class="view hidden">
+      <article class="panel walk-status-panel" id="walkStatusPanel">
+        <div class="panel-title"><span>角色状态&nbsp; OPERATOR STATUS</span><small id="walkModeBadge">ON FOOT</small></div>
+
+        <section class="walk-vitals-section" aria-label="生命体征">
+          <div class="status-section-title"><span>生命体征&nbsp; VITALS</span><small id="vitalsSummary">STABLE</small></div>
+          <div class="vital-dials">
+            <article class="vital-dial" data-vital="health">
+              <div class="vital-ring">
+                <svg viewBox="0 0 120 120" aria-hidden="true">
+                  <circle class="vital-track" cx="60" cy="60" r="50"></circle>
+                  <circle class="vital-progress" id="vitalHealthRing" cx="60" cy="60" r="50" pathLength="100"></circle>
+                </svg>
+                <strong class="vital-number" id="vitalHealth">—</strong>
+              </div>
+              <span class="vital-caption"><b>生命</b><small>HEALTH</small></span>
+            </article>
+            <article class="vital-dial" data-vital="oxygen">
+              <div class="vital-ring">
+                <svg viewBox="0 0 120 120" aria-hidden="true">
+                  <circle class="vital-track" cx="60" cy="60" r="50"></circle>
+                  <circle class="vital-progress" id="vitalOxygenRing" cx="60" cy="60" r="50" pathLength="100"></circle>
+                </svg>
+                <strong class="vital-number" id="vitalOxygen">—</strong>
+              </div>
+              <span class="vital-caption"><b>氧气</b><small>OXYGEN</small></span>
+            </article>
+            <article class="vital-dial" data-vital="hunger">
+              <div class="vital-ring">
+                <svg viewBox="0 0 120 120" aria-hidden="true">
+                  <circle class="vital-track" cx="60" cy="60" r="50"></circle>
+                  <circle class="vital-progress" id="vitalHungerRing" cx="60" cy="60" r="50" pathLength="100"></circle>
+                </svg>
+                <strong class="vital-number" id="vitalHunger">—</strong>
+              </div>
+              <span class="vital-caption"><b>饱食</b><small>HUNGER</small></span>
+            </article>
+            <article class="vital-dial" data-vital="thirst">
+              <div class="vital-ring">
+                <svg viewBox="0 0 120 120" aria-hidden="true">
+                  <circle class="vital-track" cx="60" cy="60" r="50"></circle>
+                  <circle class="vital-progress" id="vitalThirstRing" cx="60" cy="60" r="50" pathLength="100"></circle>
+                </svg>
+                <strong class="vital-number" id="vitalThirst">—</strong>
+              </div>
+              <span class="vital-caption"><b>水分</b><small>THIRST</small></span>
+            </article>
+          </div>
+        </section>
+
+        <section class="walk-environment-section" aria-label="环境与体征">
+          <div class="status-section-title"><span>环境与体征&nbsp; ENVIRONMENT</span><small id="environmentStatus">NOMINAL</small></div>
+          <div class="environment-grid">
+            <div class="environment-cell">
+              <span><b>体温</b><small>BODY TEMP</small></span>
+              <strong id="bodyTemperature">—</strong>
+            </div>
+            <div class="environment-cell">
+              <span><b>外部温度</b><small>EXT TEMP</small></span>
+              <strong id="externalTemperature">—</strong>
+            </div>
+            <div class="environment-cell">
+              <span><b>大气</b><small>ATMOSPHERE</small></span>
+              <strong id="atmosphereReading">—</strong>
+            </div>
+            <div class="environment-cell">
+              <span><b>重力</b><small>GRAVITY</small></span>
+              <strong id="gravityReading">—</strong>
+            </div>
+            <div class="environment-cell">
+              <span><b>气压</b><small>PRESSURE</small></span>
+              <strong id="pressureReading">—</strong>
+            </div>
+            <div class="environment-cell">
+              <span><b>辐射</b><small>RADIATION</small></span>
+              <strong id="radiationReading">—</strong>
+            </div>
+          </div>
+        </section>
+      </article>
+
+      <div class="walk-side-column">
+        <article class="panel walk-identity-panel">
+          <div class="panel-title"><span>身份与资产&nbsp; IDENTITY</span><small id="crimeStatus">CRIME STAT —</small></div>
+          <div class="identity-body">
+            <div class="identity-person">
+              <span class="identity-label">角色&nbsp; CALLSIGN</span>
+              <strong id="playerName">—</strong>
+              <div class="identity-chips">
+                <span class="walk-chip" id="locomotionChip"><i class="status-led" id="locomotionLed" aria-hidden="true"></i><span id="locomotionText">—</span></span>
+                <span class="walk-chip" id="intoxicationChip">SOBER</span>
+              </div>
+            </div>
+            <div class="identity-wallet">
+              <span>UEC 余额&nbsp; BALANCE</span>
+              <strong id="uec">—</strong>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel walk-location-panel">
+          <div class="panel-title"><span>位置&nbsp; LOCATION</span><small id="locationLevels">—</small></div>
+          <div class="location-body">
+            <div class="location-parents" id="locationParents">—</div>
+            <div class="location-primary" id="locationPrimary">LOCATION UNKNOWN</div>
+            <div class="location-meta">
+              <div class="location-meta-card">
+                <span>司法辖区&nbsp; JURISDICTION</span>
+                <strong id="jurisdiction">—</strong>
+              </div>
+              <div class="location-meta-card">
+                <span>停战区&nbsp; ARMISTICE</span>
+                <strong id="armistice"><i class="status-led" id="armisticeLed" aria-hidden="true"></i><span id="armisticeText">—</span></strong>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel walk-contract-panel">
+          <div class="panel-title"><span>追踪合同&nbsp; CONTRACT</span><small id="contractStatus">NONE</small></div>
+          <div class="contract-body">
+            <div class="contract-empty" id="contractEmpty">
+              <span aria-hidden="true">◇</span>
+              <div><b>未追踪合同</b><small>NO TRACKED CONTRACT</small></div>
+            </div>
+            <div class="contract-details hidden" id="contractDetails">
+              <div class="contract-heading">
+                <div><strong id="contractTitle">—</strong><small id="contractGiver">—</small></div>
+                <span id="contractProgressLabel">0 / 0</span>
+              </div>
+              <p class="contract-objective" id="contractObjective">—</p>
+              <div class="contract-progress"><i id="contractProgressBar"></i></div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+    </section>
+
+    <footer class="replay-bar">
+      <div class="replay-controls">
+        <span class="device-spec">DEVICE 1024×600</span>
+        <label class="file-button">载入 JSON <input id="fileInput" type="file" accept=".json,.jsonl,.ndjson,.txt"></label>
+        <button id="mockButton" type="button">使用模拟数据</button>
+        <button id="playButton" type="button">播放</button>
+        <label class="speed">速度 <select id="speed"><option value="1">1x</option><option value="2">2x</option><option value="4">4x</option></select></label>
+        <span id="replayStatus">尚未载入数据</span>
+      </div>
+      <div class="stage-navigation" aria-label="阶段跳转">
+        <label class="stage-label" for="stageSelect">阶段跳转</label>
+        <button id="prevStage" type="button" title="上一阶段" disabled>上一阶段</button>
+        <select id="stageSelect" disabled><option value="">载入数据后自动识别阶段</option></select>
+        <button id="nextStage" type="button" title="下一阶段" disabled>下一阶段</button>
+        <span id="stagePosition">—</span>
+      </div>
+    </footer>
+  </main>
+  </div>
+  <script src="./app.js?v=scpad-device-24"></script>
+</body>
+</html>

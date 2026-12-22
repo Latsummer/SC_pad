@@ -1,0 +1,70 @@
+/* Full-screen manufacturer handoff: a drafting sheet drawn by a plotter. */
+.manufacturer-reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow: hidden;
+  background: #02060d;
+  color: #e9f0f7;
+  pointer-events: auto;
+}
+
+.manufacturer-reveal[hidden] {
+  display: none !important;
+}
+
+.draft-sheet {
+  position: absolute;
+  inset: 0;
+  background-color: #02060d;
+  background-image:
+    linear-gradient(rgba(131, 166, 201, 0.075) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(131, 166, 201, 0.075) 1px, transparent 1px),
+    radial-gradient(ellipse at 50% 48%, #0a1a2b 0, #030a15 46%, #02060d 74%);
+  background-size: 32px 32px, 32px 32px, 100% 100%;
+}
+
+/* The page background is the same dark tone, so dropping the paper surface
+   while the single canvas fades avoids promoting every component below it. */
+.manufacturer-reveal.is-handoff,
+.manufacturer-reveal.is-handoff .draft-sheet {
+  background-color: transparent;
+  background-image: none;
+}
+
+.draft-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Geometry source only. The visible strokes are painted to one 2D canvas. */
+.draft-source {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.draft-logo-final {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+html.is-manufacturer-revealing .console.panel {
+  pointer-events: none;
+}
+
+.is-draft-entry {
+  outline: 1px dashed rgba(190, 220, 243, 0.56) !important;
+  outline-offset: -2px;
+}
