@@ -13,16 +13,16 @@ function vehicleHasIdentity(vehicle) {
 }
 
 const ALERT_DEFINITIONS = [
-  { key: 'power', name: '电源' },
-  { key: 'weapons', name: '武器' },
-  { key: 'engines', name: '推进' },
-  { key: 'shields', name: '护盾' },
-  { key: 'coolers', name: '冷却' },
-  { key: 'quantum', name: '量子' },
-  { key: 'radar', name: '雷达' },
-  { key: 'proximity', name: '碰撞' },
-  { key: 'hit', name: '受击' },
-  { key: 'missile', name: '导弹' },
+  { field: 'pwr', name: '电源' },
+  { field: 'wpn', name: '武器' },
+  { field: 'thr', name: '推进' },
+  { field: 'shld', name: '护盾' },
+  { field: 'cool', name: '冷却' },
+  { field: 'qdrv', name: '量子' },
+  { field: 'radr', name: '雷达' },
+  { field: 'prox', name: '碰撞' },
+  { field: 'hit', name: '受击' },
+  { field: 'misl', name: '导弹' },
 ];
 
 const POWER_DEFINITIONS = [
@@ -1159,56 +1159,28 @@ function render() {
   renderHealth(healthDisplayState);
 }
 
-function getAlertStatuses() {
-  if (liveTelemetry) {
-    const raw = dashboardState.telemetryAnnunciators;
-    if (raw) {
-      const severity = (value) => {
-        const state = String(value || 'OFF').toUpperCase();
-        if (state.startsWith('MAJOR')) return 'major';
-        if (state.startsWith('MINOR')) return 'minor';
-        if (state === 'NOMINAL') return 'nominal';
-        return 'off';
-      };
-      return {
-        power: severity(raw.pwr),
-        weapons: severity(raw.wpn),
-        engines: severity(raw.thr),
-        shields: severity(raw.shld),
-        coolers: severity(raw.cool),
-        quantum: severity(raw.qdrv),
-        radar: severity(raw.radr),
-        proximity: severity(raw.prox),
-        hit: severity(raw.hit),
-        missile: severity(raw.misl),
-      };
-    }
-  }
-  const statuses = Object.fromEntries(ALERT_DEFINITIONS.map(({ key }) => [key, 'off']));
-  if (!liveTelemetry && dashboardState.damaged) {
-    Object.assign(statuses, { weapons: 'major', shields: 'major', proximity: 'major', hit: 'major' });
-  }
-  return statuses;
+// Show every SDK lamp state side by side without changing power or flight data.
+const DEMO_LAMPS = {
+  pwr: 'NOMINAL', wpn: 'OFF', thr: 'MINOR', shld: 'NOMINAL', cool: 'MAJOR',
+  qdrv: 'OFF', radr: 'MINOR_FLASHING', prox: 'OFF', hit: 'OFF', misl: 'MAJOR_FLASHING',
+};
+const DAMAGED_LAMPS = {
+  ...DEMO_LAMPS, wpn: 'MAJOR_FLASHING', shld: 'MAJOR_FLASHING',
+  prox: 'MAJOR_FLASHING', hit: 'MAJOR_FLASHING',
+};
+
+function annunciators() {
+  if (liveTelemetry) return dashboardState.telemetryAnnunciators;
+  return dashboardState.damaged ? DAMAGED_LAMPS : DEMO_LAMPS;
 }
 
 function renderAlerts() {
   const grid = document.querySelector('#alert-grid');
-  const statuses = getAlertStatuses();
-  const rawAnnunciators = liveTelemetry ? dashboardState.telemetryAnnunciators : null;
-  const rawFor = {
-    power: 'pwr',
-    weapons: 'wpn',
-    engines: 'thr',
-    shields: 'shld',
-    coolers: 'cool',
-    quantum: 'qdrv',
-    radar: 'radr',
-    proximity: 'prox',
-    hit: 'hit',
-    missile: 'misl',
-  };
+  const raw = annunciators();
+  let activeCount = 0;
+  let hasMajor = false;
   // Keep each lamp mounted so telemetry updates don't restart its pulse.
-  ALERT_DEFINITIONS.forEach(({ key, name }, index) => {
+  ALERT_DEFINITIONS.forEach(({ field, name }, index) => {
     let lamp = grid.children[index];
     if (!lamp) {
       lamp = document.createElement('div');
@@ -1217,21 +1189,19 @@ function renderAlerts() {
       lamp.append(label);
       grid.append(lamp);
     }
-    const flashing = rawAnnunciators
-      ? String(rawAnnunciators[rawFor[key]] || '').endsWith('_FLASHING')
-      : statuses[key] === 'major';
-    const classes = `annunciator ${statuses[key]}${flashing ? ' flashing' : ''}`;
+    const state = String(raw?.[field] || 'OFF').toUpperCase();
+    const severity = state.startsWith('MAJOR') ? 'major' : state.startsWith('MINOR') ? 'minor'
+      : state === 'NOMINAL' ? 'nominal' : 'off';
+    if (severity === 'minor' || severity === 'major') activeCount++;
+    if (severity === 'major') hasMajor = true;
+    const classes = `annunciator ${severity}${state.endsWith('_FLASHING') ? ' flashing' : ''}`;
     if (lamp.className !== classes) lamp.className = classes;
   });
 
-  const statusList = Object.values(statuses);
-  const activeCount = statusList.filter((status) => (
-    status === 'minor' || status === 'major'
-  )).length;
   const summary = document.querySelector('#alert-summary');
   summary.textContent = activeCount ? `${activeCount} 项告警` : '无告警';
   summary.classList.toggle('is-clear', activeCount === 0);
-  summary.classList.toggle('is-major', statusList.includes('major'));
+  summary.classList.toggle('is-major', hasMajor);
 }
 
 const powerGlyphs = {
@@ -2808,7 +2778,7 @@ function applyTelemetryState() {
   renderChanged(renderTopbar, ship.telemetryVehicle?.name,
     ship.telemetryVehicle?.master_mode?.mode, ship.quantumThermalPhase);
   renderChanged(render, state);
-  renderChanged(renderAlerts, ship.telemetryAnnunciators || getAlertStatuses());
+  renderChanged(renderAlerts, annunciators() || {});
   renderChanged(renderFlight, ship.flight);
   renderChanged(renderPower, ship.powers);
   renderChanged(renderQuantum, ship.quantumCooling, ship.quantumThermalPhase, ship.quantumThermalProgress,

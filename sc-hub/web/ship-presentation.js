@@ -1,10 +1,15 @@
 import * as rsiReveal from './rsi-reveal.js';
 import * as originReveal from './origin-reveal.js';
+import * as drakeReveal from './drake-reveal.js';
 
 const themes = {
   'rsi-mk2': {
     name: 'RSI', manufacturer: 'ROBERTS SPACE INDUSTRIES', demoShip: '宙斯 Mk II ES',
     shield: [0.39, 0.55, 1], reveal: rsiReveal,
+  },
+  drake: {
+    name: 'Drake', manufacturer: 'DRAKE INTERPLANETARY', demoShip: '黑弯刀',
+    shield: [1, 0.61, 0.18], reveal: drakeReveal,
   },
   origin: {
     name: 'Origin', manufacturer: 'ORIGIN', demoShip: '600i',
@@ -19,7 +24,7 @@ export function current() {
 
 export const demoShip = themes[shipTheme.initial].demoShip;
 
-// Both animations receive the same dashboard elements, independent of layout selectors.
+// All animations receive the same dashboard elements, independent of layout selectors.
 function dashboardParts() {
   return {
     topbar: document.querySelector('.topbar'),
@@ -58,6 +63,8 @@ let usePreview = true;
 
 function matchedTheme(vehicle) {
   if (demo || (usePreview && Object.hasOwn(themes, previewTheme))) return shipTheme.initial;
+  if (/^(?:drak(?:e)?(?:$|[ _-]|interplanetary)|德雷克)/i.test(vehicle?.manufacturer?.trim()) ||
+      /^drake?_/i.test(vehicle?.class_name)) return 'drake';
   return /^(?:orig(?:in)?(?:$|[ _-]|jumpworks)|起源)/i.test(vehicle?.manufacturer?.trim()) ||
     /^orig(?:in)?_/i.test(vehicle?.class_name) ? 'origin' : 'rsi-mk2';
 }
@@ -93,6 +100,7 @@ export function initialize({ redraw, feedback }) {
     }
   });
   applyShipTheme(document.documentElement.dataset.theme);
+  if (demo && displayOptions.get('boot') === '1') play();
 }
 
 export function sync(vehicle, boarded, shipIdentityKnown) {

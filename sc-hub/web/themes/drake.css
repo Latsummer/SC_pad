@@ -1,0 +1,198 @@
+#theme-picker [data-ship-theme="drake"] img { object-fit: cover; }
+.drake-mark { display: none; }
+html[data-theme="drake"] {
+  --bg: #10110f;
+  --panel: #191b18;
+  --card: #292b26;
+  --line: #45463b;
+  --line-strong: #706b58;
+  --text: #f0e6ce;
+  --text-soft: #cec6ae;
+  --muted: #a6a38e;
+  --dim: #737363;
+  --cyan: #ffac48;
+  --amber: #ffba63;
+  --green: #b0d976;
+  --red: #ff6547;
+  --quantum: var(--cyan);
+  --num: "DIN Alternate", "Arial Narrow", var(--mono);
+  --key-face: linear-gradient(175deg, #393b34, #282a25 72%, #242620);
+  --key-edge: inset 0 1px #ffffff25, inset 0 -4px #181914, 0 2px 2px #0009;
+  --hazard: repeating-linear-gradient(-55deg, #df903c 0 5px, #191a16 5px 10px);
+
+  body { background: linear-gradient(110deg, #20211c, var(--bg) 48%); }
+  .brand-mark img { display: none; }
+  .brand-mark .drake-mark {
+    display: block; height: 40px; object-fit: cover;
+    filter: invert(72%) sepia(80%) saturate(880%) hue-rotate(332deg);
+  }
+  .topbar { border-bottom: 2px solid #766647; }
+  .brand-copy .eyebrow, .view-switch button.is-active { color: var(--cyan); }
+  .view-switch button.is-active::after { background: var(--cyan); box-shadow: none; }
+  #theme-picker { background: #22231f; border-radius: 3px; border-color: var(--line-strong); }
+  #theme-picker button { border-radius: 2px; }
+  #theme-picker button[aria-pressed=true] { background: #f8ad4521; }
+  .status-panel, .walk-dashboard .walk-card {
+    border: 1px solid #555547; border-radius: 3px;
+    background: var(--panel); box-shadow: inset 0 0 18px #0008;
+  }
+  .shield-module { --bay: "01"; }
+  .flight-module { --bay: "02"; }
+  .power-module { --bay: "03"; }
+  .alerts-module { --bay: "04"; }
+  .status-panel .module-head {
+    margin: 0; padding: 0 var(--pad);
+    background: linear-gradient(#32332c, #282923);
+    border-block: 1px solid; border-color: #ffffff13 #000 #090a08;
+  }
+  .status-panel .module-head h2 {
+    display: flex; align-items: center; gap: .75em;
+    font-weight: 700; letter-spacing: .08em;
+  }
+  .status-panel .module-head h2::before {
+    content: var(--bay); padding: .18em .34em;
+    font: bold 11px var(--mono); color: #23190e; background: #e89a44;
+  }
+  .shield-stage {
+    --tick: linear-gradient(#ab8850, #ab8850);
+    background:
+      var(--tick) left 14px top 14px / 14px 1px no-repeat,
+      var(--tick) left 14px top 14px / 1px 14px no-repeat,
+      var(--tick) right 14px top 14px / 14px 1px no-repeat,
+      var(--tick) right 14px top 14px / 1px 14px no-repeat,
+      var(--tick) left 14px bottom 14px / 14px 1px no-repeat,
+      var(--tick) left 14px bottom 14px / 1px 14px no-repeat,
+      radial-gradient(ellipse, #a76b2219, transparent 70%),
+      repeating-linear-gradient(transparent 0 3px,#0002 3px 4px);
+  }
+  .shield-visual::before {
+    background: repeating-conic-gradient(#dcac6d99 0 .38deg, transparent .38deg 3deg);
+  }
+  .flight-metric-speed b { color: var(--cyan); text-shadow: 0 0 15px #fb922432; }
+  .flight-metric + .flight-metric { padding-top: .5vh; border-top: 1px solid #ffffff12; }
+  /* Each annunciator has a recessed bezel and a full-face backlit lens. */
+  .annunciator-grid {
+    gap: clamp(4px, .45vw, 8px); align-content: center;
+    grid-template-rows: repeat(2, minmax(0, min(6vw, 90px)));
+  }
+  .annunciator-grid:has(.flashing) { animation-duration: 900ms; }
+  .annunciator-grid .annunciator {
+    --lit: 1;
+    height: 100%; gap: 0; opacity: 1; isolation: isolate;
+    border: 3px solid #0b0c09; border-radius: 4px;
+    background: linear-gradient(#343631, #252721);
+    box-shadow: 0 1px 1px #ffffff36, 0 -1px 1px #000, inset 0 2px 6px #0009;
+    color: color-mix(in srgb, #11160d calc(var(--lit) * 100%), #999989);
+    font-weight: 800; letter-spacing: .07em; transition: color .1s;
+  }
+  .annunciator-grid .off { --lit: 0; }
+  .annunciator-grid .nominal { --lamp: #34de72; }
+  .annunciator-grid .minor { --lamp: #ffdb2c; }
+  .annunciator-grid .major { --lamp: #ff4132; }
+  .annunciator-grid .flashing { --lit: var(--signal, 1); }
+  .annunciator-grid .annunciator::before {
+    position: absolute; inset: 0; width: auto; height: auto; border-radius: 2px;
+    opacity: var(--lit); transition: opacity .1s;
+    background: radial-gradient(ellipse, #ffffed61, transparent 75%), var(--lamp);
+    box-shadow: inset 0 0 9px #341b0055, 0 0 10px color-mix(in srgb, var(--lamp) 33%, transparent);
+  }
+  .annunciator-grid .annunciator::after {
+    content: ""; position: absolute; inset: 0; opacity: 1; border-radius: 2px;
+    background: linear-gradient(#fff3, transparent 15%, transparent 86%, #0002),
+      repeating-linear-gradient(90deg, #fff1 0 1px, transparent 1px 3px);
+    box-shadow: inset 0 1px #ffffff50, inset 0 -2px #0004;
+  }
+
+  /* The rocker pivots inside a fixed socket, keeping the entire plate tappable. */
+  .power-module { --pilot: #69ff93; container-type: inline-size; }
+  .power-primary .power-toggle {
+    --rocker: clamp(26px, 10cqw, 46px);
+    justify-content: flex-start; gap: 2cqw; padding: 0 0 0 3cqw;
+    color: var(--text-soft); border: 1px solid #494a40; border-radius: 3px;
+    background: linear-gradient(155deg, #343630, #22241f);
+    box-shadow: inset 0 1px #ffffff14, 0 2px #0c0d0b;
+  }
+  .power-primary .power-toggle svg { color: inherit; filter: none; }
+  .power-primary .power-toggle span { color: inherit; white-space: nowrap; }
+  .power-primary .power-toggle::before {
+    inset: 12% 3cqw 12% auto; width: var(--rocker); border-radius: 3px;
+    opacity: 1; transform-origin: center; transform: perspective(140px) rotateX(14deg);
+    background:
+      repeating-linear-gradient(#090a08 0 1px, #53554b 1px 2px, transparent 2px 4px)
+        center 78% / 65% 24% no-repeat,
+      linear-gradient(#595b51, #41433d 25%, #1d1f1a 85%);
+    box-shadow: 0 0 0 3px #090a08, 0 2px 0 3px #ffffff29, inset 0 2px #ffffff30;
+    transition: transform .14s;
+  }
+  .power-primary .power-toggle::after {
+    inset: 28% calc(3cqw + var(--rocker) * .2) auto auto;
+    width: calc(var(--rocker) * .6); height: 10%; border-radius: 1px;
+    background: #14241a; box-shadow: inset 0 1px 2px #000, 0 1px #ffffff30;
+  }
+  .power-primary .power-toggle.is-on {
+    color: #deffdf;
+    &::before { transform: perspective(140px) rotateX(-14deg); }
+    &::after { top: 31%; background: var(--pilot); box-shadow: 0 0 8px #42f17a, 0 0 15px #42f17a69; }
+  }
+  .power-secondary .power-mini::before {
+    width: 7px; height: 7px; border-radius: 1px;
+    background: #233128; box-shadow: 0 0 0 1px #000, 0 1px 1px #fff5;
+  }
+  .power-secondary .power-mini.is-on {
+    color: #deffdf;
+    &::before { background: var(--pilot); box-shadow: 0 0 6px #42f17a; }
+  }
+  @container (max-width: 310px) {
+    .power-primary .power-toggle svg { display: none; }
+    .power-secondary .power-mini { font-size: 10px; gap: 2px; }
+  }
+  .control-grid .control-card,
+  .controls-content .quantum-control.is-off {
+    color: var(--text); background: var(--key-face);
+    border: 1px solid #515247; border-bottom-color: #090a08;
+    box-shadow: var(--key-edge);
+  }
+  .control-grid .control-card,
+  .controls-content .quantum-control, .quantum-control .quantum-start { border-radius: 4px; }
+  .control-grid { counter-reset: key; }
+  .control-grid .control-card { counter-increment: key; }
+  .control-grid .control-card::before {
+    content: "K" counter(key, decimal-leading-zero); inset: 10px 12px auto auto;
+    background: none; color: var(--muted); font: 11px var(--mono);
+    opacity: .72; transform: none;
+  }
+  .control-grid .control-card:has(.control-accessory)::before { right: max(39%, 58px); }
+  .control-grid .control-card::after {
+    inset: 12px auto auto var(--pad); width: 25px; height: 4px;
+    background: #12130f; box-shadow: 0 1px #ffffff26; border-radius: 1px;
+  }
+  .control-grid .control-card.is-active {
+    background: linear-gradient(#62421e,#362b1b);
+    border-color: #c68036; color: #ffca78;
+  }
+  .control-grid .control-card.is-active::after {
+    background: #ffc14b; box-shadow: 0 0 8px #ff9d27;
+  }
+  .control-grid .control-card.is-busy { color: var(--green); border-color: var(--green); }
+  .control-grid .control-card .control-accessory { background: #0002; border-color: #11120f; }
+  .control-grid .control-card:active {
+    transform: translateY(2px); box-shadow: inset 0 2px 6px #0009;
+  }
+  .controls-content .quantum-control:not(.is-traveling) { background-color: #24251f; }
+  .orbit-art #limb stop { stop-color: #cc8937; }
+  .quantum-control .orbit-art { color: var(--cyan); }
+  .quantum-control.is-off .orbit-art { opacity: .55; }
+  .quantum-control.is-off::before { inset: 0 auto 0 0; width: 7px; background: var(--hazard); }
+  .quantum-idle-label::after {
+    content: "QD  /  MASTER DRIVE"; display: block; margin-top: .6em;
+    font: bold 10px var(--mono); letter-spacing: .14em; color: var(--cyan);
+  }
+  .status-footer::before { content: ""; width: 46px; height: 9px; background: var(--hazard); }
+  @media (max-height: 740px), (max-width: 1000px) {
+    .control-grid .control-card::after { top: 5px; height: 3px; }
+    .control-grid .control-card::before { top: 5px; font-size: 10px; }
+  }
+  @media (max-width: 760px) {
+    .status-footer::before, .control-grid .control-card::before { display: none; }
+  }
+}
