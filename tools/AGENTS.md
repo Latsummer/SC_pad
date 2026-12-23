@@ -5,7 +5,7 @@
 ## 数据流水线
 
 - `sync_scminer_data.py`：唯一的 SCMINER 网络同步入口，检查 robots、串行限速、保存快照，临时目录提取构建成功后才替换数据；支持 `--dry-run`、`--transport curl`、`--timeout`。
-- `extract_scminer_data.py`：只读取本地矿物脚本和地点 HTML，生成规范 JSON 和 CSV。
+- `extract_scminer_data.py`：只读取本地矿物脚本和地点 HTML，生成规范 JSON 和 CSV；按版本号和矿物记录字段选中 SCMINER 内嵌数据，跳过同页其他静态价格表，并解析新版地点卡片及 `by ground` 标记。回归检查：`python3 tools/test_scminer_extract.py`。
 - `update_scminer_locale.py`：更新名称模板，保留已完成翻译；不要改变稳定 ID。
 - `build_scminer_site_data.py`：矿物规范数据与名称表生成浏览器数据。
 - `scmdb_public_capture.js`、`build_scmdb_capture_bookmarklet.py`：只采集用户正在浏览的公开渲染卡片，生成书签助手。改变 JS 后执行 `make scmdb-capture`。

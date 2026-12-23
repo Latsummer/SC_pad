@@ -42,6 +42,8 @@ jobs:
         run: python3 tools/check_scminer_site.py
       - name: Check blueprint translation regressions
         run: python3 tools/test_scmdb_locale.py
+      - name: Check SCMiner extraction regressions
+        run: python3 tools/test_scminer_extract.py
       - name: Check mission capture, translation and data regressions
         run: |
           python3 tools/test_archive_mission_capture.py

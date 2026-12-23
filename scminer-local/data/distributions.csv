@@ -207,7 +207,7 @@ hur-l5,HUR-L5,Stanton,corundum,Corundum,['ship'],9.36,9.0,True
 hur-l5,HUR-L5,Stanton,hephaestanite,Hephaestanite,['ship'],9.36,9.0,True
 hur-l5,HUR-L5,Stanton,torite,Torite,['ship'],11.17,11.0,True
 hathor-caves,Hathor Caves,Stanton,aphorite,Aphorite,"['roc', 'fps']",30.16,30.0,True
-hathor-caves,Hathor Caves,Stanton,carinite,Carinite,['ship'],100.0,100.0,True
+hathor-caves,Hathor Caves,Stanton,carinite,Carinite,"['roc', 'fps']",100.0,100.0,True
 hathor-caves,Hathor Caves,Stanton,dolivine,Dolivine,"['roc', 'fps']",18.26,18.0,True
 hathor-caves,Hathor Caves,Stanton,hadanite,Hadanite,"['roc', 'fps']",3.16,3.0,True
 hathor-caves,Hathor Caves,Stanton,jaclium,Jaclium,['fps'],19.47,19.0,True

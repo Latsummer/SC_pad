@@ -1,4 +1,4 @@
-const CACHE_NAME = "xinghang-assistant-51fd0ac98fa8100c";
+const CACHE_NAME = "scminer-atlas-data-b1386f4125e2";
 const APP_SHELL = [
   "./",
   "./index.html",
