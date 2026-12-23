@@ -458,9 +458,13 @@ mod tests {
         let (status, body) = request(display_addr, "GET", "/", "").await;
         assert_eq!(status, 200);
         assert!(body.contains("飞船控制台"));
-        assert!(body.contains(r#"data-theme="rsi-mk2""#));
+        assert!(DISPLAY_THEMES
+            .iter()
+            .any(|theme| body.contains(&format!(r#"data-theme="{theme}""#))));
+        assert!(body.contains(r#"<meta name="sc-theme-fallback" content="1" />"#));
         let (_, body) = request(display_addr, "GET", "/?theme=origin&demo=1", "").await;
         assert!(body.contains(r#"data-theme="origin" data-view="ship""#));
+        assert!(!body.contains(r#"name="sc-theme-fallback""#));
         hub.publish_snapshot(
             json!({"vehicle":{"class_name":"ORIG_600i"}}),
             json!({}),
@@ -469,14 +473,29 @@ mod tests {
         .await;
         let (_, body) = request(display_addr, "GET", "/", "").await;
         assert!(body.contains(r#"data-theme="origin""#));
+        assert!(!body.contains(r#"name="sc-theme-fallback""#));
         let (_, body) = request(display_addr, "GET", "/?theme=rsi-mk2", "").await;
         assert!(body.contains(r#"data-theme="rsi-mk2""#));
+        assert!(!body.contains(r#"name="sc-theme-fallback""#));
         for vehicle in [
             json!({"class_name":"DRAK_Cutlass_Black"}),
             json!({"manufacturer":"Drake Interplanetary"}),
         ] {
-            assert_eq!(initial_theme("", &json!({"vehicle":vehicle})), "drake");
+            assert_eq!(
+                initial_theme("", &json!({"vehicle":vehicle})),
+                ("drake", false)
+            );
         }
+        for state in [
+            json!({}),
+            json!({"vehicle":{"class_name":"ANVL_Arrow"}}),
+            json!({"vehicle":{"manufacturer":"Anvil Aerospace"}}),
+        ] {
+            let (theme, fallback) = initial_theme("", &state);
+            assert!(DISPLAY_THEMES.contains(&theme));
+            assert!(fallback);
+        }
+        assert_eq!(initial_theme("demo=1", &json!({})), ("rsi-mk2", false));
         let (_, body) = request(display_addr, "GET", "/?theme=drake&demo=1", "").await;
         assert!(body.contains(r#"data-theme="drake" data-view="ship""#));
         for path in [
@@ -805,16 +824,32 @@ async fn send_control(
     }
 }
 
-// Mirror matchedTheme() so the first paint already uses the right manufacturer.
-fn initial_theme(query: &str, state: &Value) -> &'static str {
+const DISPLAY_THEMES: [&str; 3] = ["rsi-mk2", "origin", "drake"];
+
+fn random_fallback_theme() -> &'static str {
+    use std::collections::hash_map::RandomState;
+    use std::hash::{BuildHasher, Hasher};
+
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let mut hasher = RandomState::new().build_hasher();
+    hasher.write_u128(nanos);
+    DISPLAY_THEMES[(hasher.finish() % DISPLAY_THEMES.len() as u64) as usize]
+}
+
+// Mirror matchedTheme() so the first paint already uses the selected theme.
+// The boolean reports whether the theme came from the random unknown-ship fallback.
+fn initial_theme(query: &str, state: &Value) -> (&'static str, bool) {
     match query_value(query, "theme").as_deref() {
-        Some("origin") => return "origin",
-        Some("drake") => return "drake",
-        Some("rsi-mk2") => return "rsi-mk2",
+        Some("origin") => return ("origin", false),
+        Some("drake") => return ("drake", false),
+        Some("rsi-mk2") => return ("rsi-mk2", false),
         _ => {}
     }
     if query_value(query, "demo").as_deref() == Some("1") {
-        return "rsi-mk2";
+        return ("rsi-mk2", false);
     }
     let vehicle = &state["vehicle"];
     let maker = vehicle["manufacturer"]
@@ -837,15 +872,15 @@ fn initial_theme(query: &str, state: &Value) -> &'static str {
         || matches_maker("drak", "interplanetary")
         || matches!(prefix, Some("drak" | "drake"))
     {
-        "drake"
+        ("drake", false)
     } else if maker.starts_with("起源")
         || matches_maker("origin", "jumpworks")
         || matches_maker("orig", "jumpworks")
         || matches!(prefix, Some("orig" | "origin"))
     {
-        "origin"
+        ("origin", false)
     } else {
-        "rsi-mk2"
+        (random_fallback_theme(), true)
     }
 }
 
@@ -872,16 +907,14 @@ async fn handle_connection(
 
     match path {
         "/" | "/index.html" if surface == Surface::Display => {
-            let theme = initial_theme(&request.query, &hub.latest.read().await.state);
-            let themed_html;
-            let html = if theme == "rsi-mk2" {
-                RSI_INDEX_HTML
-            } else {
+            let (theme, fallback) = initial_theme(&request.query, &hub.latest.read().await.state);
+            let mut html = String::from(RSI_INDEX_HTML);
+            if theme != "rsi-mk2" {
                 let (brand, ship) = match theme {
                     "drake" => ("Drake", "黑弯刀"),
                     _ => ("Origin", "600i"),
                 };
-                themed_html = RSI_INDEX_HTML
+                html = html
                     .replacen(
                         r#"data-theme="rsi-mk2""#,
                         &format!(r#"data-theme="{theme}""#),
@@ -889,8 +922,14 @@ async fn handle_connection(
                     )
                     .replacen("RSI 飞船控制台", &format!("{brand} 飞船控制台"), 1)
                     .replacen("宙斯 Mk II ES", ship, 1);
-                &themed_html
-            };
+            }
+            if fallback {
+                html = html.replacen(
+                    r#"<script src="./theme-init.js"#,
+                    "<meta name=\"sc-theme-fallback\" content=\"1\" />\n  <script src=\"./theme-init.js",
+                    1,
+                );
+            }
             write_response(
                 &mut stream,
                 "200 OK",

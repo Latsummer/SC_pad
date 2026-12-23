@@ -59,15 +59,32 @@ const previewTheme = displayOptions.get('theme');
 const themeTrigger = document.querySelector('.brand-mark');
 const themePicker = document.querySelector('#theme-picker');
 const demo = displayOptions.get('demo') === '1';
+const themeIds = Object.keys(themes);
 let shipClass = '';
 let usePreview = true;
+let fallbackTheme = shipTheme.initialFallback ? shipTheme.initial : null;
+let fallbackThemeUsed = false;
+
+function randomFallbackTheme() {
+  if (globalThis.crypto?.getRandomValues) {
+    const value = new Uint32Array(1);
+    globalThis.crypto.getRandomValues(value);
+    return themeIds[value[0] % themeIds.length];
+  }
+  return themeIds[Math.floor(Math.random() * themeIds.length)];
+}
 
 function matchedTheme(vehicle) {
   if (demo || (usePreview && Object.hasOwn(themes, previewTheme))) return shipTheme.initial;
-  if (/^(?:drak(?:e)?(?:$|[ _-]|interplanetary)|德雷克)/i.test(vehicle?.manufacturer?.trim()) ||
-      /^drake?_/i.test(vehicle?.class_name)) return 'drake';
-  return /^(?:orig(?:in)?(?:$|[ _-]|jumpworks)|起源)/i.test(vehicle?.manufacturer?.trim()) ||
-    /^orig(?:in)?_/i.test(vehicle?.class_name) ? 'origin' : 'rsi-mk2';
+  const manufacturer = vehicle?.manufacturer?.trim();
+  const className = vehicle?.class_name;
+  if (/^(?:drak(?:e)?(?:$|[ _-]|interplanetary)|德雷克)/i.test(manufacturer) ||
+      /^drake?_/i.test(className)) return 'drake';
+  if (/^(?:orig(?:in)?(?:$|[ _-]|jumpworks)|起源)/i.test(manufacturer) ||
+      /^orig(?:in)?_/i.test(className)) return 'origin';
+  if (!fallbackTheme) fallbackTheme = randomFallbackTheme();
+  fallbackThemeUsed = true;
+  return fallbackTheme;
 }
 
 function toggleThemePicker(open) {
@@ -108,6 +125,10 @@ export function sync(vehicle, boarded, shipIdentityKnown) {
   const current = vehicle?.class_name || '';
   const trackedClass = shipTheme.saved?.shipClass || shipClass;
   const changedShip = Boolean(current && trackedClass && current !== trackedClass);
+  if (changedShip && fallbackThemeUsed) {
+    fallbackTheme = null;
+    fallbackThemeUsed = false;
+  }
   if (boarded || changedShip) {
     shipTheme.save(null);
     usePreview = false;
