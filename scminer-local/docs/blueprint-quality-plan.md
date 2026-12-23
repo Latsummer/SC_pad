@@ -78,3 +78,15 @@ make site-cache
 新增翻译匹配逻辑执行 `python3 tools/test_blueprint_ini_locale.py`。
 
 英文语言模板与生成器的固定版本、归档及生成流程见[任务 SOP 的 SCMDB_LANG 入口](mission-data-sop.md)。
+
+## 2026-12-22：5.0.0 基线
+
+当前详情归档为 `scmdb-blueprint-details-2026-12-22T12-08-51-104Z.json.gz`，
+来源 `5.0.0-live.13468618`；1684 个配方全部完成，相对旧版新增 54 个 ID，
+旧版配方 ID 均仍在。社区翻译使用同 build 的 Walkersifolia 快照，原文与哈希
+归档在 `imports/localization/5.0.0/`。两个新增槽位 Amino Solution 与 Canister
+分别显示为“氨基溶液”和“罐体”；有歧义或缺译的物品名保留英文。
+品质模型仍只对通过预设逐项校验的属性显示估算值。
+
+本次使用用户提供的 5.0 游戏汉化 INI 补充蓝图翻译并记录来源哈希；
+社区表已有对应中文，没有新增可确认的蓝图名称。INI 未记录完整 build。

@@ -13,7 +13,7 @@ from inspect_blueprint_details import inspect, quality_range
 from scmdb_locale import BlueprintTranslator, report_markdown
 
 ROOT = Path(__file__).resolve().parents[1]
-BASELINE = 'imports/scmdb/blueprint-details/scmdb-blueprint-details-2026-11-17T06-30-21-424Z.json.gz'
+BASELINE = 'imports/scmdb/blueprint-details/scmdb-blueprint-details-2026-12-22T12-08-51-104Z.json.gz'
 PRESETS = ('min', 'base', 'half', 'max')
 SHARDS = 64
 
@@ -160,7 +160,7 @@ def build(capture, data_dir, capture_name, raw_sha):
         raise ValueError('Capture patch version differs from current blueprint translation build')
     translator = BlueprintTranslator(locale_path=locale_path,
         overrides_path=data_dir / 'blueprint-current-overrides.zh-CN.json', expected_version=expected_version,
-        source_url='https://github.com/KrovaxCode/SCMDB_LANG/tree/83d4869bbe9843710db497a7364bee33cdd35b59')
+        source_url='https://github.com/Walkersifolia/SCMDB_zh_cn/blob/main/lang-zh_CN-live.json')
     recipes, catalog, translations = [], [], []
     for index, entry in enumerate(sorted(capture['details'], key=lambda item: item['recipe_id']), 1):
         candidates = [parse_card(raw, index) for raw in sorted(links[entry['recipe_id']])]

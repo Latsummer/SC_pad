@@ -1,0 +1,16 @@
+{
+  "format": "scmdb-blueprint-detail-archive-manifest-v1",
+  "source_filename": "scmdb-blueprint-details-2026-12-22T12-08-51-104Z.json",
+  "archive": "scmdb-blueprint-details-2026-12-22T12-08-51-104Z.json.gz",
+  "source_url": "https://scmdb.net/?page=fab",
+  "captured_at": "2026-12-22T12:08:50.916Z",
+  "source_version_text": "5.0.0-live.13468618",
+  "raw_sha256": "28fc6ffe3d0be8183b511abff6e7a866253452c5144f50bb48edeee969edca65",
+  "archive_sha256": "335e980e2dcd7ffb99a273de0bdd48a2a038086238cd5d1d677a94bf664b5f8c",
+  "raw_bytes": 61137386,
+  "archive_bytes": 1413314,
+  "counts": {
+    "recipes": 1684,
+    "complete": 1684
+  }
+}
