@@ -5,15 +5,16 @@ import * as drakeReveal from './drake-reveal.js';
 const themes = {
   'rsi-mk2': {
     name: 'RSI', manufacturer: 'ROBERTS SPACE INDUSTRIES', demoShip: '宙斯 Mk II ES',
-    shield: [0.39, 0.55, 1], reveal: rsiReveal,
+    shield: [0.37, 0.65, 1], shieldBrightness: 1.24, hullSegments: 20, reveal: rsiReveal,
   },
   drake: {
     name: 'Drake', manufacturer: 'DRAKE INTERPLANETARY', demoShip: '黑弯刀',
+    shieldText: "#ffedc8", shieldCaption: "#d3ba8d",
     shield: [1, 0.61, 0.18], reveal: drakeReveal,
   },
   origin: {
     name: 'Origin', manufacturer: 'ORIGIN', demoShip: '600i',
-    shield: [0.5, 0.96, 1], reveal: originReveal,
+    shield: [0.55, 0.96, 1], shieldBrightness: 1.18, hullWeight: 400, barScale: 0.45, reveal: originReveal,
     activate: () => import('./origin-glass.js').then(module => module.refreshGlass()).catch(console.warn),
   },
 };

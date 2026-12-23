@@ -243,7 +243,7 @@ function superellipsePoint(angleDegrees, radius) {
 
 function shieldColor(ratio) {
   const value = Math.max(0, Math.min(1, ratio));
-  return value < 0.3 ? "#ff7980" : value < 0.6 ? "#ffb275" : "#e1e7ff";
+  return value < 0.3 ? "#ff7980" : value < 0.6 ? "#ffb275" : (presentation.current().shieldText ?? "#e1e7ff");
 }
 
 function shieldGlassState(ratio) {
@@ -267,7 +267,7 @@ function shieldGlassState(ratio) {
   return {
     color,
     bodyOpacity: 0.012 + visibility * 0.02,
-    layerOpacity: 1 + visibility * 0.28,
+    layerOpacity: (presentation.current().shieldBrightness ?? 1) + visibility * 0.28,
   };
 }
 
@@ -726,7 +726,6 @@ function createDirectionTitle(title) {
   return createCanvasLabelMesh({
     text: title,
     font: '600 72px "Noto Sans SC", sans-serif',
-    drawColor: '#a7b6d8',
     planeWidth: 0.86,
     planeHeight: 0.23,
     canvasWidth: 384,
@@ -766,7 +765,6 @@ function createShieldHealthLabels() {
   const hullTitle = createCanvasLabelMesh({
     text: '船体',
     font: '600 72px "Noto Sans SC", sans-serif',
-    drawColor: '#a7b6d8',
     planeWidth: 0.86,
     planeHeight: 0.23,
     canvasWidth: 384,
@@ -815,11 +813,20 @@ function createShieldHealthLabels() {
   hullBarFill.position.set(-HULL_BAR_WIDTH / 2, 0, 0.002);
   hullBarFill.scale.set(HULL_BAR_WIDTH, HULL_BAR_HEIGHT, 1);
   hullBarFill.renderOrder = 9;
+  // One repeating alpha strip keeps segment spacing fixed as health changes.
+  const strip = document.createElement('canvas');
+  strip.width = 32;
+  strip.height = 1;
+  const brush = strip.getContext('2d');
+  brush.fillStyle = 'white';
+  brush.fillRect(0, 0, 27, 1);
+  const segments = new THREE.CanvasTexture(strip);
+  segments.wrapS = THREE.RepeatWrapping;
   barGroup.add(background, hullBarFill);
 
   hullGroup.add(hullTitle, hullValue, barGroup);
   shipGroup.add(hullGroup);
-  hullHealthLabel = { group: hullGroup, title: hullTitle, value: hullValue };
+  hullHealthLabel = { group: hullGroup, title: hullTitle, value: hullValue, barGroup, segments };
   document.querySelector('.shield-visual')?.classList.add('scene-labels-ready');
 }
 
@@ -845,7 +852,10 @@ function refreshSceneLabelFonts() {
 
 function updateSceneHealthLabels(ratios, pulses = {}) {
   if (!shieldHealthLabels.size || !hullHealthLabel) return;
-  shieldHealthLabels.forEach(({ value }, key) => {
+  const caption = presentation.current().shieldCaption ?? '#a7b6d8';
+  hullHealthLabel.title.material.color.set(caption);
+  shieldHealthLabels.forEach(({ title, value }, key) => {
+    title.material.color.set(caption);
     const ratio = clamp(ratios[key], 0, 1);
     drawCanvasLabel(value, `${Math.round(ratio * 100)}%`);
     value.material.color.set(shieldColor(ratio));
@@ -857,6 +867,14 @@ function updateSceneHealthLabels(ratios, pulses = {}) {
 
   const hullRatio = clamp(ratios.hull, 0, 1);
   const hullPulse = pulses.hull;
+  const theme = presentation.current();
+  hullHealthLabel.barGroup.scale.y = theme.barScale ?? 1;
+  const label = hullHealthLabel.value.userData;
+  const font = `${theme.hullWeight ?? 600} 207px Arial, sans-serif`;
+  if (label.font !== font) {
+    label.font = font;
+    label.lastText = null;
+  }
   hullHealthLabel.value.material.color.set(shieldColor(hullRatio));
   drawCanvasLabel(
     hullHealthLabel.value,
@@ -865,6 +883,12 @@ function updateSceneHealthLabels(ratios, pulses = {}) {
   hullHealthLabel.value.scale.setScalar(
     1 + (hullPulse ? hullPulse.amount * (hullPulse.damaging ? 0.055 : 0.035) : 0),
   );
+  const mask = theme.hullSegments ? hullHealthLabel.segments : null;
+  if (mask) mask.repeat.x = theme.hullSegments * hullRatio;
+  if (hullBarFill.material.alphaMap !== mask) {
+    hullBarFill.material.alphaMap = mask;
+    hullBarFill.material.needsUpdate = true;
+  }
   hullBarFill.scale.x = HULL_BAR_WIDTH * hullRatio;
   hullBarFill.material.color.set(shieldColor(hullRatio));
 }
@@ -1184,9 +1208,12 @@ function renderAlerts() {
     let lamp = grid.children[index];
     if (!lamp) {
       lamp = document.createElement('div');
+      const bulb = document.createElement('i');
+      bulb.className = 'annunciator-lamp';
+      bulb.setAttribute('aria-hidden', 'true');
       const label = document.createElement('span');
       label.textContent = name;
-      lamp.append(label);
+      lamp.append(bulb, label);
       grid.append(lamp);
     }
     const state = String(raw?.[field] || 'OFF').toUpperCase();
@@ -1677,6 +1704,55 @@ function setInstrumentText(selector, value) {
   if (element.textContent !== text) element.textContent = text;
 }
 
+// Each tape spans four major intervals. Keep the exact reading above it.
+function drawFlightTape(id, value, interval, compass = false) {
+  const tape = document.getElementById(id).closest('.flight-metric').querySelector('.flight-tape');
+  const ctx = tape.getContext('2d');
+  const { width, height } = tape;
+  ctx.clearRect(0, 0, width, height);
+  if (!Number.isFinite(value)) return;
+  const step = interval / 5;
+  const centre = value / step;
+  const cardinal = ['N', 'E', 'S', 'W'];
+  ctx.font = '23px monospace';
+  ctx.textAlign = 'center';
+  for (let i = Math.ceil(centre - 10); i <= centre + 10; i++) {
+    if (id === 'speed' && i < 0) continue;
+    const x = Math.round(width * (.5 + (i - centre) / 20));
+    const major = i % 5 === 0;
+    ctx.fillStyle = major ? '#acc8eb' : '#526e92';
+    ctx.fillRect(x - 1, 1, 2, major ? 15 : 8);
+    if (!major || x < 34 || x > width - 34) continue;
+    const mark = compass ? (i * step % 360 + 360) % 360 : Math.round(i * step);
+    const text = compass ? (cardinal[mark / 90] ?? mark) : mark;
+    if (ctx.measureText(text).width < width / 4) ctx.fillText(text, x, 41);
+  }
+  ctx.fillStyle = '#ffb76b';
+  ctx.fillRect(width / 2 - 2, 0, 4, 19);
+}
+
+// A fixed zero mark shows the direction of climb and acceleration.
+function drawBipolarGauge(id, value, range) {
+  const tape = document.getElementById(id).closest('.flight-metric').querySelector('.flight-tape');
+  const ctx = tape.getContext('2d');
+  const { width, height } = tape;
+  ctx.clearRect(0, 0, width, height);
+  if (!Number.isFinite(value)) return;
+  const centre = width / 2;
+  const extent = centre - 40;
+  ctx.fillStyle = '#2b435f';
+  ctx.fillRect(40, 18, extent * 2, 8);
+  ctx.fillStyle = '#83bbff';
+  ctx.fillRect(centre, 18, clamp(value / range, -1, 1) * extent, 8);
+  ctx.fillStyle = '#ffb76b';
+  ctx.fillRect(centre - 2, 7, 4, 30);
+  ctx.fillStyle = '#acc8eb';
+  ctx.font = '22px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('−' + range, 20, 30);
+  ctx.fillText('+' + range, width - 20, 30);
+}
+
 function renderFlight() {
   const { speed, radarAltitude, verticalSpeed, gLoad, heading } = dashboardState.flight;
   const numberText = (value, digits, fallback = '—') =>
@@ -1692,6 +1768,13 @@ function renderFlight() {
   setInstrumentText('#flight-heading', roundedHeading == null
       ? '—'
       : String(roundedHeading < 0 ? roundedHeading + 360 : roundedHeading).padStart(3, '0'));
+  if (document.documentElement.dataset.theme === 'rsi-mk2') {
+    drawFlightTape('speed', speed, 50);
+    drawFlightTape('flight-altitude', radarAltitude, 10);
+    drawBipolarGauge('flight-vsi', verticalSpeed, 20);
+    drawBipolarGauge('flight-g', gLoad, 5);
+    drawFlightTape('flight-heading', heading, 30, true);
+  }
 }
 
 function updateFlightDemo() {
@@ -3015,6 +3098,7 @@ presentation.initialize({
   redraw() {
     shieldSegments.forEach(segment => { segment.ratio = null; });
     renderHealth();
+    renderFlight();
     renderTopbar();
   },
 });

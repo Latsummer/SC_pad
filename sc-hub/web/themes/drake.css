@@ -16,8 +16,21 @@ html[data-theme="drake"] {
   --red: #ff6547;
   --quantum: var(--cyan);
   --num: "DIN Alternate", "Arial Narrow", var(--mono);
-  --key-face: linear-gradient(175deg, #393b34, #282a25 72%, #242620);
-  --key-edge: inset 0 1px #ffffff25, inset 0 -4px #181914, 0 2px 2px #0009;
+  --key-face: linear-gradient(156deg, #505145 0%, #3b3d32 30%, #2b2d24 66%, #1c1e18 100%);
+  --key-edge:
+    inset 0 2px 1px #ffffff38, inset 1px 0 1px #ffffff16,
+    inset -2px 0 2px #0009, inset 0 -5px 3px #000a,
+    0 4px 0 #090a08, 0 5px 0 #35372d, 0 8px 9px #000b;
+  --key-return:
+    transform .28s cubic-bezier(.18,1.65,.38,1), box-shadow .22s ease-out,
+    filter .16s ease-out, border-color .18s, color .18s;
+  --steel-panel:
+    repeating-linear-gradient(0deg, #ffffff07 0 1px, #00000013 1px 2px, transparent 2px 4px),
+    radial-gradient(ellipse 80% 70% at 22% 0%, #ffffff0d, transparent 62%),
+    linear-gradient(155deg, #2e2e27 0%, #24251f 46%, #1a1c16 100%);
+  --steel-panel-edge:
+    inset 0 1px #ffffff12, inset 0 -3px 4px #0008,
+    0 1px 0 #ffffff0a, 0 2px 3px #000b;
   --hazard: repeating-linear-gradient(-55deg, #df903c 0 5px, #191a16 5px 10px);
 
   body { background: linear-gradient(110deg, #20211c, var(--bg) 48%); }
@@ -36,10 +49,6 @@ html[data-theme="drake"] {
     border: 1px solid #555547; border-radius: 3px;
     background: var(--panel); box-shadow: inset 0 0 18px #0008;
   }
-  .shield-module { --bay: "01"; }
-  .flight-module { --bay: "02"; }
-  .power-module { --bay: "03"; }
-  .alerts-module { --bay: "04"; }
   .status-panel .module-head {
     margin: 0; padding: 0 var(--pad);
     background: linear-gradient(#32332c, #282923);
@@ -49,98 +58,284 @@ html[data-theme="drake"] {
     display: flex; align-items: center; gap: .75em;
     font-weight: 700; letter-spacing: .08em;
   }
-  .status-panel .module-head h2::before {
-    content: var(--bay); padding: .18em .34em;
-    font: bold 11px var(--mono); color: #23190e; background: #e89a44;
+  /* Recessed glass and a shared cast-metal surround. */
+  .status-panel :is(.shield-module, .flight-module) {
+    --rim: clamp(6px, .75vw, 13px);
+    background: var(--steel-panel);
   }
-  .shield-stage {
-    --tick: linear-gradient(#ab8850, #ab8850);
+  .shield-stage, .flight-grid {
+    position: relative;
+    margin: var(--rim);
+    border: 2px solid #080905;
+    border-radius: clamp(9px, 1.2vw, 22px);
+    background: radial-gradient(ellipse, #201a10, #100f0a 70%, #090a07);
+    box-shadow:
+      0 -2px 1px #080906, 0 2px 1px #777463, 0 0 0 4px #24251f,
+      0 0 0 5px #13140f, inset 0 4px 12px #000b;
+  }
+  .shield-stage::after, .flight-grid::after {
+    content: "";
+    position: absolute; inset: 0; pointer-events: none;
+    border-radius: inherit;
     background:
-      var(--tick) left 14px top 14px / 14px 1px no-repeat,
-      var(--tick) left 14px top 14px / 1px 14px no-repeat,
-      var(--tick) right 14px top 14px / 14px 1px no-repeat,
-      var(--tick) right 14px top 14px / 1px 14px no-repeat,
-      var(--tick) left 14px bottom 14px / 14px 1px no-repeat,
-      var(--tick) left 14px bottom 14px / 1px 14px no-repeat,
-      radial-gradient(ellipse, #a76b2219, transparent 70%),
-      repeating-linear-gradient(transparent 0 3px,#0002 3px 4px);
+      repeating-linear-gradient(transparent 0 2px, #00000016 2px 3px),
+      radial-gradient(ellipse 90% 64% at 30% -25%, #fff6db24, transparent 78%),
+      radial-gradient(ellipse 74% 73%, transparent 67%, #0008);
+    box-shadow: inset 0 1px 1px #fff5cd38, inset 0 -2px 3px #bfa57419;
+  }
+  .shield-visual {
+    width: 96%; height: 94%; left: 2%; top: 3%;
+    background: radial-gradient(ellipse, #ed902410, transparent 67%);
   }
   .shield-visual::before {
-    background: repeating-conic-gradient(#dcac6d99 0 .38deg, transparent .38deg 3deg);
+    width: min(86%, 80cqh);
+    background: repeating-conic-gradient(#f6ad52aa 0 .38deg, transparent .38deg 3deg);
+    mask:
+      radial-gradient(closest-side, transparent 95%, black 95.5% 98%, transparent 98.5%),
+      repeating-conic-gradient(transparent 0 13deg, black 14deg 76deg, transparent 77deg 90deg);
+    mask-composite: intersect;
   }
-  .flight-metric-speed b { color: var(--cyan); text-shadow: 0 0 15px #fb922432; }
-  .flight-metric + .flight-metric { padding-top: .5vh; border-top: 1px solid #ffffff12; }
-  /* Each annunciator has a recessed bezel and a full-face backlit lens. */
+  #shield-canvas { filter: drop-shadow(0 0 5px #ff9f3333); }
+  /* Keep fallback readouts inside the glass on devices without WebGL. */
+  .shield-label.left { right: min(79%, calc(50% + 42cqh)); }
+  .shield-label.right { left: min(79%, calc(50% + 42cqh)); }
+  .shield-label b { font-size: clamp(15px, 5cqw, 27px); }
+  .hull-meter { width: min(40cqw, 150px); }
+  .shield-label small, .hull-core small, .flight-label, .fuel-label span { color: #d3ba8d; }
+  .fuel-strip { margin: 0 clamp(18px, 2vw, 36px) clamp(16px, 2.5vh, 30px) 0; }
+  .flight-grid { padding: 0 clamp(8px, 1.1vw, 20px); gap: 0; }
+  .flight-metric + .flight-metric { border-top: 1px solid #eeb05b30; }
+  .flight-metric b {
+    color: #ffe9bf; font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 7px #ffae4545;
+  }
+  .flight-metric b small { color: #c6ac82; letter-spacing: 0; }
+  .flight-metric-speed b { color: #ffb653; text-shadow: 0 0 12px #fb922459; }
+  @media (max-width: 620px) {
+    .flight-grid { column-gap: 6px; }
+    .flight-metric { gap: 2px; }
+    .flight-metric:nth-child(-n+3) { border-top: 0; }
+  }
+  /* Compact work lamp over a brushed steel nameplate, like an old panel unit. */
   .annunciator-grid {
-    gap: clamp(4px, .45vw, 8px); align-content: center;
-    grid-template-rows: repeat(2, minmax(0, min(6vw, 90px)));
+    gap: clamp(5px, .55vw, 9px); align-content: center;
+    padding: 8px clamp(9px, .8vw, 13px) 9px;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    border: 1px solid #0d0e0b; border-top-color: #4b493f; border-left-color: #333329;
+    border-right-color: #12130f; border-bottom-color: #0a0b08; border-radius: 8px;
+    background: var(--steel-panel); box-shadow: var(--steel-panel-edge);
   }
-  .annunciator-grid:has(.flashing) { animation-duration: 900ms; }
+  .annunciator-grid:has(.flashing) { animation: lamp-blink 360ms steps(1, end) infinite; }
   .annunciator-grid .annunciator {
     --lit: 1;
-    height: 100%; gap: 0; opacity: 1; isolation: isolate;
-    border: 3px solid #0b0c09; border-radius: 4px;
-    background: linear-gradient(#343631, #252721);
-    box-shadow: 0 1px 1px #ffffff36, 0 -1px 1px #000, inset 0 2px 6px #0009;
-    color: color-mix(in srgb, #11160d calc(var(--lit) * 100%), #999989);
-    font-weight: 800; letter-spacing: .07em; transition: color .1s;
+    container-type: size; height: 100%; padding: 0; gap: 4px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    opacity: 1; border: 0; border-radius: 0; background: none; box-shadow: none;
+    color: #e0d8bb; font-weight: 800; letter-spacing: .07em;
   }
+  .annunciator-grid .annunciator::before,
+  .annunciator-grid .annunciator::after { content: none; display: none; }
   .annunciator-grid .off { --lit: 0; }
   .annunciator-grid .nominal { --lamp: #34de72; }
-  .annunciator-grid .minor { --lamp: #ffdb2c; }
-  .annunciator-grid .major { --lamp: #ff4132; }
+  .annunciator-grid .minor { --lamp: #ffdf3b; }
+  .annunciator-grid .major { --lamp: #ff493b; }
   .annunciator-grid .flashing { --lit: var(--signal, 1); }
-  .annunciator-grid .annunciator::before {
-    position: absolute; inset: 0; width: auto; height: auto; border-radius: 2px;
-    opacity: var(--lit); transition: opacity .1s;
-    background: radial-gradient(ellipse, #ffffed61, transparent 75%), var(--lamp);
-    box-shadow: inset 0 0 9px #341b0055, 0 0 10px color-mix(in srgb, var(--lamp) 33%, transparent);
+
+  /* The lamp itself is smaller than its legend; both sit in the same grid bay. */
+  .annunciator-grid .annunciator-lamp {
+    position: relative; display: block; flex: 0 0 auto; isolation: isolate;
+    height: min(83cqw, 76cqh, 7vw, calc(100cqh - 24px)); aspect-ratio: 1; border-radius: 20%;
+    border: clamp(3px, .32vw, 6px) solid #171712; border-top-color: #726f60; border-left-color: #555347;
+    border-right-color: #272620; border-bottom-color: #0b0b09;
+    background:
+      radial-gradient(circle, #807760 0 3%, #443f32 6%, #24251c 17%, #0c100d 25%, transparent 28%),
+      repeating-radial-gradient(circle, #dfd0a420 0 1px, transparent 1px 4px),
+      conic-gradient(from 45deg, #0008, #dbc99921, #0009, #dbc99918, #0008),
+      radial-gradient(ellipse at 50% 42%, #364036 0%, #1b211b 55%, #0b0f0c 100%);
+    box-shadow:
+      inset 0 2px 6px #000c, inset 0 0 0 1px #555649,
+      0 3px 0 #070806, 0 5px 0 #34332a, 0 7px 8px #000c, 0 1px #ffffff1a;
   }
-  .annunciator-grid .annunciator::after {
-    content: ""; position: absolute; inset: 0; opacity: 1; border-radius: 2px;
-    background: linear-gradient(#fff3, transparent 15%, transparent 86%, #0002),
-      repeating-linear-gradient(90deg, #fff1 0 1px, transparent 1px 3px);
-    box-shadow: inset 0 1px #ffffff50, inset 0 -2px #0004;
+  .annunciator-grid .flashing .annunciator-lamp::before { transition: opacity 80ms ease-out; }
+  /* Hot filament centre, colored glass falling to dark edges. */
+  .annunciator-grid .annunciator-lamp::before {
+    content: ""; position: absolute; inset: 0; width: auto; height: auto; border-radius: 15%;
+    opacity: var(--lit); transition: opacity .1s;
+    background:
+      radial-gradient(ellipse 32% 30% at 50% 47%, #ffffef 10%, #ffffe6a6 36%, transparent 68%),
+      radial-gradient(ellipse 54% 45% at 50% 40%, color-mix(in srgb, var(--lamp) 55%, white) 0%, transparent 72%),
+      repeating-radial-gradient(circle, #fff3 0 .6px, transparent 1px 3px),
+      radial-gradient(ellipse at 50% 44%, var(--lamp) 18%, color-mix(in srgb, var(--lamp) 86%, #26190a) 68%, color-mix(in srgb, var(--lamp) 65%, #0b0d09) 100%);
+    box-shadow:
+      inset 0 0 3px #000c, inset 0 3px 6px #ffffff57, inset 0 -6px 9px #0007,
+      inset 4px 0 7px #0005, inset -4px 0 7px #0004,
+      0 0 5px color-mix(in srgb, var(--lamp) 58%, transparent),
+      0 0 16px color-mix(in srgb, var(--lamp) 40%, transparent),
+      0 0 27px color-mix(in srgb, var(--lamp) 22%, transparent);
+  }
+  /* Stock steel guard: thick worn crown, dark underside, shadow on the glass. */
+  .annunciator-grid .annunciator-lamp::after {
+    content: ""; position: absolute; inset: 0; z-index: 1; opacity: 1; border-radius: 15%;
+    pointer-events: none;
+    font-size: clamp(.56px, min(1.3cqw, .9cqh), 1.2px);
+    --rod: transparent calc(50% - 2.5em), #12130e calc(50% - 2.3em),
+      #b3ac94 calc(50% - 1.3em), #686556 50%, #161711 calc(50% + 1em),
+      #080905 calc(50% + 2em), transparent calc(50% + 2.5em);
+    --weld: radial-gradient(circle, #95907b 0 1em, #504e41 1.5em, #181813 2.5em, transparent 3em);
+    background:
+      var(--weld) 25% 25% / 33.333% 33.333% no-repeat,
+      var(--weld) 75% 25% / 33.333% 33.333% no-repeat,
+      var(--weld) 25% 75% / 33.333% 33.333% no-repeat,
+      var(--weld) 75% 75% / 33.333% 33.333% no-repeat,
+      linear-gradient(90deg, var(--rod)) 25% center / 33.333% 100% repeat-x,
+      linear-gradient(180deg, var(--rod)) center 25% / 100% 33.333% repeat-y,
+      linear-gradient(113deg, #ffffff29 0 16%, transparent 31%);
+    box-shadow:
+      inset 0 0 0 2px #090b08, inset 0 0 0 3px #696354,
+      inset 0 0 0 4px #24241e, inset 0 0 5px #000d;
+    filter: drop-shadow(2px 2px 1.5px #000b);
+  }
+  /* Thin brushed-steel tag welded flush to the panel. No raised sidewalls. */
+  .annunciator-grid .annunciator span {
+    position: relative; z-index: 2; display: flex; align-items: center; justify-content: center;
+    flex: 0 0 auto; width: 94%; box-sizing: border-box;
+    padding: clamp(2px, .25vh, 3px) 16px clamp(2px, .3vh, 4px); white-space: nowrap;
+    color: #e9dfc2; border: 1px solid #171713; border-top-color: #817b68;
+    border-left-color: #635f50; border-right-color: #2b2a23; border-bottom-color: #171611;
+    border-radius: 2px;
+    background:
+      linear-gradient(108deg, transparent 0 31%, #ffffff18 37% 43%, transparent 50% 100%),
+      repeating-linear-gradient(0deg, #ffffff0e 0 1px, #00000011 1px 2px, transparent 2px 3px),
+      linear-gradient(180deg, #49483d, #33332c);
+    box-shadow:
+      inset 0 1px #ffffff2b, inset 0 -1px #0007, inset 1px 0 #ffffff12,
+      0 1px 1px #000a;
+    font: 800 clamp(10px, .8vw, 13px)/1.15 "PingFang SC", "Microsoft YaHei", sans-serif;
+    letter-spacing: .1em; text-shadow: 0 1px #000b, 0 -1px #ffffff32;
   }
 
-  /* The rocker pivots inside a fixed socket, keeping the entire plate tappable. */
-  .power-module { --pilot: #69ff93; container-type: inline-size; }
-  .power-primary .power-toggle {
-    --rocker: clamp(26px, 10cqw, 46px);
-    justify-content: flex-start; gap: 2cqw; padding: 0 0 0 3cqw;
-    color: var(--text-soft); border: 1px solid #494a40; border-radius: 3px;
-    background: linear-gradient(155deg, #343630, #22241f);
-    box-shadow: inset 0 1px #ffffff14, 0 2px #0c0d0b;
+  .annunciator-grid .annunciator span::before,
+  .annunciator-grid .annunciator span::after {
+    content: ""; position: absolute; left: 5%; width: 6px; height: 6px; border-radius: 50%;
+    background: linear-gradient(145deg, #c0b493, #6d6855 40%, #171811 41% 58%, #aca287 59%, #494638);
+    box-shadow: 0 0 0 1px #151510;
   }
-  .power-primary .power-toggle svg { color: inherit; filter: none; }
+  .annunciator-grid .annunciator span::after { left: auto; right: 5%; transform: rotate(70deg); }
+  @container (height < 78px) {
+    .annunciator-grid .annunciator-lamp::after {
+      box-shadow: inset 0 0 0 1px #090b08, inset 0 0 0 2px #696354;
+      filter: drop-shadow(1px 1px 1px #0009);
+    }
+    .annunciator-grid .annunciator span::before, .annunciator-grid .annunciator span::after {
+      width: 4px; height: 4px;
+    }
+  }
+  @container (height < 62px) {
+    .annunciator-grid .annunciator span { padding: 0 8px; font-size: 10px; }
+    .annunciator-grid .annunciator-lamp { height: min(80cqw, calc(100cqh - 18px)); border-width: 2px; }
+  }
+
+  /* Fixed rocker in a thick metal bezel. The lamp warms behind its window. */
+  .power-module { --pilot: #69ff93; container-type: inline-size; position: relative; isolation: isolate; }
+  /* The same brushed steel bay as the annunciator bank fills everything below the header. */
+  .power-module::before {
+    content: ""; position: absolute; z-index: 0; pointer-events: none;
+    inset: clamp(33px, 5vh, 50px) 0 0; border-radius: 8px;
+    border: 1px solid #0d0e0b; border-top-color: #4b493f; border-left-color: #333329;
+    border-right-color: #12130f; border-bottom-color: #0a0b08;
+    background: var(--steel-panel); box-shadow: var(--steel-panel-edge);
+  }
+  .power-module > * { position: relative; z-index: 1; }
+  .power-primary { padding: 10px clamp(9px, .8vw, 13px) 6px; gap: 8px; }
+  .power-secondary { padding: 3px clamp(9px, .8vw, 13px) 9px; gap: 5px; }
+  .power-primary .power-toggle {
+    --rocker: clamp(29px, 10cqw, 46px);
+    justify-content: flex-start; gap: clamp(4px, 1.7cqw, 10px); padding: 0 0 3px 3.4cqw;
+    color: #d0c8ad; border: 1px solid #151610; border-top-color: #85836e;
+    border-left-color: #636453; border-right-color: #22241c; border-bottom-color: #0d0e0b;
+    border-radius: 7px;
+    background:
+      radial-gradient(ellipse 88% 48% at 22% 0%, #ffffff1f, transparent 68%),
+      repeating-linear-gradient(105deg, #ffffff04 0 1px, transparent 1px 4px),
+      var(--key-face);
+    box-shadow: var(--key-edge);
+    transition: var(--key-return);
+    -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none;
+  }
+  .power-primary .power-toggle svg { color: inherit; filter: none; transition: color .26s ease .1s, filter .3s ease .1s; }
   .power-primary .power-toggle span { color: inherit; white-space: nowrap; }
   .power-primary .power-toggle::before {
-    inset: 12% 3cqw 12% auto; width: var(--rocker); border-radius: 3px;
-    opacity: 1; transform-origin: center; transform: perspective(140px) rotateX(14deg);
+    inset: 14% clamp(7px, 2.8cqw, 12px) 14% auto; width: var(--rocker);
+    border-radius: 4px; opacity: 1; transform: none;
     background:
-      repeating-linear-gradient(#090a08 0 1px, #53554b 1px 2px, transparent 2px 4px)
-        center 78% / 65% 24% no-repeat,
-      linear-gradient(#595b51, #41433d 25%, #1d1f1a 85%);
-    box-shadow: 0 0 0 3px #090a08, 0 2px 0 3px #ffffff29, inset 0 2px #ffffff30;
-    transition: transform .14s;
+      linear-gradient(#ffffff1f, transparent 11%, transparent 87%, #0006),
+      repeating-linear-gradient(#080a08 0 1px, #5d6053 1px 2px, transparent 2px 4px)
+        center 80% / 64% 23% no-repeat,
+      linear-gradient(155deg, #626456 0%, #4a4d42 22%, #363931 53%, #22251f 85%, #171913);
+    box-shadow:
+      0 0 0 3px #090a08, 0 0 0 4px #4d5044, 0 2px 2px 4px #000a,
+      inset 0 2px 1px #ffffff3d, inset 0 -3px 3px #0009, inset 2px 0 2px #ffffff12;
+    transition: filter .22s ease, box-shadow .22s ease;
   }
   .power-primary .power-toggle::after {
-    inset: 28% calc(3cqw + var(--rocker) * .2) auto auto;
-    width: calc(var(--rocker) * .6); height: 10%; border-radius: 1px;
-    background: #14241a; box-shadow: inset 0 1px 2px #000, 0 1px #ffffff30;
+    inset: 26% calc(clamp(7px, 2.8cqw, 12px) + var(--rocker) * .2) auto auto;
+    z-index: 1; width: calc(var(--rocker) * .6); height: clamp(7px, 1.6cqw, 10px);
+    border: 1px solid #07100b; border-radius: 1.5px;
+    background: radial-gradient(ellipse at 50% 28%, #f4fff1 0%, #86ffa8 31%, #28c66a 67%, #11823e 100%);
+    box-shadow:
+      inset 0 1px 1px #ffffffb8, 0 0 5px #77ffa3,
+      0 0 12px #42f17aad, 0 0 22px #42f17a59;
+    filter: brightness(.16) saturate(.5); opacity: .9;
+    transition: filter .3s ease-out, opacity .24s ease-out;
   }
   .power-primary .power-toggle.is-on {
-    color: #deffdf;
-    &::before { transform: perspective(140px) rotateX(-14deg); }
-    &::after { top: 31%; background: var(--pilot); box-shadow: 0 0 8px #42f17a, 0 0 15px #42f17a69; }
+    color: #e1ffe2; border-color: #172319; border-top-color: #819174;
+    border-left-color: #516451; border-right-color: #1c2c21; border-bottom-color: #0a130e;
+    box-shadow:
+      inset 0 2px 1px #ffffff38, inset 1px 0 1px #ffffff16,
+      inset -2px 0 2px #0009, inset 0 -5px 3px #000a, inset 0 0 16px #5bff8b14,
+      0 4px 0 #08100b, 0 5px 0 #334737, 0 8px 9px #000b, 0 0 15px #3be07829;
+  }
+  .power-primary .power-toggle.is-on::before {
+    opacity: 1; transform: none; filter: brightness(1.06);
+  }
+  .power-primary .power-toggle.is-on::after {
+    opacity: 1; filter: brightness(1);
+    animation: drake-pilot-wake .72s ease-out both;
+  }
+  .power-primary .power-toggle.is-on svg { color: #baffcf; filter: drop-shadow(0 0 4px #5bff8b66); }
+  .power-primary .power-toggle:active {
+    transform: translateY(4px) scale(.988); filter: brightness(.9) saturate(.9);
+    box-shadow:
+      inset 0 3px 5px #000a, inset 0 -1px #ffffff14,
+      0 1px 0 #090a08, 0 3px 4px #000b;
+    transition-duration: .055s; transition-timing-function: ease-out;
+  }
+  /* The filament catches in uneven surges, then settles to a steady glow. */
+  @keyframes drake-pilot-wake {
+    0% { filter: brightness(.16) saturate(.5); opacity: .9; }
+    16% { filter: brightness(.62) saturate(.82); opacity: 1; }
+    27% { filter: brightness(.3) saturate(.58); opacity: .92; }
+    45% { filter: brightness(1.14) saturate(1.06); opacity: 1; }
+    56% { filter: brightness(.76) saturate(.9); opacity: .98; }
+    100% { filter: brightness(1); opacity: 1; }
+  }
+  .power-secondary .power-mini {
+    font-size: clamp(11px, 2.6cqw, 13px);
+    gap: clamp(3px, 1cqw, 6px);
   }
   .power-secondary .power-mini::before {
-    width: 7px; height: 7px; border-radius: 1px;
-    background: #233128; box-shadow: 0 0 0 1px #000, 0 1px 1px #fff5;
+    width: clamp(9px, 2.2cqw, 11px); aspect-ratio: 1; height: auto; border-radius: 2px;
+    background: radial-gradient(#29382d, #17231a);
+    box-shadow: 0 0 0 1px #090a08, 0 1px 1px #fff4, inset 0 1px 1px #000a;
+    transition: background-color .16s ease .1s, box-shadow .2s ease .1s;
   }
   .power-secondary .power-mini.is-on {
     color: #deffdf;
-    &::before { background: var(--pilot); box-shadow: 0 0 6px #42f17a; }
+  }
+  .power-secondary .power-mini.is-on::before {
+    background: radial-gradient(#eaffed, #56f58a 45%, #1cab57);
+    box-shadow: 0 0 0 1px #162c1c, 0 0 7px #42f17a, 0 0 12px #42f17a55, inset 0 1px 1px #fff9;
   }
   @container (max-width: 310px) {
     .power-primary .power-toggle svg { display: none; }
@@ -148,37 +343,147 @@ html[data-theme="drake"] {
   }
   .control-grid .control-card,
   .controls-content .quantum-control.is-off {
-    color: var(--text); background: var(--key-face);
-    border: 1px solid #515247; border-bottom-color: #090a08;
+    color: var(--text);
+    background:
+      radial-gradient(ellipse 88% 48% at 24% 0%, #ffffff1f, transparent 68%),
+      repeating-linear-gradient(105deg, #ffffff04 0 1px, transparent 1px 4px),
+      var(--key-face);
+    border: 1px solid #14150f; border-top-color: #85836e; border-left-color: #636453;
+    border-right-color: #22241c; border-bottom-color: #0d0e0b;
     box-shadow: var(--key-edge);
+    -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none;
   }
   .control-grid .control-card,
-  .controls-content .quantum-control, .quantum-control .quantum-start { border-radius: 4px; }
-  .control-grid { counter-reset: key; }
-  .control-grid .control-card { counter-increment: key; }
-  .control-grid .control-card::before {
-    content: "K" counter(key, decimal-leading-zero); inset: 10px 12px auto auto;
-    background: none; color: var(--muted); font: 11px var(--mono);
-    opacity: .72; transform: none;
+  .controls-content .quantum-control, .quantum-control .quantum-start { border-radius: 7px; }
+  /* The touch key bank is mounted on the same brushed steel bay as power. */
+  .control-grid {
+    gap: clamp(6px, .55vw, 9px);
+    padding: 9px clamp(9px, .8vw, 11px) 10px;
+    border: 1px solid #0d0e0b; border-top-color: #4b493f; border-left-color: #333329;
+    border-right-color: #12130f; border-bottom-color: #0a0b08; border-radius: 8px;
+    background: var(--steel-panel); box-shadow: var(--steel-panel-edge);
   }
-  .control-grid .control-card:has(.control-accessory)::before { right: max(39%, 58px); }
+  .control-grid .control-card { transition: var(--key-return); }
+  /* Raised anti-slip ribs moulded into the lower-right corner of each keycap. */
+  .control-grid .control-card::before,
+  .control-grid .control-card.is-active::before,
+  .control-grid .control-card.is-busy::before {
+    content: ""; display: block; position: absolute; z-index: 0; pointer-events: none;
+    inset: auto clamp(10px, 1vw, 15px) clamp(9px, 1vh, 14px) auto;
+    width: clamp(28px, 2.4vw, 38px); height: clamp(12px, 1.8vh, 18px);
+    opacity: .78; transform: none; transition: none; border-radius: 2px;
+    background: repeating-linear-gradient(0deg,
+      #0b0d0a 0 2px, #777767 2px 3px, #393c31 3px 4px, transparent 4px 6px);
+    filter: drop-shadow(0 1px 0 #ffffff1a);
+  }
+  .control-grid .control-card:has(.control-accessory)::before { right: calc(35% + clamp(10px, .8vw, 14px)); }
+  /* Wide green pilot window, matching the power switches. */
   .control-grid .control-card::after {
-    inset: 12px auto auto var(--pad); width: 25px; height: 4px;
-    background: #12130f; box-shadow: 0 1px #ffffff26; border-radius: 1px;
+    inset: 10px auto auto var(--pad);
+    width: clamp(40px, 3.1vw, 48px); height: clamp(6px, .85vh, 8px);
+    border: 1px solid #07100b; border-radius: 2px; opacity: .9;
+    background: radial-gradient(ellipse at 50% 28%, #f4fff1 0%, #86ffa8 31%, #28c66a 67%, #11823e 100%);
+    box-shadow:
+      inset 0 1px 1px #ffffffb8, 0 0 5px #77ffa3,
+      0 0 12px #42f17aad, 0 0 22px #42f17a59;
+    filter: brightness(.16) saturate(.5);
+    transition: filter .3s ease-out, opacity .24s ease-out;
   }
   .control-grid .control-card.is-active {
-    background: linear-gradient(#62421e,#362b1b);
-    border-color: #c68036; color: #ffca78;
+    border-color: #332615; border-top-color: #b59967; border-left-color: #806b49;
+    border-right-color: #33291b; border-bottom-color: #181108; color: #ffe4b3;
+    box-shadow:
+      inset 0 2px 1px #ffffff38, inset 1px 0 1px #ffffff16,
+      inset -2px 0 2px #0009, inset 0 -5px 3px #000a, inset 0 0 17px #ffb54a1a,
+      0 4px 0 #100c07, 0 5px 0 #49402f, 0 8px 9px #000b, 0 0 15px #ffad3c2b;
   }
   .control-grid .control-card.is-active::after {
-    background: #ffc14b; box-shadow: 0 0 8px #ff9d27;
+    opacity: 1; filter: brightness(1);
+    animation: drake-pilot-wake .72s ease-out both;
   }
-  .control-grid .control-card.is-busy { color: var(--green); border-color: var(--green); }
-  .control-grid .control-card .control-accessory { background: #0002; border-color: #11120f; }
-  .control-grid .control-card:active {
-    transform: translateY(2px); box-shadow: inset 0 2px 6px #0009;
+  .control-grid .control-card.is-active .control-icon {
+    color: #ffd08c; filter: drop-shadow(0 0 4px #ff9d274d);
   }
-  .controls-content .quantum-control:not(.is-traveling) { background-color: #24251f; }
+  .control-grid .control-card.is-busy {
+    color: var(--green); border-color: #344b27; border-top-color: #a4c978; border-bottom-color: #10200d;
+    box-shadow:
+      inset 0 2px #d8ffd63d, inset -2px 0 2px #0009, inset 0 -5px 3px #000a,
+      0 4px 0 #0a1107, 0 5px 0 #384b2f, 0 8px 9px #000b, 0 0 14px #b0d97645;
+  }
+  .control-grid .control-card.is-busy::after {
+    opacity: 1; filter: brightness(1); animation: none;
+    box-shadow:
+      inset 0 1px 1px #ffffffb8, 0 0 5px #77ffa3,
+      0 0 12px #42f17aad, 0 0 22px #42f17a59;
+  }
+  .control-grid .control-card .control-accessory {
+    width: calc(35% - 6px); min-width: 48px; margin: 5px 5px 5px 0;
+    border: 1px solid #11120e; border-top-color: #777867; border-left-color: #595b4d;
+    border-right-color: #1c1e18; border-bottom-color: #0b0c09; border-radius: 5px;
+    color: #c5bea5;
+    background:
+      radial-gradient(ellipse 84% 44% at 50% 0%, #ffffff20, transparent 68%),
+      repeating-linear-gradient(105deg, #ffffff04 0 1px, transparent 1px 4px),
+      linear-gradient(156deg, #484a3e 0%, #36382e 42%, #272920 73%, #1b1d17 100%);
+    box-shadow:
+      inset 0 2px 1px #ffffff36, inset 1px 0 1px #ffffff12,
+      inset -1px 0 2px #0008, inset 0 -4px 3px #000a,
+      0 3px 0 #090a08, 0 4px 0 #313329, 0 6px 6px #000a;
+    transition: var(--key-return);
+    -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none;
+  }
+  .control-grid .control-card .control-accessory::before {
+    display: block; left: 50%; top: 7px; width: 21px; height: 4px;
+    transform: translateX(-50%); clip-path: none; border: 1px solid #07100b; border-radius: 1.5px;
+    opacity: .9; filter: brightness(.16) saturate(.5);
+    background: radial-gradient(ellipse at 50% 28%, #f4fff1 0%, #86ffa8 31%, #28c66a 67%, #11823e 100%);
+    box-shadow:
+      inset 0 1px 1px #ffffffb8, 0 0 5px #77ffa3,
+      0 0 11px #42f17a99, 0 0 18px #42f17a44;
+    transition: filter .3s ease-out, opacity .24s ease-out;
+  }
+  /* Matching milled grip ribs in the lower half of each secondary key. */
+  .control-grid .control-card .control-accessory::after {
+    content: ""; display: block; position: absolute; z-index: 1; pointer-events: none;
+    left: 50%; bottom: clamp(8px, 1.25vh, 13px); transform: translateX(-50%);
+    width: clamp(24px, 2vw, 31px); height: clamp(10px, 1.55vh, 15px);
+    border-radius: 2px; opacity: .78;
+    background: repeating-linear-gradient(0deg,
+      #0b0d0a 0 2px, #777767 2px 3px, #393c31 3px 4px, transparent 4px 6px);
+    filter: drop-shadow(0 1px 0 #ffffff1a);
+  }
+  .control-grid .control-card .control-accessory span {
+    color: inherit; font: 700 clamp(12px, .98vw, 15px)/1.25 "PingFang SC", "Microsoft YaHei", sans-serif;
+    letter-spacing: .06em; white-space: nowrap;
+  }
+  .control-grid .control-card .control-accessory:is(.is-locked,.is-on) {
+    color: #ffe4b3; border-color: #302414; border-top-color: #ac9160;
+    border-left-color: #7f6845; border-right-color: #2f2618; border-bottom-color: #171007;
+    box-shadow:
+      inset 0 2px 1px #ffffff34, inset 1px 0 1px #ffffff12,
+      inset -1px 0 2px #0008, inset 0 -4px 3px #000a, inset 0 0 12px #ffb23e1c,
+      0 3px 0 #110c07, 0 4px 0 #423829, 0 6px 6px #000a, 0 0 10px #ffad382b;
+  }
+  .control-grid .control-card .control-accessory:is(.is-locked,.is-on)::before {
+    opacity: 1; filter: brightness(1);
+    animation: drake-pilot-wake .72s ease-out both;
+  }
+  /* Press travels fast and sinks the lip. Releasing uses the spring in --key-return. */
+  .control-grid button.control-card:active,
+  .control-grid .control-card:has(.control-card-main:active) {
+    transform: translateY(4px) scale(.988); filter: brightness(.9) saturate(.9);
+    box-shadow:
+      inset 0 3px 6px #000c, inset 0 -1px #ffffff14,
+      0 1px 0 #090a08, 0 3px 4px #000b;
+    transition-duration: .055s; transition-timing-function: ease-out;
+  }
+  .control-grid .control-card .control-accessory:active {
+    transform: translateY(3px) scale(.99); filter: brightness(.88) saturate(.9);
+    box-shadow:
+      inset 0 3px 5px #000c, inset 0 -1px #ffffff1c,
+      0 1px 0 #090a08, 0 2px 3px #000a;
+    transition-duration: .055s; transition-timing-function: ease-out;
+  }
   .orbit-art #limb stop { stop-color: #cc8937; }
   .quantum-control .orbit-art { color: var(--cyan); }
   .quantum-control.is-off .orbit-art { opacity: .55; }
@@ -186,6 +491,120 @@ html[data-theme="drake"] {
   .quantum-idle-label::after {
     content: "QD  /  MASTER DRIVE"; display: block; margin-top: .6em;
     font: bold 10px var(--mono); letter-spacing: .14em; color: var(--cyan);
+  }
+  .controls-content .quantum-control.is-off:active {
+    transform: translateY(4px) scale(.99); filter: brightness(.9) saturate(.9);
+    box-shadow:
+      inset 0 3px 6px #000c, inset 0 -1px #ffffff14,
+      0 1px 0 #090a08, 0 3px 4px #000b;
+    transition-duration: .055s; transition-timing-function: ease-out;
+  }
+  .quantum-control:is(.is-ready,.is-traveling) .quantum-start {
+    color: #072416; border: 1px solid #0b3c24;
+    background: linear-gradient(180deg, #c7ffd5 0%, #74e99e 43%, #35c779 100%);
+    box-shadow:
+      inset 0 2px #ffffffb8, inset 0 -4px #147b41,
+      0 3px 0 #0d3e24, 0 5px 7px #0009, 0 0 15px #62f9a05c;
+    font-family: var(--mono); font-weight: 700; text-shadow: 0 1px #d6ffe0;
+  }
+  #quantum-control.is-traveling .quantum-start {
+    color: #321c07; border-color: #704317;
+    background: linear-gradient(180deg, #ffe0a2 0%, #ffb058 48%, #de7d2e 100%);
+    box-shadow:
+      inset 0 2px #fff3cfb8, inset 0 -4px #974313,
+      0 3px 0 #592d10, 0 5px 7px #0009, 0 0 15px #ffac4852;
+    text-shadow: 0 1px #ffe8c2;
+  }
+  .controls-content .quantum-control:is(.is-ready,.is-traveling) .quantum-start:not(:disabled):active {
+    transform: translateY(calc(-50% + 2px)); filter: brightness(.93);
+    box-shadow:
+      inset 0 3px 5px #003a1f80, inset 0 -1px #ffffff66,
+      0 1px 0 #0b3c24, 0 2px 4px #000a;
+    transition-duration: .055s; transition-timing-function: ease-out;
+  }
+  .quantum-control.is-ready .quantum-start {
+    transition: transform .28s cubic-bezier(.18,1.65,.38,1), box-shadow .22s ease-out,
+      filter .16s ease-out, background-color .24s ease, color .18s ease;
+  }
+  #quantum-control.is-traveling .quantum-start {
+    transition: left .48s cubic-bezier(.22,.72,.28,1), background-color .42s ease,
+      transform .28s cubic-bezier(.18,1.65,.38,1), box-shadow .22s ease-out, filter .16s ease-out;
+  }
+  .screen-toggle {
+    color: #d2c5a7; border: 1px solid #14150f; border-top-color: #777564; border-radius: 3px;
+    background:
+      radial-gradient(ellipse 80% 45% at 44% 0%, #ffffff19, transparent),
+      linear-gradient(160deg, #3e4036, #272922 68%, #1d1f19);
+    box-shadow:
+      inset 0 1px #ffffff2b, inset 0 -3px 3px #0008,
+      0 2px 0 #0c0d0a, 0 3px 4px #0009;
+    transition: var(--key-return);
+    -webkit-tap-highlight-color: transparent; user-select: none;
+  }
+  .screen-toggle:active {
+    transform: translateY(3px) scale(.97); filter: brightness(.9);
+    color: #d2c5a7; border-color: #14150f; border-top-color: #777564;
+    box-shadow: inset 0 2px 4px #000b, inset 0 -1px #ffffff14, 0 1px 0 #090a08, 0 2px 3px #000a;
+    transition-duration: .055s; transition-timing-function: ease-out;
+  }
+  .footer-actions button {
+    padding: 5px 11px; color: #c9c2ac; border: 1px solid #14150f; border-top-color: #696958;
+    border-radius: 3px;
+    background:
+      radial-gradient(ellipse 85% 50% at 50% 0%, #ffffff14, transparent),
+      linear-gradient(160deg, #3d3f36, #262820 68%, #1d1f19);
+    box-shadow:
+      inset 0 1px #ffffff2b, inset 0 -2px 2px #0008,
+      0 2px 0 #0c0d0a, 0 3px 4px #0008;
+    transition: var(--key-return);
+    -webkit-tap-highlight-color: transparent; user-select: none;
+  }
+  .footer-actions button:active {
+    transform: translateY(2px) scale(.98); filter: brightness(.9);
+    color: #c9c2ac; border-color: #14150f; border-top-color: #696958;
+    box-shadow: inset 0 2px 4px #000b, inset 0 -1px #ffffff14, 0 1px 0 #090a08, 0 2px 3px #000a;
+    transition-duration: .055s; transition-timing-function: ease-out;
+  }
+  .view-switch {
+    gap: 3px; padding: 3px; border: 1px solid #090a08; border-radius: 4px;
+    background: #151610;
+    box-shadow: inset 0 2px 4px #000b, 0 1px #ffffff18;
+  }
+  .view-switch button {
+    height: 30px; border: 1px solid transparent; border-radius: 2px;
+    color: #aaa58f; text-shadow: 0 1px #000b;
+    transition: transform .22s cubic-bezier(.18,1.65,.38,1), color .16s, background .16s, box-shadow .14s, border-color .16s;
+    -webkit-tap-highlight-color: transparent; user-select: none;
+  }
+  .view-switch button.is-active {
+    color: #ffd38c; border-color: #67583e; border-top-color: #b29969;
+    background: linear-gradient(175deg, #514534, #312b21 72%, #25221b);
+    box-shadow:
+      inset 0 1px #fff0d233, inset 0 -2px 3px #0008,
+      0 2px 0 #0c0b08, 0 3px 4px #0009, 0 0 9px #ffac4229;
+    text-shadow: 0 1px #321d08;
+  }
+  .view-switch button.is-active::after {
+    background: radial-gradient(ellipse, #ffe2a0, #ffac48 65%, #dc7725);
+    box-shadow: 0 0 5px #ffb03c, 0 0 10px #ff9d2752;
+  }
+  .view-switch button:active {
+    transform: translateY(1.5px); filter: brightness(.9);
+    transition-duration: .05s; transition-timing-function: ease-out;
+  }
+  #theme-picker button {
+    border: 1px solid transparent; border-radius: 2px;
+    transition: background .14s, border-color .14s, box-shadow .14s, transform .22s cubic-bezier(.18,1.65,.38,1);
+    -webkit-tap-highlight-color: transparent; user-select: none;
+  }
+  #theme-picker button[aria-pressed=true] {
+    border-color: #65553d; border-top-color: #9d7c51;
+    background: linear-gradient(170deg, #4d402f, #2b2821);
+    box-shadow: inset 0 1px #ffe4b62e, inset 0 -2px 3px #0007, 0 2px 3px #0008;
+  }
+  #theme-picker button:active {
+    transform: translateY(1.5px); filter: brightness(.9);
+    transition-duration: .05s; transition-timing-function: ease-out;
   }
   .status-footer::before { content: ""; width: 46px; height: 9px; background: var(--hazard); }
   @media (max-height: 740px), (max-width: 1000px) {

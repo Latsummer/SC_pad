@@ -64,23 +64,51 @@ html[data-theme="origin"] {
   .module .module-head h2 { font-weight: 500; letter-spacing: 0; }
   .flight-metric-speed b { font-weight: 350; letter-spacing: -.05em; color: white; }
   .shield-stage { background: radial-gradient(closest-side,#83dcff20,transparent); }
-  .shield-visual::before { opacity: .8; }
+  .shield-visual::before {
+    mask:
+      radial-gradient(closest-side, transparent 95%, black 95.5% 98%, transparent 98.5%),
+      repeating-conic-gradient(transparent 0 12deg, black 14deg 76deg, transparent 78deg 90deg);
+    mask-composite: intersect;
+    opacity: .8;
+  }
   .fuel-label b { font-weight: 500; }
+  #shield-canvas { filter: drop-shadow(0 0 8px #64eeff38); }
+  .hull-meter { height: 3px; }
+  .power-secondary .power-mini { font-size: clamp(10px,.85vw,14px); gap: 3px; letter-spacing: 0; }
+  .power-secondary .power-mini::before {
+    width: clamp(6px,.55vw,10px); height: auto; aspect-ratio: 1;
+    background: radial-gradient(circle at 32% 23%,white,#bdeaff55 24%,#0a203e 70%);
+    box-shadow: inset 0 0 0 1px #cbf5ff48;
+  }
+  .power-secondary .power-mini.is-on::before {
+    background: radial-gradient(circle at 42% 36%,white,#78faff 40%,#297ca9);
+    box-shadow: 0 0 8px #66faff;
+  }
+  .annunciator-grid { gap: clamp(4px,.55vw,11px); }
   .annunciator-grid .annunciator {
-    border-radius: 14px;
-    background: radial-gradient(ellipse at top,var(--spill,#b7e8ff1c),transparent 90%),
-                linear-gradient(155deg,#d7f1ff1c,#07163340);
-    -webkit-backdrop-filter: blur(10px) saturate(1.22);
-    backdrop-filter: blur(10px) saturate(1.22);
-    box-shadow: var(--edge);
+    --light: 1; opacity: 1; height: min(86%, 102px); overflow: hidden;
+    border-radius: clamp(10px, 1.2vw, 24px); gap: clamp(4px,.9vh,12px);
+    color: #f0faff; border: 1px solid #cbeaff50;
+    background: linear-gradient(155deg,#d7f1ff24,#07163340);
+    box-shadow: var(--edge); isolation: isolate;
   }
-  .annunciator-grid .annunciator.flashing {
-    background: linear-gradient(155deg,#d7f1ff1c,#07163340);
-  }
+  .annunciator-grid .annunciator.off { --light: 0; color: #91a8c3; }
+  .annunciator-grid .annunciator.flashing { --light: var(--signal,1); }
+  .annunciator.nominal { --lamp: #83f6ff; }
   .annunciator .origin-lens { opacity: .8; z-index: 0; }
-  .annunciator::before { position: relative; z-index: 1; }
-  .annunciator:not(.minor,.major,.flashing) { border: 1px solid #f0fbff15; }
-  .annunciator.nominal { --lamp: var(--cyan); }
+  .annunciator-grid .annunciator::before {
+    position: relative; z-index: 1; width: 48%; height: clamp(3px,.46vh,6px);
+    opacity: 1; border-radius: 10px;
+    --core: color-mix(in srgb, var(--lamp) calc(var(--light)*100%), #10243c);
+    background: linear-gradient(90deg,var(--core),color-mix(in srgb,white calc(var(--light)*86%),var(--core)),var(--core));
+    box-shadow: 0 0 6px var(--core),0 2px 12px var(--core),inset 0 1px #ffffff52;
+  }
+  .annunciator-grid .annunciator::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit;
+    background: radial-gradient(ellipse at 50% 30%,color-mix(in srgb,var(--lamp) 58%,transparent),transparent 82%);
+    box-shadow: inset 0 -2px 4px var(--lamp),inset 0 0 16px color-mix(in srgb,var(--lamp) 35%,transparent);
+    opacity: var(--light); pointer-events: none;
+  }
 
   /* Static glass at rest. Only a press compresses the lens. */
   .control-grid .control-card, .power-primary .power-toggle, .controls-content .quantum-control {
@@ -106,17 +134,17 @@ html[data-theme="origin"] {
   }
   .control-grid .control-card::before, .power-primary .power-toggle::before {
     inset: 0; border-radius: inherit;
-    background: radial-gradient(ellipse at 20% 100%,#7bf3f473,transparent 74%),
-                linear-gradient(145deg,#ffffffaf,#c2e1ff76);
+    background: radial-gradient(ellipse 85% 78% at 40% 115%,#56f4ffbc,transparent),
+                linear-gradient(145deg,#6dddfa55,#207acd33 65%,#8dedff52);
     transform: scale(.86); transform-origin: center; transition: opacity .16s, transform .3s;
   }
   .control-grid .control-card.is-active, .power-primary .power-toggle.is-on {
-    color: #03233b; border-color: #ffffff8c;
-    box-shadow: var(--edge), 0 0 20px #8eeeff22;
+    color: #efffff; border-color: #93faff; text-shadow: 0 1px 4px #063457;
+    box-shadow: var(--edge), 0 0 18px #52daff40;
   }
   .control-grid .control-card.is-active::before, .power-primary .power-toggle.is-on::before {
     opacity: 1; transform: scale(1);
-    box-shadow: inset 0 2px 3px #fff9, inset 0 -4px 12px #ffffff45;
+    box-shadow: inset 0 2px 3px #fff9, inset 0 -3px 8px #8bffffaa, inset 0 0 24px #64ddff45;
   }
   .control-grid .control-card.is-busy { border-color: var(--green); }
   .power-primary .power-toggle { border-radius: 100px; padding: 0 6px; background-color: #07193333; }
@@ -135,11 +163,14 @@ html[data-theme="origin"] {
     color: inherit; border-left: 1px solid #ffffff38; background: #07132b16;
     font-weight: 500;
   }
-  .control-grid .control-card.is-active .control-accessory { border-color: #09284328; background: #152b4e91; color: white; }
-  .control-grid .control-card .control-accessory:is(.is-on,.is-locked) { background: #fff9; color: #0d425f; }
+  .control-grid .control-card .control-accessory span {
+    font-size: clamp(12px, .98vw, 15px); line-height: 1.25; letter-spacing: 0;
+  }
+  .control-grid .control-card.is-active .control-accessory { border-color: #b6faff52; background: #071a38aa; color: white; }
+  .control-grid .control-card .control-accessory:is(.is-on,.is-locked) { background: #3488bb66; color: white; box-shadow: inset 0 -3px 12px #82fcff99; }
   .control-grid .control-card:active, .power-primary .power-toggle:active,
   .controls-content .quantum-control:active {
-    transform: scale(.96); transition-duration: .07s;
+    transform: scale(.968); box-shadow: var(--edge), inset 0 0 32px #9eeaff63; transition-duration: .07s;
   }
   .controls-content .quantum-control {
     background: var(--glint), radial-gradient(ellipse at 90% 100%,#94ecfd75,transparent 65%),#17376552;

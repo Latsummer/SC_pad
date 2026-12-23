@@ -41,6 +41,9 @@ body {
   box-shadow: none;
   border-radius: 0;
 }
+@media (min-width: 911px) {
+  html[data-view="ship"] .console { width: 100%; height: 100dvh; }
+}
 .topbar { padding: 0 3px; gap: 12px; border-bottom: 1px solid var(--line); }
 .brand { gap: var(--pad); }
 .brand-mark { width: 78px; height: auto; background: none; box-shadow: none; }
@@ -450,7 +453,10 @@ button.control-card, .control-card-main {
 }
 .control-grid .control-accessory::before { display: none; }
 .control-grid .control-accessory:is(.is-locked,.is-on) { color: var(--amber); }
-.control-accessory span { font-weight: 500; letter-spacing: 0; }
+.control-accessory span {
+  font-size: clamp(12px, .98vw, 15px); font-weight: 500;
+  line-height: 1.25; letter-spacing: 0; white-space: nowrap;
+}
 @media (hover:hover) {
   .control-grid .control-card:hover, .power-toggle:hover, .quantum-control:hover { border-color: var(--cyan); filter: brightness(1.13); }
   .control-grid .control-card .control-accessory:hover { background: #ffffff0d; }
@@ -571,3 +577,112 @@ button.brand-mark:active { transform: scale(.94); }
 #theme-picker img { width: 48px; height: 26px; object-fit: contain; filter: brightness(0) invert(1); }
 #theme-picker button[aria-pressed="true"] { background: #c6e7ff22; }
 #theme-picker button[aria-pressed="true"]::after { content: "✓"; color: var(--cyan); margin-left: auto; }
+
+/* RSI flight deck. Keep the shared layout independent of the panel finish. */
+html[data-theme="rsi-mk2"] {
+  --alloy: inset 0 1px #98b8db55, inset 1px 0 #92b1cf20, inset 0 -3px #040911,
+    inset 0 -4px #819fc525, 0 2px 4px #0008;
+  .control-grid .control-card, .power-primary .power-toggle {
+    background: linear-gradient(155deg,#1d2c40,#101c2d 50%,#0a1321);
+    border: 1px solid #344760; border-radius: 6px; box-shadow: var(--alloy);
+    color: #dce8fa;
+  }
+  .control-grid .control-card::before {
+    background: linear-gradient(90deg,#ff962943,transparent 52%);
+  }
+  .power-primary .power-toggle::before {
+    background: linear-gradient(0deg,#ff96293d,transparent 60%);
+  }
+  /* Let the original directional light sweeps run after the press. */
+  .control-grid .control-card.is-active::after, .power-primary .power-toggle.is-on::after {
+    transition: background-color .28s ease-out, box-shadow .5s ease-out;
+  }
+  .control-grid .control-card::after {
+    inset: 18% auto 18% 5px; width: clamp(3px,.3vw,6px);
+    background: #496586; box-shadow: 0 0 0 2px #030a16, inset 1px 0 #ffffff29;
+  }
+  .control-grid .control-card.is-active::after {
+    background: #fff4c9;
+    box-shadow: 0 0 0 2px #422a18, 0 0 5px #ffb740, 4px 0 16px #ff901588, 10px 0 38px #ff8f2b44;
+  }
+  .control-grid .control-card.is-active, .power-primary .power-toggle.is-on {
+    color: #ffda9f; border-color: #aa7844;
+  }
+  .control-grid .control-card.is-busy { color: var(--green); border-color: currentColor; }
+  .control-grid .control-card .control-accessory {
+    background: #03091336; border-left: 1px solid #6382a43b; color: #acc3df;
+  }
+  .control-grid .control-card .control-accessory:is(.is-on,.is-locked) {
+    color: #ffda9f; box-shadow: inset 0 -3px var(--amber),inset 0 -18px 28px #ff992324;
+  }
+  .control-grid .control-icon svg { width: clamp(22px,3.2vh,35px); height: clamp(22px,3.2vh,35px); }
+  .control-grid .control-copy b { font-size: clamp(14px,1.3vw,21px); }
+  .power-secondary .power-mini { font-size: clamp(10px,.85vw,14px); gap: 3px; }
+  .power-mini::before { width: clamp(6px,.55vw,10px); height: 5px; border-radius: 1px; }
+  .power-mini.is-on::before { box-shadow: 0 0 6px var(--green); }
+
+  /* Two rows of recessed light guides on a single dark annunciator panel. */
+  .annunciator-grid {
+    gap: 1px; margin: 10px var(--pad) 12px; padding: 1px;
+    background: #263548; border-radius: 7px; overflow: hidden;
+    box-shadow: 0 1px #ffffff13, 0 -1px #111e2d;
+  }
+  .annunciator-grid .annunciator {
+    --light: 1;
+    height: 100%; opacity: 1; overflow: hidden; isolation: isolate;
+    gap: clamp(6px,1vh,13px); border: 0; border-radius: 0;
+    background: linear-gradient(#101d2d,#0a131f);
+    color: color-mix(in srgb,var(--lamp) 46%,white);
+    font-weight: 600; letter-spacing: .07em; transition: none; box-shadow: none;
+  }
+  .annunciator-grid .annunciator.off { --light: 0; color: #8499b1; }
+  .annunciator-grid .annunciator.flashing { --light: var(--signal,1); }
+  .annunciator-grid .annunciator.nominal { --lamp: #8cbfff; }
+  .annunciator-grid .annunciator.minor { --lamp: #ffae38; }
+  .annunciator-grid .annunciator.major { --lamp: #ff4352; }
+  .annunciator-grid .annunciator::before {
+    position: relative; z-index: 2; width: 57%; height: clamp(4px,.6vh,7px);
+    opacity: 1; border-radius: 2px;
+    background: color-mix(in srgb, var(--lamp) calc(var(--light) * 100%), #040b13);
+    box-shadow: 0 0 0 2px #030a12, 0 2px 1px 1px #ffffff24,
+      inset 0 1px #ffffff35, inset 0 -1px #0003;
+  }
+  .annunciator-grid .annunciator::after {
+    content: ""; position: absolute; inset: 0; opacity: var(--light); pointer-events: none;
+    background: radial-gradient(ellipse 76% 60% at 50% 35%,
+      color-mix(in srgb,var(--lamp) 32%,transparent),transparent 95%);
+  }
+  .annunciator-grid .annunciator.nominal::after { opacity: .48; }
+  .shield-stage {
+    background: radial-gradient(ellipse,#3068b71f,transparent 70%),
+      linear-gradient(#80b6ff09 1px,transparent 1px) center / 32px 32px,
+      linear-gradient(90deg,#80b6ff09 1px,transparent 1px) center / 32px 32px;
+  }
+  .shield-visual::before {
+    mask:
+      radial-gradient(closest-side, transparent 95%, black 95.5% 98%, transparent 98.5%),
+      repeating-conic-gradient(transparent 0 12deg, black 14deg 76deg, transparent 78deg 90deg);
+    mask-composite: intersect;
+    background: repeating-conic-gradient(#b0cfff 0 .45deg,transparent .45deg 15deg),
+      repeating-conic-gradient(#779adb99 0 .28deg,transparent .28deg 3deg);
+  }
+  .flight-metric b { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .flight-metric-speed b { font-size: clamp(29px,min(3.3vw,5vh),56px); color: #a9caff; }
+  .hull-meter i { mask-image: repeating-linear-gradient(90deg, black 0 4.2%, transparent 4.2% 5%); }
+  .flight-metric + .flight-metric { border-top: 1px solid #7da5da24; }
+  @media (max-height: 680px), (max-width: 910px) {
+    .annunciator-grid { margin: 5px 7px 7px; }
+    .flight-metric + .flight-metric { border-top: none; }
+    .flight-metric b { font-family: var(--num); }
+    .power-secondary .power-mini { letter-spacing: 0; gap: 2px; }
+  }
+}
+.flight-tape { display: none; }
+@media (min-width: 1000px) and (min-height: 820px) {
+  html[data-theme="rsi-mk2"] .flight-grid { padding-bottom: 0; gap: 0; }
+  html[data-theme="rsi-mk2"] .flight-metric { gap: clamp(2px,.45vh,6px); }
+  html[data-theme="rsi-mk2"] .flight-tape {
+    display: block; width: 100%; max-width: 240px; height: clamp(18px,2.35vh,26px); flex-shrink: 0;
+    mask-image: linear-gradient(90deg, transparent, black 5% 95%, transparent);
+  }
+}

@@ -472,6 +472,8 @@ button:focus-visible {
   gap: 7px;
 }
 
+.annunciator-lamp { display: none; }
+
 .annunciator {
   min-width: 0;
   min-height: 0;
