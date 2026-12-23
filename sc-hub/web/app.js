@@ -1,21 +1,8 @@
+import * as presentation from './ship-presentation.js';
 import * as THREE from './vendor/three.module.min.js';
 
-// The preview override only changes presentation. Vehicle data stays authoritative.
-const displayOptions = new URLSearchParams(location.search);
-const previewTheme = displayOptions.get('theme');
-const themeTrigger = document.querySelector('.brand-mark');
-const themePicker = document.querySelector('#theme-picker');
-const demo = displayOptions.get('demo') === '1';
-let shipClass = '';
-let usePreview = true;
 let shipIdentityKnown = false;
 let hasActorOccupancy = false;
-
-function matchedTheme(vehicle) {
-  if (demo || (usePreview && ['origin', 'rsi-mk2'].includes(previewTheme))) return shipTheme.initial;
-  return /^(?:orig(?:in)?(?:$|[ _-]|jumpworks)|起源)/i.test(vehicle?.manufacturer?.trim()) ||
-    /^orig(?:in)?_/i.test(vehicle?.class_name) ? 'origin' : 'rsi-mk2';
-}
 
 function vehicleHasIdentity(vehicle) {
   return Boolean(
@@ -23,87 +10,6 @@ function vehicleHasIdentity(vehicle) {
     vehicle?.manufacturer?.trim?.()
   );
 }
-
-function toggleThemePicker(open) {
-  themePicker.hidden = !open;
-  themeTrigger.setAttribute('aria-expanded', String(open));
-}
-themeTrigger.addEventListener('click', () => toggleThemePicker(themePicker.hidden));
-themePicker.addEventListener('click', event => {
-  const button = event.target.closest('[data-ship-theme]');
-  if (!button) return;
-  const theme = button.dataset.shipTheme;
-  if (!shipTheme.save({ theme, shipClass })) showTelemetryFeedback('浏览器无法保存主题，仅本次生效');
-  applyShipTheme(theme);
-  if (document.documentElement.dataset.view === 'ship' && !reduceMotion) {
-    if (theme === 'origin') void playOriginReveal();
-    else void playManufacturerReveal();
-  }
-  toggleThemePicker(false);
-  themeTrigger.focus({ preventScroll: true });
-});
-document.addEventListener('pointerdown', event => {
-  if (!themePicker.hidden && !themePicker.contains(event.target) && !themeTrigger.contains(event.target)) {
-    toggleThemePicker(false);
-  }
-});
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !themePicker.hidden) {
-    toggleThemePicker(false);
-    themeTrigger.focus();
-  }
-});
-
-function syncShipTheme(vehicle, previousOccupancy) {
-  const boarded = previousOccupancy !== walkState.occupancy;
-  const current = vehicle?.class_name || '';
-  const trackedClass = shipTheme.saved?.shipClass || shipClass;
-  const changedShip = Boolean(current && trackedClass && current !== trackedClass);
-  if (boarded || changedShip) {
-    shipTheme.save(null);
-    usePreview = false;
-    toggleThemePicker(false);
-  }
-  if (current) shipClass = current;
-  if (!vehicle || !shipIdentityKnown) {
-    const resetTheme = shipTheme.saved?.theme;
-    if (boarded && resetTheme && resetTheme !== document.documentElement.dataset.theme) {
-      applyShipTheme(resetTheme);
-    }
-    return;
-  }
-  const automaticTheme = matchedTheme(vehicle);
-  const manual = Boolean(shipTheme.saved?.manual);
-  const theme = manual ? shipTheme.saved.theme : automaticTheme;
-  if (!manual && (
-    shipTheme.saved?.theme !== automaticTheme ||
-    shipTheme.saved?.manual ||
-    shipTheme.saved?.shipClass !== current
-  )) {
-    shipTheme.remember(automaticTheme, current);
-  }
-  if (theme !== document.documentElement.dataset.theme) applyShipTheme(theme);
-}
-
-function applyShipTheme(theme) {
-  const root = document.documentElement;
-  themePicker.querySelectorAll('button').forEach(button => {
-    button.setAttribute('aria-pressed', String(button.dataset.shipTheme === theme));
-  });
-  if (theme === 'origin' && root.classList.contains('is-manufacturer-revealing')) {
-    cancelManufacturerReveal();
-  }
-  if (theme !== 'origin') cancelOriginReveal();
-  root.dataset.theme = theme;
-  if (theme === 'origin') {
-    import('./origin-glass.js?v=origin-glass-4').then(module => module.refreshGlass()).catch(console.warn);
-  }
-  shieldSegments.forEach(segment => { segment.ratio = null; });
-  renderHealth();
-  renderTopbar();
-}
-
-const mk2 = true;
 
 const ALERT_DEFINITIONS = [
   { key: 'power', name: '电源' },
@@ -324,13 +230,7 @@ function superellipsePoint(angleDegrees, radius) {
 
 function shieldColor(ratio) {
   const value = Math.max(0, Math.min(1, ratio));
-  if (mk2) return value < 0.3 ? "#ff7980" : value < 0.6 ? "#ffb275" : "#e1e7ff";
-  const hue = value >= 0.58
-    ? 46 + (value - 0.58) / 0.42 * 90
-    : 46 * value / 0.58;
-  const saturation = 82 + (1 - value) * 10;
-  const lightness = 61 - (1 - value) * 4;
-  return `hsl(${hue.toFixed(1)}, ${saturation.toFixed(1)}%, ${lightness.toFixed(1)}%)`;
+  return value < 0.3 ? "#ff7980" : value < 0.6 ? "#ffb275" : "#e1e7ff";
 }
 
 function shieldGlassState(ratio) {
@@ -341,11 +241,7 @@ function shieldGlassState(ratio) {
 
   if (value >= 0.6) {
     const mix = (1 - value) / 0.4;
-    color = [
-      1,
-      1 - (1 - yellow[1]) * mix,
-      1 - (1 - yellow[2]) * mix,
-    ];
+    color = presentation.current().shield.map((channel, i) => channel + (yellow[i] - channel) * mix);
   } else {
     const mix = value / 0.6;
     color = red.map((channel, index) => (
@@ -353,11 +249,6 @@ function shieldGlassState(ratio) {
     ));
   }
 
-  if (mk2 && value >= 0.6) {
-    const healthy = document.documentElement.dataset.theme === 'origin'
-      ? [0.5, 0.96, 1] : [0.39, 0.55, 1];
-    color = healthy.map((channel, i) => channel + (yellow[i] - channel) * ((1 - value) / 0.4));
-  }
   const damage = 1 - value;
   const visibility = Math.pow(damage, 1.15);
   return {
@@ -820,7 +711,7 @@ function createDirectionTitle(title) {
   return createCanvasLabelMesh({
     text: title,
     font: '600 72px "Noto Sans SC", sans-serif',
-    drawColor: mk2 ? '#a7b6d8' : '#aaa394',
+    drawColor: '#a7b6d8',
     planeWidth: 0.86,
     planeHeight: 0.23,
     canvasWidth: 384,
@@ -832,12 +723,12 @@ function createDirectionTitle(title) {
 function createDirectionValue(value) {
   return createCanvasLabelMesh({
     text: value,
-    font: mk2 ? '500 135px Arial, sans-serif' : '700 150px "IBM Plex Mono", monospace',
+    font: '500 135px Arial, sans-serif',
     planeWidth: 1.25,
     planeHeight: 0.55,
     canvasWidth: 512,
     canvasHeight: 224,
-    glow: mk2 ? 0 : 24,
+    glow: 0,
     renderOrder: 11,
   });
 }
@@ -860,7 +751,7 @@ function createShieldHealthLabels() {
   const hullTitle = createCanvasLabelMesh({
     text: '船体',
     font: '600 72px "Noto Sans SC", sans-serif',
-    drawColor: mk2 ? '#a7b6d8' : '#aaa394',
+    drawColor: '#a7b6d8',
     planeWidth: 0.86,
     planeHeight: 0.23,
     canvasWidth: 384,
@@ -870,12 +761,12 @@ function createShieldHealthLabels() {
   hullTitle.position.set(0, 0.35, 0);
   const hullValue = createCanvasLabelMesh({
     text: '100%',
-    font: mk2 ? '600 207px Arial, sans-serif' : '700 210px "IBM Plex Mono", monospace',
+    font: '600 207px Arial, sans-serif',
     planeWidth: 1.62,
     planeHeight: 0.71,
     canvasWidth: 640,
     canvasHeight: 280,
-    glow: mk2 ? 0 : 30,
+    glow: 0,
     renderOrder: 11,
   });
   hullValue.position.set(0, 0.02, 0.002);
@@ -1367,7 +1258,7 @@ function initializePowerControls() {
     button.dataset.power = key;
     button.className = group === 'primary' ? 'power-toggle' : 'power-mini';
     button.innerHTML = `<span>${label}</span>`;
-    if (mk2 && powerGlyphs[key]) {
+    if (powerGlyphs[key]) {
       button.insertAdjacentHTML('afterbegin', `<svg aria-hidden="true"><use href="./assets/shared-icons.svg#${powerGlyphs[key]}" fill="currentColor" stroke="none"/></svg>`);
     }
     button.disabled = readonly;
@@ -1449,17 +1340,15 @@ function renderQuantum() {
   });
   card.classList.toggle('is-calibrating', calibrating);
   card.classList.toggle('is-calibrated', calibrationComplete);
-  if (mk2) {
-    const frame = card.querySelector('.drive-frame rect');
-    frame.style.strokeDashoffset = String(100 * (1 - calibrationProgress));
-    const phase = { spooling: '预热', spooled: '预热完成', cooling: '冷却', ready: '就绪', traveling: '跃迁中' };
-    const calibration = calibrationComplete ? '校准完成' : calibrating ? '校准中' : '等待校准';
-    const label = card.querySelector('.quantum-title .eyebrow');
-    const status = ['spooling', 'spooled', 'cooling'].includes(visualPhase)
-      ? phase[visualPhase] + ' · ' + calibration
-      : phase[visualPhase] || '量子模式';
-    if (label.textContent !== status) label.textContent = status;
-  }
+  const frame = card.querySelector('.drive-frame rect');
+  frame.style.strokeDashoffset = String(100 * (1 - calibrationProgress));
+  const phase = { spooling: '预热', spooled: '预热完成', cooling: '冷却', ready: '就绪', traveling: '跃迁中' };
+  const calibration = calibrationComplete ? '校准完成' : calibrating ? '校准中' : '等待校准';
+  const label = card.querySelector('.quantum-title .eyebrow');
+  const status = ['spooling', 'spooled', 'cooling'].includes(visualPhase)
+    ? phase[visualPhase] + ' · ' + calibration
+    : phase[visualPhase] || '量子模式';
+  if (label.textContent !== status) label.textContent = status;
   card.dataset.phase = visualPhase;
   card.dataset.calibration = calibrating
     ? 'calibrating'
@@ -1902,8 +1791,8 @@ function renderTopbar() {
     return;
   }
 
-  const origin = document.documentElement.dataset.theme === 'origin';
-  eyebrow.textContent = origin ? 'ORIGIN' : 'ROBERTS SPACE INDUSTRIES';
+  const theme = presentation.current();
+  eyebrow.textContent = theme.manufacturer;
   const cruiseMode =
     dashboardState.quantumThermalPhase !== 'off' ||
     (!liveTelemetry && dashboardState.controls.coupled && dashboardState.controls.cruise);
@@ -1914,12 +1803,12 @@ function renderTopbar() {
   title.textContent = '飞船控制台';
   subtitle.textContent = liveTelemetry
     ? String(dashboardState.telemetryVehicle?.name || '等待飞船数据').split(/\r?\n/)[0]
-    : shipTheme.initial === 'origin' ? '600i' : '宙斯 Mk II ES';
+    : presentation.demoShip;
   metricLabel.textContent = '主模式';
   masterMode.textContent = liveTelemetry
     ? String(dashboardState.telemetryVehicle?.master_mode?.mode || '—')
     : 'SCM';
-  document.title = origin ? 'SC Pad · Origin 飞船控制台' : 'SC Pad · RSI 飞船控制台';
+  document.title = `SC Pad · ${theme.name} 飞船控制台`;
 }
 
 function updateTopMetrics() {
@@ -2111,932 +2000,6 @@ function selectedView() {
   return walkState.manualView || automaticView;
 }
 
-// The drafting sequence is specific to RSI.
-const MANUFACTURER_REVEALS = {
-  rsi: { name: 'Roberts Space Industries', asset: './assets/rsi-logo-revealed.svg' },
-};
-
-let revealToken = 0;
-let revealAnimations = [];
-let revealTargets = [];
-let revealDraftFrame = null;
-let revealTimers = [];
-const REVEAL_TIME_SCALE = 0.8;
-
-const revealEasing = {
-  steady: (value) => value,
-  standard: (value) => 1 - Math.pow(1 - value, 3),
-  out: (value) => 1 - Math.pow(1 - value, 3),
-  in: (value) => value * value * value,
-};
-
-function revealProgress(time, delay, duration, easing) {
-  if (time <= delay) return 0;
-  if (time >= delay + duration) return 1;
-  return easing((time - delay) / duration);
-}
-
-function buildDraftCanvas(overlay) {
-  const canvas = overlay.querySelector('#draft-canvas');
-  const width = Math.max(1, overlay.clientWidth || window.innerWidth);
-  const height = Math.max(1, overlay.clientHeight || window.innerHeight);
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-  canvas.width = Math.round(width * dpr);
-  canvas.height = Math.round(height * dpr);
-  const ctx = canvas.getContext('2d');
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-  const edge = Math.min(width, height) < 760 ? 16 : 24;
-  const left = edge;
-  const right = width - edge;
-  const top = edge;
-  const bottom = height - edge;
-  const stageWidth = Math.min(width * 0.76, 1120);
-  const stageHeight = stageWidth * (112 / 192);
-  const stageLeft = (width - stageWidth) / 2;
-  const stageTop = (height - stageHeight) / 2;
-  const stageScale = stageWidth / 192;
-  const mapX = (x) => stageLeft + x * stageScale;
-  const mapY = (y) => stageTop + (y - 42) * stageScale;
-
-  const straight = [];
-  const addStraight = (axis, position, isNotation, delay, duration) =>
-    straight.push({ axis, position, isNotation, delay, duration });
-  addStraight('h', top, false, 0, 460);
-  addStraight('h', bottom, false, 70, 460);
-  addStraight('v', left, false, 140, 500);
-  addStraight('v', right, false, 210, 500);
-  addStraight('h', mapY(127.9), false, 360, 560);
-  addStraight('v', mapX(96), false, 460, 620);
-  [50.84, 58, 68.7, 74.95, 86.75, 94.7, 109.91, 143].forEach((y, index) => {
-    addStraight('h', mapY(y), true, 140 + index * 90, 520);
-  });
-  [8, 27.61, 37.11, 66.44, 88, 109.5, 139.34, 149.83, 165.42, 184].forEach((x, index) => {
-    addStraight('v', mapX(x), true, 140 + (index + 8) * 90, 520);
-  });
-  straight.forEach((guide, index) => {
-    guide.exitStart = 6000 + index * 6;
-  });
-
-  const dashed = [];
-  [[60, 7], [94, 41], [117, 64], [143, 90], [176, 123]].forEach(([startX, endX], index) => {
-    dashed.push({
-      kind: 'line',
-      x1: mapX(startX),
-      y1: mapY(45),
-      x2: mapX(endX),
-      y2: mapY(148),
-      isNotation: true,
-      delay: [260, 560, 860, 1160, 1460][index],
-      duration: 620,
-    });
-  });
-  const curved = [
-    { kind: 'circle', x: 49, y: 82, radius: 18 },
-    { kind: 'circle', x: 126, y: 91, radius: 24 },
-    { kind: 'arc', x: 49, y: 82, radius: 33, start: -165, end: -12 },
-    { kind: 'arc', x: 126, y: 94, radius: 40, start: -155, end: 110 },
-    { kind: 'arc', x: 96, y: 112, radius: 72, start: 190, end: 350 },
-    { kind: 'arc', x: 96, y: 116, radius: 88, start: 198, end: 342 },
-  ];
-  const curvedTiming = [[680, 360], [760, 660], [800, 780], [900, 980], [1000, 1240], [1060, 1420]];
-  curved.forEach((guide, index) => {
-    dashed.push({
-      ...guide,
-      cx: mapX(guide.x),
-      cy: mapY(guide.y),
-      radius: guide.radius * stageScale,
-      isNotation: false,
-      delay: curvedTiming[index][1],
-      duration: curvedTiming[index][0],
-    });
-  });
-  dashed.forEach((guide, index) => {
-    guide.exitStart = 6010 + index * 8;
-  });
-
-  const step = width < 1000 ? 10 : 12;
-  const majorEvery = step * 4;
-  const labelEvery = step * 8;
-  const tickLines = [];
-  const tickLabels = [];
-  for (let x = left + step; x < right - 1; x += step) {
-    const offset = x - left;
-    const major = offset % majorEvery === 0;
-    const tick = major ? 8 : 4;
-    tickLines.push({ x1: x, y1: top, x2: x, y2: top + tick, major });
-    tickLines.push({ x1: x, y1: bottom, x2: x, y2: bottom - tick, major });
-    if (offset % labelEvery === 0) {
-      tickLabels.push({ x, y: top - 8, text: String(offset).padStart(3, '0') });
-    }
-  }
-  for (let y = top + step; y < bottom - 1; y += step) {
-    const offset = y - top;
-    const major = offset % majorEvery === 0;
-    const tick = major ? 8 : 4;
-    tickLines.push({ x1: left, y1: y, x2: left + tick, y2: y, major });
-    tickLines.push({ x1: right, y1: y, x2: right - tick, y2: y, major });
-  }
-
-  const readPaths = (selector) => [...overlay.querySelectorAll(selector)].map((element) => ({
-    path: new Path2D(element.getAttribute('d')),
-    length: element.getTotalLength(),
-  }));
-  return {
-    canvas,
-    ctx,
-    width,
-    height,
-    dpr,
-    left,
-    right,
-    top,
-    bottom,
-    stageLeft,
-    stageTop,
-    stageWidth,
-    stageHeight,
-    stageScale,
-    straight,
-    dashed,
-    tickLines,
-    tickLabels,
-    ink: readPaths('.draft-ink path'),
-    amber: readPaths('.draft-amber path'),
-    logo: overlay.querySelector('.draft-logo-final'),
-  };
-}
-
-function drawDraftFrame(scene, time) {
-  const {
-    ctx,
-    width,
-    height,
-    dpr,
-    left,
-    right,
-    top,
-    bottom,
-    stageLeft,
-    stageTop,
-    stageWidth,
-    stageHeight,
-    stageScale,
-  } = scene;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, width, height);
-  ctx.lineCap = 'butt';
-  ctx.lineJoin = 'miter';
-
-  const enter = (guide) => revealProgress(time, guide.delay, guide.duration, revealEasing.standard);
-  const leave = (guide) => revealProgress(time, guide.exitStart, 560, revealEasing.in);
-  const guideStyle = (isNotation) => {
-    ctx.strokeStyle = isNotation ? 'rgba(124, 168, 203, 0.31)' : 'rgba(139, 184, 219, 0.62)';
-    ctx.lineWidth = isNotation ? 1 : 1.15;
-  };
-
-  for (const guide of scene.straight) {
-    const drawn = enter(guide);
-    if (drawn <= 0) continue;
-    let start = 0;
-    let end = drawn;
-    if (time >= guide.exitStart) {
-      start = leave(guide);
-      if (start >= 1) continue;
-      end = 1;
-    }
-    guideStyle(guide.isNotation);
-    ctx.beginPath();
-    if (guide.axis === 'h') {
-      ctx.moveTo(left + (right - left) * start, guide.position);
-      ctx.lineTo(left + (right - left) * end, guide.position);
-    } else {
-      ctx.moveTo(guide.position, top + (bottom - top) * start);
-      ctx.lineTo(guide.position, top + (bottom - top) * end);
-    }
-    ctx.stroke();
-  }
-
-  for (const guide of scene.dashed) {
-    const drawn = enter(guide);
-    if (drawn <= 0) continue;
-    let start = 0;
-    let end = drawn;
-    if (time >= guide.exitStart) {
-      start = leave(guide);
-      if (start >= 1) continue;
-      end = 1;
-    }
-    guideStyle(guide.isNotation);
-    ctx.beginPath();
-    if (guide.kind === 'line') {
-      ctx.moveTo(guide.x1 + (guide.x2 - guide.x1) * start, guide.y1 + (guide.y2 - guide.y1) * start);
-      ctx.lineTo(guide.x1 + (guide.x2 - guide.x1) * end, guide.y1 + (guide.y2 - guide.y1) * end);
-    } else if (guide.kind === 'circle') {
-      const circleStart = -Math.PI / 2;
-      ctx.arc(
-        guide.cx,
-        guide.cy,
-        guide.radius,
-        circleStart + Math.PI * 2 * start,
-        circleStart + Math.PI * 2 * end,
-      );
-    } else {
-      const arcStart = (guide.start * Math.PI) / 180;
-      const arcEnd = (guide.end * Math.PI) / 180;
-      ctx.arc(
-        guide.cx,
-        guide.cy,
-        guide.radius,
-        arcStart + (arcEnd - arcStart) * start,
-        arcStart + (arcEnd - arcStart) * end,
-      );
-    }
-    ctx.stroke();
-  }
-
-  let tickAlpha = revealProgress(time, 120, 700, revealEasing.out) * 0.88;
-  tickAlpha *= 1 - revealProgress(time, 6010, 420, revealEasing.in);
-  if (tickAlpha > 0) {
-    ctx.save();
-    ctx.globalAlpha = tickAlpha;
-    ctx.lineWidth = 1.1;
-    for (const tick of scene.tickLines) {
-      ctx.strokeStyle = tick.major ? 'rgba(220, 235, 248, 0.9)' : 'rgba(173, 205, 231, 0.68)';
-      ctx.beginPath();
-      ctx.moveTo(tick.x1, tick.y1);
-      ctx.lineTo(tick.x2, tick.y2);
-      ctx.stroke();
-    }
-    ctx.fillStyle = 'rgba(184, 211, 233, 0.8)';
-    ctx.font = '500 10px "IBM Plex Mono", "SFMono-Regular", Consolas, monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'alphabetic';
-    for (const label of scene.tickLabels) ctx.fillText(label.text, label.x, label.y);
-    ctx.restore();
-  }
-
-  // Guides and the RSI strokes start together. The guides sweep ahead while
-  // the mark keeps moving at a steady pen speed over the finished plot.
-  const inkFade = 1 - revealProgress(time, 5400, 500, revealEasing.in);
-  if (inkFade > 0) {
-    ctx.save();
-    ctx.setTransform(
-      dpr * stageScale,
-      0,
-      0,
-      dpr * stageScale,
-      dpr * stageLeft,
-      dpr * (stageTop - 42 * stageScale),
-    );
-    ctx.globalAlpha = inkFade;
-    ctx.lineWidth = 2.35 / stageScale;
-    ctx.strokeStyle = '#e7f1fa';
-    const inkTiming = [[1600, 0], [620, 1060], [1550, 1750], [520, 2960]];
-    scene.ink.forEach((entry, index) => {
-      const [duration, delay] = inkTiming[index];
-      const drawn = revealProgress(time, delay, duration, revealEasing.steady);
-      if (drawn <= 0) return;
-      ctx.setLineDash([entry.length, entry.length]);
-      ctx.lineDashOffset = entry.length * (1 - drawn);
-      ctx.stroke(entry.path);
-    });
-    ctx.lineWidth = 2.45 / stageScale;
-    ctx.strokeStyle = '#fbb815';
-    scene.amber.forEach((entry, index) => {
-      const drawn = revealProgress(time, 3540 + index * 190, 360, revealEasing.out);
-      if (drawn <= 0) return;
-      ctx.setLineDash([entry.length, entry.length]);
-      ctx.lineDashOffset = entry.length * (1 - drawn);
-      ctx.stroke(entry.path);
-    });
-    ctx.restore();
-  }
-
-  const logoAlpha = revealProgress(time, 4780, 780, revealEasing.out);
-  if (logoAlpha > 0 && scene.logo.complete && scene.logo.naturalWidth > 0) {
-    ctx.save();
-    ctx.globalAlpha = logoAlpha;
-    ctx.drawImage(scene.logo, stageLeft, stageTop, stageWidth, stageHeight);
-    ctx.restore();
-  }
-}
-
-// Origin manufacturer startup. One fragment shader grows black ink from
-// darkness into a static mark, then hands off to the frosted ship surface.
-const ORIGIN_REVEAL_DURATION = 8000;
-const ORIGIN_REVEAL_VISIBLE_UNTIL = 6720;
-const ORIGIN_REVEAL_VERTEX = `
-  varying vec2 vUv;
-  void main() {
-    vUv = uv;
-    gl_Position = vec4(position.xy, 0.0, 1.0);
-  }
-`;
-const ORIGIN_REVEAL_FRAGMENT = `
-  precision highp float;
-  uniform float uTime;
-  uniform float uReveal;
-  uniform float uFade;
-  uniform float uAspect;
-  uniform sampler2D uLogo;
-  varying vec2 vUv;
-
-  float hash(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
-  }
-
-  float noise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(
-      mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
-      f.y
-    );
-  }
-
-  float fbm(vec2 p) {
-    float value = 0.0;
-    float amplitude = 0.55;
-    for (int octave = 0; octave < 3; octave++) {
-      value += noise(p) * amplitude;
-      p = p * 2.03 + vec2(17.1, 9.2);
-      amplitude *= 0.48;
-    }
-    return value;
-  }
-
-  vec3 logoData(vec2 local) {
-    vec2 uv = local * 0.5 + 0.5;
-    float inside =
-      step(0.0, uv.x) * step(uv.x, 1.0) *
-      step(0.0, uv.y) * step(uv.y, 1.0);
-    vec4 data = texture2D(uLogo, clamp(uv, 0.0, 1.0));
-    return data.rgb * inside;
-  }
-
-  vec3 lightSources(vec2 p, float time) {
-    vec2 a = vec2(sin(time * 0.46) * 0.38, cos(time * 0.35) * 0.13 - 0.02);
-    vec2 b = vec2(cos(time * 0.31 + 1.7) * 0.52, sin(time * 0.43 + 0.4) * 0.15 + 0.04);
-    vec2 c = vec2(sin(time * 0.24 + 2.2) * 0.24, cos(time * 0.51) * 0.09 - 0.17);
-    float glowA = exp(-dot(p - a, p - a) * 10.0);
-    float glowB = exp(-dot(p - b, p - b) * 14.0);
-    float glowC = exp(-dot(p - c, p - c) * 20.0);
-    return vec3(0.48, 0.84, 1.0) * glowA * 1.05 +
-      vec3(0.92, 0.96, 1.0) * glowB * 0.78 +
-      vec3(0.34, 0.68, 1.0) * glowC * 0.62;
-  }
-
-  void main() {
-    float time = uTime;
-    vec2 p = vec2((vUv.x - 0.5) * uAspect, vUv.y - 0.5);
-
-    float reveal = clamp(uReveal, 0.0, 1.0);
-    float settled = smoothstep(0.68, 1.0, reveal);
-    float motion = 1.0 - settled;
-    float flowTime = time * motion;
-    float lightFill = smoothstep(0.14, 0.84, reveal);
-    float frost = smoothstep(0.42, 0.98, reveal);
-    float inkMix = smoothstep(0.66, 1.0, reveal);
-
-    // Orbiting light sources illuminate the darkness first.
-    vec3 sources = lightSources(p, flowTime);
-    vec2 foldOffset = vec2(
-      sin(p.y * 2.7 + flowTime * 0.11),
-      cos(p.x * 2.3 - flowTime * 0.09)
-    ) * 0.2;
-    float foldA = fbm(p * 2.3 + foldOffset * 0.72 + vec2(flowTime * 0.07, -flowTime * 0.05));
-    float foldB = fbm(p * 1.3 + vec2(7.3 - flowTime * 0.06, 1.9 + flowTime * 0.05));
-    float swirl = foldA * 0.6 + foldB * 0.4;
-    float radius = length(p * vec2(0.64, 0.82));
-
-    // Blue Origin silk emerges as light spreads outward from the center.
-    float silkA = pow(
-      max(0.0, 1.0 - abs(sin(
-        p.x * 1.72 + p.y * 0.56 +
-        sin(p.y * 3.25 + flowTime * 0.22) * 1.08 +
-        sin(p.x * 1.55 - flowTime * 0.09) * 0.34 + flowTime * 0.08
-      ))),
-      5.0
-    );
-    float silkB = pow(
-      max(0.0, 1.0 - abs(sin(
-        p.x * 1.02 - p.y * 1.58 + flowTime * 0.15 +
-        sin(p.x * 2.65 - flowTime * 0.18) * 1.02 +
-        sin(p.y * 2.1 + flowTime * 0.11) * 0.42
-      ))),
-      7.0
-    );
-    vec3 ocean = mix(
-      vec3(0.012, 0.045, 0.105),
-      vec3(0.055, 0.175, 0.325),
-      smoothstep(-0.56, 0.62, p.y + (swirl - 0.5) * 0.7)
-    );
-    ocean += vec3(0.16, 0.39, 0.58) * silkA * (0.062 + 0.058 * swirl);
-    ocean += vec3(0.2, 0.43, 0.7) * silkB * 0.045;
-    ocean += vec3(0.12, 0.28, 0.42) * (swirl - 0.38) * 0.34;
-
-    vec3 darkRoom = vec3(0.002, 0.006, 0.013) +
-      vec3(0.006, 0.016, 0.032) * exp(-radius * radius * 3.2);
-    darkRoom += sources * (0.44 - 0.35 * frost);
-    float lightSpread = smoothstep(
-      0.0, 0.34,
-      lightFill * 1.66 - radius + (swirl - 0.5) * 0.36
-    );
-    vec3 color = mix(darkRoom, ocean, lightSpread);
-    color += sources * (0.26 * (1.0 - frost) + 0.055);
-
-    // Frost builds over the same blue silk, never a flat white screen.
-    float frostGrain = hash(p * vec2(310.0, 250.0));
-    float frostMist = fbm(p * 4.6 + vec2(flowTime * 0.025, -flowTime * 0.02));
-    vec3 frosted = mix(ocean, vec3(0.68, 0.81, 0.9), 0.58);
-    frosted += vec3(0.09, 0.14, 0.18) * (frostMist - 0.42);
-    float centerLight = exp(-dot(p * vec2(0.78, 1.02), p * vec2(0.78, 1.02)) * 2.1);
-    frosted += vec3(0.16, 0.22, 0.25) * centerLight;
-    frosted += (frostGrain - 0.5) * 0.022;
-    float frostSpread = smoothstep(
-      0.0, 0.4,
-      frost * 1.38 - radius * 0.62 + (frostMist - 0.5) * 0.22
-    );
-    color = mix(color, frosted, frostSpread);
-
-    // The mark begins as refractive liquid glass in the dark.
-    float halfWidth = min(uAspect * 0.3, 0.72);
-    float halfHeight = halfWidth / 2.358974;
-    float logoClock = clamp((time - 0.95) / 2.75, 0.0, 1.0);
-    float growthScale = mix(0.9, 1.0, smoothstep(0.0, 0.45, logoClock));
-    vec2 local = p / (vec2(halfWidth, halfHeight) * growthScale);
-    float componentStart = logoData(local).b * 0.78;
-    float unit = smoothstep(componentStart, componentStart + 0.22, logoClock);
-    float pieceVisible = smoothstep(0.0, 0.035, unit);
-    float partMotion = 1.0 - smoothstep(0.5, 0.96, unit);
-
-    float flowA = fbm(local * 1.55 + vec2(flowTime * 0.23, -flowTime * 0.15));
-    float flowB = fbm(local * 1.55 + vec2(5.1 - flowTime * 0.12, 2.7 + flowTime * 0.18));
-    vec2 warp = vec2(flowA, flowB) - 0.5;
-    vec2 ripple = vec2(
-      sin(local.y * 4.1 + flowTime * 1.02 + flowB * 4.0),
-      cos(local.x * 3.6 - flowTime * 0.88 + flowA * 4.0)
-    );
-    float turbulence = (0.008 + (1.0 - unit) * 0.085) * (1.0 - 0.5 * unit) * partMotion * motion;
-    vec2 fluidLocal = local + (warp * 0.88 + ripple * 0.36) * turbulence;
-
-    float cells = fbm(local * 2.1 + vec2(flowTime * 0.21, -flowTime * 0.13) + warp * 0.45);
-    vec3 markData = logoData(fluidLocal);
-    float threshold = mix(1.08, -0.08, unit);
-    float density = markData.r * (0.58 + cells * 0.55);
-    float fragments = smoothstep(threshold, threshold + 0.12, density) * pieceVisible;
-    float solidMorph = smoothstep(0.46, 0.92, unit);
-    float coverage = mix(fragments, smoothstep(0.015, 0.985, markData.r) * pieceVisible, solidMorph);
-
-    // Height-map normals give the flat SVG real liquid thickness and refraction.
-    float texel = 2.0 / 1024.0;
-    float heightC = logoData(fluidLocal).g;
-    float heightL = logoData(fluidLocal - vec2(texel, 0.0)).g;
-    float heightR = logoData(fluidLocal + vec2(texel, 0.0)).g;
-    float heightD = logoData(fluidLocal - vec2(0.0, texel)).g;
-    float heightU = logoData(fluidLocal + vec2(0.0, texel)).g;
-    vec3 normal = normalize(vec3(
-      (heightL - heightR) * 11.0,
-      (heightD - heightU) * 11.0,
-      0.38
-    ));
-    vec2 refraction = normal.xy * 0.115;
-    vec3 refrR = lightSources(p + refraction + vec2(0.009, 0.0), flowTime);
-    vec3 refrG = lightSources(p + refraction, flowTime);
-    vec3 refrB = lightSources(p + refraction - vec2(0.009, 0.0), flowTime);
-    vec3 refractedLight = vec3(refrR.r, refrG.g, refrB.b);
-    vec3 transmitted = refractedLight * (0.9 + 0.35 * motion) +
-      mix(vec3(0.025, 0.07, 0.12), ocean * 0.68, lightFill) * (0.45 + 0.3 * heightC);
-    float specular = pow(
-      max(dot(normal, normalize(vec3(-0.42, 0.58, 0.7))), 0.0),
-      24.0
-    );
-    float rim = pow(1.0 - clamp(normal.z, 0.0, 1.0), 1.65);
-    float caustic = pow(
-      0.5 + 0.5 * sin(fluidLocal.x * 5.2 + fluidLocal.y * 3.8 + flowTime * 1.1),
-      3.0
-    ) * heightC;
-    vec3 glassColor = transmitted +
-      vec3(0.78, 0.95, 1.0) * specular * 1.55 +
-      vec3(0.44, 0.82, 1.0) * rim * 0.92 +
-      vec3(0.3, 0.68, 0.9) * caustic * (0.22 + 0.22 * motion);
-
-    vec3 ink = vec3(0.0015, 0.0035, 0.008);
-    vec3 logoColor = mix(glassColor, ink, inkMix);
-    color = mix(color, logoColor, coverage);
-
-    gl_FragColor = vec4(color, uFade);
-  }
-`;
-
-let originRevealToken = 0;
-let originRevealFrame = null;
-let originRevealAnimations = [];
-let originRevealRenderer = null;
-let originRevealScene = null;
-let originRevealCamera = null;
-let originRevealMaterial = null;
-let originRevealTexture = null;
-let originRevealCanvasKey = '';
-
-function revealSmoothstep(edge0, edge1, value) {
-  const progress = clamp((value - edge0) / (edge1 - edge0), 0, 1);
-  return progress * progress * (3 - 2 * progress);
-}
-
-function ensureOriginRevealScene(overlay) {
-  if (originRevealRenderer) return;
-  const canvas = overlay.querySelector('#origin-reveal-canvas');
-  originRevealRenderer = new THREE.WebGLRenderer({
-    canvas,
-    alpha: true,
-    antialias: false,
-    powerPreference: 'high-performance',
-  });
-  originRevealRenderer.setClearColor(0x000000, 0);
-  originRevealRenderer.toneMapping = THREE.NoToneMapping;
-  originRevealScene = new THREE.Scene();
-  originRevealCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  originRevealMaterial = new THREE.ShaderMaterial({
-    uniforms: {
-      uTime: { value: 0 },
-      uReveal: { value: 0 },
-      uFade: { value: 1 },
-      uAspect: { value: 1 },
-      uLogo: { value: null },
-    },
-    vertexShader: ORIGIN_REVEAL_VERTEX,
-    fragmentShader: ORIGIN_REVEAL_FRAGMENT,
-    transparent: true,
-    depthTest: false,
-    depthWrite: false,
-  });
-  const plane = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), originRevealMaterial);
-  plane.frustumCulled = false;
-  originRevealScene.add(plane);
-}
-
-async function ensureOriginRevealLogo() {
-  if (originRevealTexture) return;
-  const image = document.querySelector('.origin-mark');
-  if (!image) throw new Error('Origin logo unavailable');
-  if (!image.complete) await image.decode();
-  const width = 1024;
-  const height = 434;
-  const mask = document.createElement('canvas');
-  mask.width = width;
-  mask.height = height;
-  const maskContext = mask.getContext('2d', { willReadFrequently: true });
-  maskContext.drawImage(image, 0, 0, width, height);
-  maskContext.globalCompositeOperation = 'source-in';
-  maskContext.fillStyle = '#fff';
-  maskContext.fillRect(0, 0, width, height);
-  const maskPixels = maskContext.getImageData(0, 0, width, height).data;
-
-  const relief = document.createElement('canvas');
-  relief.width = width;
-  relief.height = height;
-  const reliefContext = relief.getContext('2d', { willReadFrequently: true });
-  reliefContext.fillStyle = '#000';
-  reliefContext.fillRect(0, 0, width, height);
-  reliefContext.filter = 'blur(4px)';
-  reliefContext.drawImage(mask, 0, 0);
-  const reliefPixels = reliefContext.getImageData(0, 0, width, height).data;
-
-  // Label each disconnected stroke/letter so the shader can grow the mark
-  // component by component instead of fading the whole logo at once.
-  const pixelCount = width * height;
-  const labels = new Int32Array(pixelCount).fill(-1);
-  const stack = new Int32Array(pixelCount);
-  const components = [];
-  for (let start = 0; start < pixelCount; start += 1) {
-    if (maskPixels[start * 4 + 3] < 24 || labels[start] >= 0) continue;
-    const id = components.length;
-    let top = 0;
-    let count = 0;
-    let sumX = 0;
-    let sumY = 0;
-    stack[top++] = start;
-    labels[start] = id;
-    while (top) {
-      const current = stack[--top];
-      const x = current % width;
-      const y = (current / width) | 0;
-      count += 1;
-      sumX += x;
-      sumY += y;
-      for (let dy = -1; dy <= 1; dy += 1) {
-        const ny = y + dy;
-        if (ny < 0 || ny >= height) continue;
-        for (let dx = -1; dx <= 1; dx += 1) {
-          if (!dx && !dy) continue;
-          const nx = x + dx;
-          if (nx < 0 || nx >= width) continue;
-          const next = ny * width + nx;
-          if (labels[next] >= 0 || maskPixels[next * 4 + 3] < 24) continue;
-          labels[next] = id;
-          stack[top++] = next;
-        }
-      }
-    }
-    components.push({ id, count, x: sumX / count, y: sumY / count });
-  }
-  const orbit = [];
-  const wordmark = [];
-  const caption = [];
-  for (const component of components) {
-    if (component.x < width * 0.38) orbit.push(component);
-    else if (component.y > height * 0.78) caption.push(component);
-    else wordmark.push(component);
-  }
-  const byPosition = (a, b) => a.x - b.x || a.y - b.y;
-  orbit.sort(byPosition);
-  wordmark.sort(byPosition);
-  caption.sort(byPosition);
-  const orderedComponents = [...orbit, ...wordmark, ...caption];
-  const componentOrder = new Float32Array(components.length);
-  orderedComponents.forEach((component, index) => {
-    componentOrder[component.id] = index / Math.max(1, orderedComponents.length - 1);
-  });
-
-  const surface = document.createElement('canvas');
-  surface.width = width;
-  surface.height = height;
-  const context = surface.getContext('2d');
-  const texturePixels = context.createImageData(width, height);
-  for (let index = 0; index < maskPixels.length; index += 4) {
-    const covered = maskPixels[index + 3];
-    const reliefHeight = reliefPixels[index];
-    const label = labels[index / 4];
-    const order = label >= 0 ? Math.round(componentOrder[label] * 255) : 0;
-    texturePixels.data[index] = covered;
-    texturePixels.data[index + 1] = reliefHeight;
-    texturePixels.data[index + 2] = order;
-    texturePixels.data[index + 3] = 255;
-  }
-  context.putImageData(texturePixels, 0, 0);
-  originRevealTexture = new THREE.CanvasTexture(surface);
-  originRevealTexture.generateMipmaps = false;
-  originRevealTexture.minFilter = THREE.LinearFilter;
-  originRevealTexture.magFilter = THREE.LinearFilter;
-  originRevealTexture.wrapS = THREE.ClampToEdgeWrapping;
-  originRevealTexture.wrapT = THREE.ClampToEdgeWrapping;
-  originRevealTexture.colorSpace = THREE.NoColorSpace;
-  originRevealMaterial.uniforms.uLogo.value = originRevealTexture;
-}
-
-function resizeOriginReveal(overlay) {
-  const width = Math.max(1, overlay.clientWidth || window.innerWidth);
-  const height = Math.max(1, overlay.clientHeight || window.innerHeight);
-  const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.25);
-  const key = `${width}:${height}:${pixelRatio}`;
-  if (key === originRevealCanvasKey) return;
-  originRevealCanvasKey = key;
-  originRevealRenderer.setPixelRatio(pixelRatio);
-  originRevealRenderer.setSize(width, height, false);
-  originRevealMaterial.uniforms.uAspect.value = width / height;
-}
-
-function cancelOriginReveal() {
-  originRevealToken += 1;
-  if (originRevealFrame !== null) {
-    cancelAnimationFrame(originRevealFrame);
-    originRevealFrame = null;
-  }
-  originRevealAnimations.forEach((animation) => animation.cancel());
-  originRevealAnimations = [];
-  document.documentElement.classList.remove('is-origin-revealing');
-  const overlay = document.querySelector('#origin-reveal');
-  if (overlay) overlay.hidden = true;
-}
-
-async function playOriginReveal() {
-  const overlay = document.querySelector('#origin-reveal');
-  if (!overlay || reduceMotion) return;
-  cancelOriginReveal();
-  const token = originRevealToken;
-  try {
-    ensureOriginRevealScene(overlay);
-    await ensureOriginRevealLogo();
-  } catch (error) {
-    console.warn('Unable to initialize Origin reveal', error);
-    overlay.hidden = true;
-    return;
-  }
-  if (token !== originRevealToken) return;
-  const root = document.documentElement;
-  root.classList.add('is-origin-revealing');
-  overlay.hidden = false;
-  resizeOriginReveal(overlay);
-  const startedAt = performance.now();
-  originRevealAnimations = [];
-  const animateOrigin = (selector, delay, duration, keyframes) => {
-    const target = document.querySelector(selector);
-    if (!target || target.closest('[hidden]')) return null;
-    const animation = target.animate(keyframes, {
-      duration,
-      delay,
-      easing: 'cubic-bezier(0.22, 0.68, 0.25, 1)',
-      fill: 'backwards',
-    });
-    originRevealAnimations.push(animation);
-    return animation;
-  };
-  const chromeFade = [{ opacity: 0 }, { opacity: 1 }];
-  const pearlArrival = [
-    { opacity: 0, transform: 'translate3d(0, 10px, 0) scale(.992)' },
-    { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
-  ];
-  animateOrigin('.topbar', 6250, 260, chromeFade);
-  animateOrigin('.status-panel', 6240, 240, chromeFade);
-  animateOrigin('.controls-panel', 6240, 240, chromeFade);
-  animateOrigin('.shield-module', 6380, 360, pearlArrival);
-  animateOrigin('.flight-module', 6490, 330, pearlArrival);
-  animateOrigin('.alerts-module', 6590, 330, pearlArrival);
-  animateOrigin('.power-module', 6690, 340, pearlArrival);
-  animateOrigin('.fuel-strip', 6770, 260, pearlArrival);
-  animateOrigin('.controls-content .quantum-control', 6840, 340, pearlArrival);
-  [...document.querySelectorAll('.control-grid .control-card')].forEach((card, index) => {
-    const animation = card.animate(pearlArrival, {
-      duration: 360,
-      delay: 6980 + index * 75,
-      easing: 'cubic-bezier(0.22, 0.68, 0.25, 1)',
-      fill: 'backwards',
-    });
-    originRevealAnimations.push(animation);
-  });
-  animateOrigin('.status-footer', 7590, 410, chromeFade);
-  Promise.all(originRevealAnimations.map((animation) => animation.finished))
-    .catch(() => null)
-    .then(() => {
-      if (token !== originRevealToken) return;
-      originRevealAnimations.forEach((animation) => animation.cancel());
-      originRevealAnimations = [];
-      root.classList.remove('is-origin-revealing');
-    });
-  const paint = (now) => {
-    if (token !== originRevealToken) return;
-    const elapsed = now - startedAt;
-    const seconds = elapsed / 1000;
-    originRevealMaterial.uniforms.uTime.value = seconds;
-    originRevealMaterial.uniforms.uReveal.value = clamp((seconds - 0.08) / 4.15, 0, 1);
-    originRevealMaterial.uniforms.uFade.value =
-      1 - revealSmoothstep(6.12, 6.72, seconds);
-    originRevealRenderer.render(originRevealScene, originRevealCamera);
-    if (elapsed < ORIGIN_REVEAL_VISIBLE_UNTIL) {
-      originRevealFrame = requestAnimationFrame(paint);
-    } else {
-      originRevealFrame = null;
-      overlay.hidden = true;
-    }
-  };
-  originRevealFrame = requestAnimationFrame(paint);
-}
-
-function cancelManufacturerReveal() {
-  revealToken += 1;
-  if (revealDraftFrame !== null) {
-    cancelAnimationFrame(revealDraftFrame);
-    revealDraftFrame = null;
-  }
-  revealTimers.forEach((timer) => clearTimeout(timer));
-  revealTimers = [];
-  revealAnimations.forEach((animation) => animation.cancel());
-  revealAnimations = [];
-  revealTargets.forEach((target) => target.classList.remove('is-draft-entry'));
-  revealTargets = [];
-  document.documentElement.classList.remove('is-manufacturer-revealing');
-  const overlay = document.querySelector('#manufacturer-reveal');
-  if (overlay) {
-    overlay.hidden = true;
-    overlay.classList.remove('is-handoff');
-  }
-}
-
-async function playManufacturerReveal() {
-  const overlay = document.querySelector('#manufacturer-reveal');
-  const story = MANUFACTURER_REVEALS.rsi;
-  if (!overlay || !story || reduceMotion || typeof overlay.animate !== 'function') return;
-
-  cancelManufacturerReveal();
-  const token = revealToken;
-  const root = document.documentElement;
-  root.classList.add('is-manufacturer-revealing');
-  overlay.classList.remove('is-handoff');
-  const finalLogo = overlay.querySelector('.draft-logo-final');
-  if (finalLogo.getAttribute('src') !== story.asset) finalLogo.src = story.asset;
-  overlay.hidden = false;
-  const scene = buildDraftCanvas(overlay);
-
-  const animate = (element, keyframes, duration, delay = 0, easing = 'linear', fill = 'both') => {
-    const animation = element.animate(keyframes, {
-      duration: duration * REVEAL_TIME_SCALE,
-      delay: delay * REVEAL_TIME_SCALE,
-      easing,
-      fill,
-    });
-    revealAnimations.push(animation);
-    return animation;
-  };
-  const drawStart = performance.now();
-  const paintDraft = (now) => {
-    if (token !== revealToken) return;
-    const elapsed = (now - drawStart) / REVEAL_TIME_SCALE;
-    drawDraftFrame(scene, elapsed);
-    if (elapsed < 6700) {
-      revealDraftFrame = requestAnimationFrame(paintDraft);
-    } else {
-      revealDraftFrame = null;
-    }
-  };
-  revealDraftFrame = requestAnimationFrame(paintDraft);
-
-  // The finished logo hands off to the ship interface. Each component still
-  // arrives as a dashed drafting fragment before settling into live UI.
-  const sketchKeyframes = [
-    { opacity: 0, transform: 'translate3d(-10px, 0, 0)' },
-    { opacity: 0.86, transform: 'translate3d(0, 0, 0)', offset: 0.58 },
-    { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-  ];
-  const revealSketch = (selector, delay, duration, easing = 'cubic-bezier(0.22, 0.61, 0.36, 1)') => {
-    const target = overlay.ownerDocument.querySelector(selector);
-    if (!target || target.closest('[hidden]')) return null;
-    target.classList.add('is-draft-entry');
-    revealTargets.push(target);
-    const animation = animate(target, sketchKeyframes, duration, delay, easing, 'backwards');
-    animation.finished
-      .then(() => target.classList.remove('is-draft-entry'))
-      .catch(() => {});
-    return animation;
-  };
-  const revealChrome = (selector, delay, duration = 280) => {
-    const target = document.querySelector(selector);
-    if (!target) return null;
-    return animate(
-      target,
-      [{ opacity: 0 }, { opacity: 1 }],
-      duration,
-      delay,
-      'ease-out',
-      'backwards',
-    );
-  };
-
-  revealChrome('.topbar', 7790, 250);
-  revealChrome('.status-panel', 7770, 280);
-  revealSketch('.shield-module', 7920, 480);
-  revealSketch('.flight-module', 8070, 420);
-  revealSketch('.alerts-module', 8200, 420);
-  revealSketch('.power-module', 8330, 440);
-  revealSketch('.fuel-strip', 8440, 320);
-  revealSketch('.controls-content .quantum-control', 8560, 440);
-  const cards = [...document.querySelectorAll('.control-grid .control-card')];
-  cards.forEach((card, index) => {
-    card.classList.add('is-draft-entry');
-    revealTargets.push(card);
-    const animation = animate(
-      card,
-      sketchKeyframes,
-      440,
-      8780 + index * 90,
-      'cubic-bezier(0.22, 0.61, 0.36, 1)',
-      'backwards',
-    );
-    animation.finished
-      .then(() => card.classList.remove('is-draft-entry'))
-      .catch(() => {});
-  });
-  revealChrome('.status-footer', 9510, 490);
-
-  const fade = animate(scene.canvas, [{ opacity: 1 }, { opacity: 0 }], 520, 7760, 'ease-out');
-  revealTimers.push(setTimeout(() => {
-    if (token === revealToken) overlay.classList.add('is-handoff');
-  }, 7760 * REVEAL_TIME_SCALE));
-  const completion = Promise.all(
-    revealAnimations.map((animation) => animation.finished),
-  ).catch(() => null);
-  try {
-    await Promise.all([fade.finished, completion]);
-  } catch {
-    return;
-  }
-  if (token !== revealToken) return;
-  overlay.hidden = true;
-  revealAnimations.forEach((animation) => animation.cancel());
-  revealAnimations = [];
-  revealTargets.forEach((target) => target.classList.remove('is-draft-entry'));
-  revealTargets = [];
-  revealTimers.forEach((timer) => clearTimeout(timer));
-  revealTimers = [];
-  overlay.classList.remove('is-handoff');
-  root.classList.remove('is-manufacturer-revealing');
-}
-
 function renderView() {
   const previousView = walkState.view;
   const view = selectedView();
@@ -3062,18 +2025,9 @@ function renderView() {
   renderTopbar();
   renderFooterState();
   if (liveTelemetry) updateFooterCaption();
-  if (view === 'walk') {
-    toggleThemePicker(false);
-    cancelOriginReveal();
-    cancelManufacturerReveal();
-  }
-  if (previousView === 'walk' && view === 'ship' && !reduceMotion &&
-      (!liveTelemetry || shipIdentityKnown)) {
-    if (document.documentElement.dataset.theme === 'origin') {
-      void playOriginReveal();
-    } else {
-      void playManufacturerReveal();
-    }
+  if (view === 'walk') presentation.leave();
+  if (previousView === 'walk' && view === 'ship' && (!liveTelemetry || shipIdentityKnown)) {
+    presentation.play();
   }
 }
 
@@ -3090,7 +2044,7 @@ function resetWalkingEnvironment() {
 function setOccupancy(nextOccupancy) {
   const previous = walkState.occupancy;
   walkState.occupancy = nextOccupancy;
-  syncShipTheme(null, previous);
+  presentation.sync(null, previous !== walkState.occupancy, shipIdentityKnown);
   walkState.manualView = null;
   if (nextOccupancy === 'ship') {
     walkState.locomotion = 'SEATED';
@@ -3778,7 +2732,7 @@ function applyTelemetryState() {
   } else if (walkState.occupancy === 'ship' && previous !== 'ship') {
     shipIdentityKnown = false;
   }
-  syncShipTheme(vehicle, previous);
+  presentation.sync(vehicle, previous !== walkState.occupancy, shipIdentityKnown);
   mapTelemetryQuantum(actor?.state, vehicle || dashboardState.telemetryVehicle);
 
   if (selectedView() !== walkState.view) {
@@ -3999,17 +2953,20 @@ initializeDashboard();
 initializeWalk();
 createShieldScene();
 initializeScreenToggle();
-applyShipTheme(document.documentElement.dataset.theme);
+presentation.initialize({
+  feedback: showTelemetryFeedback,
+  redraw() {
+    shieldSegments.forEach(segment => { segment.ratio = null; });
+    renderHealth();
+    renderTopbar();
+  },
+});
 render();
 renderWalk();
 renderView();
 updateClock();
-const draftLogoPreload = document.querySelector('.draft-logo-final');
-if (typeof draftLogoPreload?.decode === 'function') {
-  void draftLogoPreload.decode().catch(() => {});
-}
 window.updateShieldDynamics = updateShieldDynamics;
-if (displayOptions.get('demo') !== '1') initializeTelemetryBackend();
+if (new URLSearchParams(location.search).get('demo') !== '1') initializeTelemetryBackend();
 
 setInterval(updateClock, 1000);
 setInterval(updateFlightDemo, 850);

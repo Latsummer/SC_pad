@@ -1,0 +1,137 @@
+import * as rsiReveal from './rsi-reveal.js';
+import * as originReveal from './origin-reveal.js';
+
+const themes = {
+  'rsi-mk2': {
+    name: 'RSI', manufacturer: 'ROBERTS SPACE INDUSTRIES', demoShip: '宙斯 Mk II ES',
+    shield: [0.39, 0.55, 1], reveal: rsiReveal,
+  },
+  origin: {
+    name: 'Origin', manufacturer: 'ORIGIN', demoShip: '600i',
+    shield: [0.5, 0.96, 1], reveal: originReveal,
+    activate: () => import('./origin-glass.js').then(module => module.refreshGlass()).catch(console.warn),
+  },
+};
+
+export function current() {
+  return themes[document.documentElement.dataset.theme];
+}
+
+export const demoShip = themes[shipTheme.initial].demoShip;
+
+// Both animations receive the same dashboard elements, independent of layout selectors.
+function dashboardParts() {
+  return {
+    topbar: document.querySelector('.topbar'),
+    status: document.querySelector('.status-panel'),
+    controls: document.querySelector('.controls-panel'),
+    shield: document.querySelector('.shield-module'),
+    flight: document.querySelector('.flight-module'),
+    alerts: document.querySelector('.alerts-module'),
+    power: document.querySelector('.power-module'),
+    fuel: document.querySelector('.fuel-strip'),
+    quantum: document.querySelector('.controls-content .quantum-control'),
+    footer: document.querySelector('.status-footer'),
+    cards: document.querySelectorAll('.control-grid .control-card'),
+  };
+}
+
+export function play() {
+  if (document.documentElement.dataset.view !== 'ship' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  void current().reveal.play(dashboardParts());
+}
+
+export function leave() {
+  toggleThemePicker(false);
+  current().reveal.cancel();
+}
+
+// The preview override only changes presentation. Vehicle data stays authoritative.
+const displayOptions = new URLSearchParams(location.search);
+const previewTheme = displayOptions.get('theme');
+const themeTrigger = document.querySelector('.brand-mark');
+const themePicker = document.querySelector('#theme-picker');
+const demo = displayOptions.get('demo') === '1';
+let shipClass = '';
+let usePreview = true;
+
+function matchedTheme(vehicle) {
+  if (demo || (usePreview && Object.hasOwn(themes, previewTheme))) return shipTheme.initial;
+  return /^(?:orig(?:in)?(?:$|[ _-]|jumpworks)|起源)/i.test(vehicle?.manufacturer?.trim()) ||
+    /^orig(?:in)?_/i.test(vehicle?.class_name) ? 'origin' : 'rsi-mk2';
+}
+
+function toggleThemePicker(open) {
+  themePicker.hidden = !open;
+  themeTrigger.setAttribute('aria-expanded', String(open));
+}
+
+let redrawDashboard;
+export function initialize({ redraw, feedback }) {
+  redrawDashboard = redraw;
+  themeTrigger.addEventListener('click', () => toggleThemePicker(themePicker.hidden));
+  themePicker.addEventListener('click', event => {
+    const button = event.target.closest('[data-ship-theme]');
+    if (!button) return;
+    const theme = button.dataset.shipTheme;
+    if (!shipTheme.save({ theme, shipClass })) feedback('浏览器无法保存主题，仅本次生效');
+    applyShipTheme(theme);
+    play();
+    toggleThemePicker(false);
+    themeTrigger.focus({ preventScroll: true });
+  });
+  document.addEventListener('pointerdown', event => {
+    if (!themePicker.hidden && !themePicker.contains(event.target) && !themeTrigger.contains(event.target)) {
+      toggleThemePicker(false);
+    }
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !themePicker.hidden) {
+      toggleThemePicker(false);
+      themeTrigger.focus();
+    }
+  });
+  applyShipTheme(document.documentElement.dataset.theme);
+}
+
+export function sync(vehicle, boarded, shipIdentityKnown) {
+  const current = vehicle?.class_name || '';
+  const trackedClass = shipTheme.saved?.shipClass || shipClass;
+  const changedShip = Boolean(current && trackedClass && current !== trackedClass);
+  if (boarded || changedShip) {
+    shipTheme.save(null);
+    usePreview = false;
+    toggleThemePicker(false);
+  }
+  if (current) shipClass = current;
+  if (!vehicle || !shipIdentityKnown) {
+    const resetTheme = shipTheme.saved?.theme;
+    if (boarded && resetTheme && resetTheme !== document.documentElement.dataset.theme) {
+      applyShipTheme(resetTheme);
+    }
+    return;
+  }
+  const automaticTheme = matchedTheme(vehicle);
+  const manual = Boolean(shipTheme.saved?.manual);
+  const theme = manual ? shipTheme.saved.theme : automaticTheme;
+  if (!manual && (
+    shipTheme.saved?.theme !== automaticTheme ||
+    shipTheme.saved?.manual ||
+    shipTheme.saved?.shipClass !== current
+  )) {
+    shipTheme.remember(automaticTheme, current);
+  }
+  if (theme !== document.documentElement.dataset.theme) applyShipTheme(theme);
+}
+
+function applyShipTheme(theme) {
+  const root = document.documentElement;
+  themePicker.querySelectorAll('button').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.shipTheme === theme));
+  });
+  current().reveal.cancel();
+  root.dataset.theme = theme;
+  current().activate?.();
+  redrawDashboard();
+}

@@ -31,6 +31,10 @@ python3 -m http.server 8080 -d sc-hub/web
 
 ## 厂商入场动画
 
+主题和动画成套选择。`ship-presentation.js` 的 `themes` 表负责配对，`dashboardParts()` 统一查找仪表节点。`app.js` 只在状态变化时同步主题、触发入场或取消播放，两套界面共用遥测和操作逻辑。
+
+外观样式在 `themes/`，Origin 的背景折射由 `origin-glass.js` 处理。动画使用独立的 `rsi-reveal.js` / `origin-reveal.js` 和各自同名的 CSS。每个动画模块提供 `play(parts)` 和 `cancel()`，自行管理画布、时间轴和清理。修改动画无需改飞船逻辑。新增静态文件时需在 `src/server.rs` 的展示页路由中嵌入，并重新编译。
+
 - RSI：约 8 秒的制图台过场，辅助线与 RSI 标志同步起笔，辅助线先完成并退场，随后进入飞船界面。
 - Origin：约 8 秒的液态玻璃过场，光源先在黑暗中建立，Logo 的轨道、字母等独立部件依次以折射玻璃形态生长，随后凝成黑色静态标志并过渡到毛玻璃飞船界面。
 

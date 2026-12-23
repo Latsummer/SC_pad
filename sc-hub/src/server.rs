@@ -27,7 +27,7 @@ const RSI_THEME_CSS: &str = include_str!("../web/themes/rsi.css");
 const ORIGIN_CSS: &str = include_str!("../web/themes/origin.css");
 const RSI_MK2_CSS: &str = include_str!("../web/themes/rsi-mk2.css");
 const WALK_HOLO_CSS: &str = include_str!("../web/themes/walk-holo.css");
-const MANUFACTURER_REVEAL_CSS: &str = include_str!("../web/themes/manufacturer-reveal.css");
+const RSI_REVEAL_CSS: &str = include_str!("../web/rsi-reveal.css");
 const ORIGIN_LOGO_SVG: &str = include_str!("../web/assets/origin-logo.svg");
 const RSI_LOGO_SVG: &str = include_str!("../web/assets/rsi-logo.svg");
 const RSI_THREE_CORE_JS: &str = include_str!("../web/vendor/three.core.js");
@@ -814,17 +814,21 @@ async fn handle_connection(
             )
             .await
         }
-        "/app.js" | "/origin-glass.js" | "/theme-init.js" if surface == Surface::Display => {
+        "/app.js" | "/origin-glass.js" | "/theme-init.js" | "/ship-presentation.js"
+        | "/rsi-reveal.js" | "/origin-reveal.js"
+            if surface == Surface::Display =>
+        {
             write_response(
                 &mut stream,
                 "200 OK",
                 "text/javascript; charset=utf-8",
-                if path == "/theme-init.js" {
-                    include_bytes!("../web/theme-init.js")
-                } else if path == "/origin-glass.js" {
-                    include_bytes!("../web/origin-glass.js")
-                } else {
-                    RSI_APP_JS.as_bytes()
+                match path {
+                    "/theme-init.js" => include_bytes!("../web/theme-init.js"),
+                    "/ship-presentation.js" => include_bytes!("../web/ship-presentation.js"),
+                    "/rsi-reveal.js" => include_bytes!("../web/rsi-reveal.js"),
+                    "/origin-reveal.js" => include_bytes!("../web/origin-reveal.js"),
+                    "/origin-glass.js" => include_bytes!("../web/origin-glass.js"),
+                    _ => RSI_APP_JS.as_bytes(),
                 },
                 true,
             )
@@ -844,7 +848,8 @@ async fn handle_connection(
         | "/themes/origin.css"
         | "/themes/rsi-mk2.css"
         | "/themes/walk-holo.css"
-        | "/themes/manufacturer-reveal.css"
+        | "/rsi-reveal.css"
+        | "/origin-reveal.css"
             if surface == Surface::Display =>
         {
             write_response(
@@ -855,7 +860,8 @@ async fn handle_connection(
                     "/themes/origin.css" => ORIGIN_CSS,
                     "/themes/rsi-mk2.css" => RSI_MK2_CSS,
                     "/themes/walk-holo.css" => WALK_HOLO_CSS,
-                    "/themes/manufacturer-reveal.css" => MANUFACTURER_REVEAL_CSS,
+                    "/rsi-reveal.css" => RSI_REVEAL_CSS,
+                    "/origin-reveal.css" => include_str!("../web/origin-reveal.css"),
                     _ => RSI_THEME_CSS,
                 }
                 .as_bytes(),
