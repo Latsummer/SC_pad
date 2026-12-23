@@ -21,12 +21,12 @@ class MissionCatalogTests(unittest.TestCase):
         cls.temp.cleanup()
 
     def test_complete_capture_and_unique_identifiers(self):
-        self.assertEqual(len(self.catalog['missions']), 1734)
-        self.assertEqual(len({m['id'] for m in self.catalog['missions']}), 1734)
+        self.assertEqual(len(self.catalog['missions']), 1996)
+        self.assertEqual(len({m['id'] for m in self.catalog['missions']}), 1996)
         special = next(m for m in self.catalog['missions'] if m['id'] == '1fmm468')
         self.assertTrue(special['debug_name'].endswith(' '))
         self.assertEqual(public_id(special['debug_name']), special['id'])
-        self.assertEqual(self.catalog['source']['game_data_version'], '4.10.3')
+        self.assertEqual(self.catalog['source']['game_data_version'], '5.0.0')
 
     def test_no_guessed_title_translation_and_no_unknown_zero_rewards(self):
         title = next(m for m in self.catalog['missions'] if m['id'] == 'uxvr19')
@@ -51,7 +51,7 @@ class MissionCatalogTests(unittest.TestCase):
         capture['completed_mission_keys'].pop()
         incomplete = self.output / 'incomplete.json'
         incomplete.write_text(json.dumps(capture))
-        (self.output / 'incomplete.manifest.json').write_text(json.dumps({'game_data_version': '4.10.3'}))
+        (self.output / 'incomplete.manifest.json').write_text(json.dumps({'game_data_version': '5.0.0'}))
         before = (self.output / 'data/scmdb-missions.json').read_bytes()
         with self.assertRaisesRegex(ValueError, 'Incomplete mission'):
             build(incomplete, self.output)
@@ -89,11 +89,11 @@ class MissionCatalogTests(unittest.TestCase):
         names = json.loads((self.output / 'dist/missions/blueprint-source-names.json').read_text())['names']
         self.assertEqual(names, sorted(reverse.keys()))
 
-    def test_selected_ini_has_current_community_notes(self):
-        self.assertEqual(sum(bool(m['name_notes_zh']) for m in self.catalog['missions']), 1068)
+    def test_current_community_notes_and_locale(self):
+        self.assertEqual(sum(bool(m['name_notes_zh']) for m in self.catalog['missions']), 1218)
         self.assertTrue(all('<EM4>' not in (m['name_zh'] or '') for m in self.catalog['missions']))
-        self.assertEqual(self.catalog['translation']['version'], '4.10.3-live.13165946')
-        self.assertEqual(self.catalog['translation']['game_locale']['bridge_version'], '4.10.3-live.13165946')
+        self.assertEqual(self.catalog['translation']['version'], '5.0.0-live.13468618')
+        self.assertNotIn('game_locale', self.catalog['translation'])
 
     def test_hauling_title_and_route(self):
         task = next(m for m in self.catalog['missions'] if m['id'] == 'd1ahu3')

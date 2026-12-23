@@ -1,0 +1,8 @@
+{
+  "source_url": "https://raw.githubusercontent.com/Walkersifolia/SCMDB_zh_cn/main/lang-zh_CN-live.json",
+  "retrieved_at": "2026-12-23T03:04:57.596822+00:00",
+  "version": "5.0.0-live.13468618",
+  "raw_sha256": "7aed53e2fceef3bd412a1f8bdcbd670334f32c3123657a1144fe3a793f01cef0",
+  "archive_sha256": "a2539140c5c7a180bf00eb4fbdb2599af3fe829d56575c7ab93de3a89d9f4613",
+  "note": "Mission title/notes snapshot; separate from blueprint and game INI bridge."
+}

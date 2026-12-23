@@ -10,7 +10,9 @@ import re
 from mission_translation import canonical, resolve_title, community_title_index, resolve_community_title
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_CAPTURE = ROOT / 'scminer-local/imports/scmdb/missions/scmdb-public-missions-2026-11-17T04-54-31-885Z.json.gz'
+DEFAULT_CAPTURE = ROOT / 'scminer-local/imports/scmdb/missions/scmdb-public-missions-2026-12-22T10-43-14-741Z.json.gz'
+# 4.10.3 的 INI 桥接留存供追溯；5.0.0 尚无同版本 INI。
+GAME_LOCALE = None
 
 
 def normalize(value):
@@ -86,8 +88,8 @@ def build(capture, output_root, previous=None):
         raise ValueError('Unsupported mission capture format')
     locale_raw = (ROOT / 'scminer-local/data/scmdb-mission-locale.zh-CN.json').read_bytes()
     locale = json.loads(locale_raw)
-    game_path = ROOT / 'scminer-local/data/game-locale.zh-CN.json'
-    game_raw = game_path.read_bytes() if game_path.exists() else None
+    game_path = ROOT / GAME_LOCALE if GAME_LOCALE else None
+    game_raw = game_path.read_bytes() if game_path else None
     game_locale = json.loads(game_raw) if game_raw else None
     if game_locale:
         if game_locale['game_version'] != manifest.get('game_data_version') or game_locale['bridge_version'] != locale['version']:
@@ -246,7 +248,7 @@ def build(capture, output_root, previous=None):
                   'description_translation_keys': [entry[2] for entry in matches], 'requirements_text': req,
                   'combat_text': snapshots.get('combat', {}).get('raw_text'), 'sections': sections, 'calculator': basis, 'related_blueprints': related_blueprints}
         record = {'id': item['mission_id'], 'channel': item['channel'], 'debug_name': debug, 'name_en': name, 'name_zh': title_zh, 'name_translation_method': title_method, 'name_translation_keys': title_keys, 'name_notes_zh': title_notes, 'hauling': hauling,
-                  'contractor': contractor, 'contractor_zh': next(iter(translations[normalize(contractor)])) if len(translations.get(normalize(contractor), [])) == 1 else None, 'system': system, 'type': mission_type,
+                  'contractor': contractor, 'contractor_zh': '无所属组织' if contractor == 'Unaffiliated' else next(iter(translations[normalize(contractor)])) if len(translations.get(normalize(contractor), [])) == 1 else None, 'system': system, 'type': mission_type,
                   'reward': int(reward_match.group(1).replace(',', '')) if reward_match else None,
                   'minimum_rank': minimum_rank(basis), 'maximum_rank': minimum_rank(basis, 'MAX'), 'rank_range_complete': minimum_rank(basis) is not None and ('\nMAX:\n' not in req or minimum_rank(basis, 'MAX') is not None), 'reputation': rep, 'illegal': flag('ILLEGAL'), 'shareable': flag('SHAREABLE'), 'once_only': flag('ONCE ONLY'),
                   'reward_blueprints': sorted({item['name_en'] for section in sections for pool in section.get('blueprint_pools', []) for item in pool['items']}),

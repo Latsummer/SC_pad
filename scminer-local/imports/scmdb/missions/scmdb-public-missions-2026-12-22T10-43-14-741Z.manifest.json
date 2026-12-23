@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "archive": "scmdb-public-missions-2026-12-22T10-43-14-741Z.json.gz",
+  "source_filename": "scmdb-public-missions-2026-12-22T10-43-14-741Z.json",
+  "source_url": "https://scmdb.net/",
+  "captured_at": "2026-12-22T10:43:14.625Z",
+  "helper_version": 8,
+  "game_data_version": "5.0.0",
+  "game_data_version_status": "user-confirmed patch; full build not asserted",
+  "content_language": "en",
+  "content_language_basis": "operator confirmed via --english; not inferred from HTML lang",
+  "raw_bytes": 33437477,
+  "archive_bytes": 1906085,
+  "raw_sha256": "05e970e55d8b65d4cfeae903a44c9a942e79d04d21eec701d74c0bec4dc8aa07",
+  "archive_sha256": "c792801994d7eac0f98210a18d383da476180b09844f2e2fc5f47901f3eddfac",
+  "counts": {
+    "listed_missions": 1996,
+    "completed_missions": 1996,
+    "location_completed_missions": 1996,
+    "tabs": {
+      "overview": 1996,
+      "requirements": 1996,
+      "calculator": 1996,
+      "combat": 715
+    }
+  },
+  "coverage_note": "Complete for this exported list only. Missing IDs are candidates, not confirmed removals."
+}

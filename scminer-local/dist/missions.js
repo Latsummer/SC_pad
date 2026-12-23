@@ -302,7 +302,7 @@
   window.addEventListener('popstate',() => { const id = new URLSearchParams(location.search).get('id'); if (id) openDetail(id,false); else if ($('missionDetail').open) $('missionDetail').close(); });
   async function load() {
     try {
-      const response = await fetch('missions/index.json?v=43a27b58ba80');
+      const response = await fetch('missions/index.json?v=2ae19238fc59');
       if (!response.ok) throw Error('索引读取失败');
       state.catalog = await response.json(); state.all = state.catalog.missions;
       state.all.forEach((m) => {
