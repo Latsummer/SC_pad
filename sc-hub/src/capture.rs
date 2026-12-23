@@ -1,7 +1,11 @@
 use std::fs::{self, File};
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
+use base64::{engine::general_purpose::STANDARD, Engine};
+use prost::Message;
+use sc_telemetry_proto::v1::{Gauge, TelemetryStreamResponse};
 use serde_json::{json, Value};
 
 pub const MIN_SEGMENT_MB: u64 = 50;
@@ -132,6 +136,43 @@ pub fn validate_segment_mb(segment_mb: u64) -> Result<u64, String> {
             "单片大小需要在 {MIN_SEGMENT_MB}～{MAX_SEGMENT_MB} MB 之间"
         ))
     }
+}
+
+fn gauge_json(gauge: Option<&Gauge>) -> Option<Value> {
+    gauge.map(|value| json!({ "current": value.current, "max": value.max }))
+}
+
+pub(crate) fn frame_json(
+    frame: &TelemetryStreamResponse,
+    source: &str,
+) -> Result<Value, Box<dyn std::error::Error>> {
+    let header = frame.header.as_ref();
+    let vitals = frame.actor.as_ref().and_then(|actor| actor.vitals.as_ref());
+    let flight = frame
+        .vehicle
+        .as_ref()
+        .and_then(|vehicle| vehicle.state.as_ref())
+        .and_then(|state| state.flight.as_ref());
+    let flight_state = flight.and_then(|flight| flight.state.as_ref());
+    Ok(json!({
+        "capture_version": 1,
+        "sdk_version": "sc-5.0.4",
+        "source": source,
+        "received_at_unix_ms": SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis(),
+        "sequence": header.map(|header| header.sequence),
+        "game_time_unix_ms": header.map(|header| header.game_time_unix_ms),
+        "vitals": vitals.map(|vitals| json!({
+            "heart_rate_bpm": vitals.heart_rate,
+            "health": gauge_json(vitals.health.as_ref()),
+            "oxygen": gauge_json(vitals.oxygen.as_ref()),
+        })),
+        "flight": flight_state.map(|state| json!({
+            "landed": state.is_landed,
+            "gear": state.gear,
+            "vtol": state.vtol,
+        })),
+        "protobuf_base64": STANDARD.encode(frame.encode_to_vec()),
+    }))
 }
 
 #[cfg(test)]
