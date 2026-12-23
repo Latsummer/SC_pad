@@ -1,0 +1,78 @@
+.drake-boot {
+  position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center;
+  overflow: hidden; background: radial-gradient(ellipse, #092015, #030b07 60%, #000);
+}
+.drake-boot canvas {
+  width: min(96vw, 121vh); height: auto;
+  filter: drop-shadow(0 0 5px #54ff8333);
+}
+.drake-boot::before, .drake-boot::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+}
+.drake-boot::before {
+  background: linear-gradient(transparent, #79ffac09 45%, #aaffc516 49%, #0005 51%, transparent 65%);
+  animation: drake-roll 2.48s linear infinite;
+}
+.drake-boot::after {
+  background: repeating-linear-gradient(#0003 0 1px, transparent 1px 3px),
+              radial-gradient(ellipse, transparent 48%, #0007 85%, #000);
+  box-shadow: inset 0 0 6vmin #000;
+  animation: drake-warmup var(--tube-duration) linear both;
+}
+@keyframes drake-roll {
+  from { transform: translateY(-56%); }
+  to { transform: translateY(56%); }
+}
+@keyframes drake-warmup {
+  0%, 100% { background-color: black; }
+  3%, 8% { background-color: transparent; }
+  27%, 97.35% { background-color: transparent; }
+}
+
+/* A white-hot spot opens first horizontally, then the vertical sweep catches. */
+.drake-ignition {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  background: #000; animation: drake-ignite 920ms linear both;
+}
+.drake-ignition::before, .drake-ignition::after {
+  content: ""; grid-area: 1 / 1;
+}
+.drake-ignition::before {
+  width: 41vmin; aspect-ratio: 1;
+  background:
+    radial-gradient(circle, white 3%, #eefff9 5%, #89ffcf99 11%, transparent 40%),
+    radial-gradient(ellipse 50% 1.8%, white 8%, #baffdfbb 38%, transparent),
+    radial-gradient(ellipse 1.5% 39%, white 8%, #caffefcc 30%, transparent);
+  animation: drake-star 610ms ease-out both;
+}
+.drake-ignition::after {
+  width: 100%; height: 100%;
+  background: radial-gradient(ellipse, #fff 0%, #caffec 32%, #70ffc9a8 60%, transparent 72%);
+  animation: drake-beam 870ms ease-out both;
+}
+@keyframes drake-star {
+  0%, 9% { transform: scale(.04); opacity: 0; }
+  35% { transform: scale(1.1); opacity: 1; }
+  64% { transform: scale(.97); opacity: 1; }
+  100% { transform: scale(1.8,.25); opacity: 0; }
+}
+@keyframes drake-beam {
+  0%, 36% { transform: scale(.005,.006); }
+  64% { transform: scale(1.13,.006); opacity: 1; }
+  72% { transform: scale(1.1,.025); opacity: .7; }
+  100% { transform: scale(1.2,1.45); opacity: 0; }
+}
+@keyframes drake-ignite {
+  0%, 63% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.drake-collapse {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background:
+    radial-gradient(circle, white 0.7%, #dffff5 1%, #8affcb66 2%, transparent 8%),
+    radial-gradient(ellipse 50% .55%, white 10%, #aeffdfaa 52%, transparent),
+    radial-gradient(ellipse .28% 48%, white 10%, #aeffdfaa 45%, transparent),
+    radial-gradient(ellipse 45% 3%, #8affcb55, transparent),
+    radial-gradient(ellipse 1.8% 40%, #8affcb44, transparent);
+}

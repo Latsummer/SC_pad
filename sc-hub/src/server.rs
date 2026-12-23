@@ -458,9 +458,13 @@ mod tests {
         let (status, body) = request(display_addr, "GET", "/", "").await;
         assert_eq!(status, 200);
         assert!(body.contains("飞船控制台"));
-        assert!(body.contains(r#"data-theme="rsi-mk2""#));
+        assert!(DISPLAY_THEMES
+            .iter()
+            .any(|theme| body.contains(&format!(r#"data-theme="{theme}""#))));
+        assert!(body.contains(r#"<meta name="sc-theme-fallback" content="1" />"#));
         let (_, body) = request(display_addr, "GET", "/?theme=origin&demo=1", "").await;
         assert!(body.contains(r#"data-theme="origin" data-view="ship""#));
+        assert!(!body.contains(r#"name="sc-theme-fallback""#));
         hub.publish_snapshot(
             json!({"vehicle":{"class_name":"ORIG_600i"}}),
             json!({}),
@@ -469,8 +473,40 @@ mod tests {
         .await;
         let (_, body) = request(display_addr, "GET", "/", "").await;
         assert!(body.contains(r#"data-theme="origin""#));
+        assert!(!body.contains(r#"name="sc-theme-fallback""#));
         let (_, body) = request(display_addr, "GET", "/?theme=rsi-mk2", "").await;
         assert!(body.contains(r#"data-theme="rsi-mk2""#));
+        assert!(!body.contains(r#"name="sc-theme-fallback""#));
+        for vehicle in [
+            json!({"class_name":"DRAK_Cutlass_Black"}),
+            json!({"manufacturer":"Drake Interplanetary"}),
+        ] {
+            assert_eq!(
+                initial_theme("", &json!({"vehicle":vehicle})),
+                ("drake", false)
+            );
+        }
+        for state in [
+            json!({}),
+            json!({"vehicle":{"class_name":"ANVL_Arrow"}}),
+            json!({"vehicle":{"manufacturer":"Anvil Aerospace"}}),
+        ] {
+            let (theme, fallback) = initial_theme("", &state);
+            assert!(DISPLAY_THEMES.contains(&theme));
+            assert!(fallback);
+        }
+        assert_eq!(initial_theme("demo=1", &json!({})), ("rsi-mk2", false));
+        let (_, body) = request(display_addr, "GET", "/?theme=drake&demo=1", "").await;
+        assert!(body.contains(r#"data-theme="drake" data-view="ship""#));
+        for path in [
+            "/drake-reveal.js",
+            "/drake-reveal.css",
+            "/themes/drake.css",
+            "/assets/drake-mark.svg",
+        ] {
+            assert_eq!(request(display_addr, "GET", path, "").await.0, 200);
+            assert_eq!(request(control_addr, "GET", path, "").await.0, 404);
+        }
         let (status, _) = request(display_addr, "POST", "/api/source/forget", "{}").await;
         assert_eq!(status, 404);
         let (status, _) = request(display_addr, "GET", "/control.js", "").await;
@@ -788,15 +824,32 @@ async fn send_control(
     }
 }
 
-// Match the browser's isOriginShip before any stylesheet or module runs.
-fn initial_origin(query: &str, state: &Value) -> bool {
+const DISPLAY_THEMES: [&str; 3] = ["rsi-mk2", "origin", "drake"];
+
+fn random_fallback_theme() -> &'static str {
+    use std::collections::hash_map::RandomState;
+    use std::hash::{BuildHasher, Hasher};
+
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let mut hasher = RandomState::new().build_hasher();
+    hasher.write_u128(nanos);
+    DISPLAY_THEMES[(hasher.finish() % DISPLAY_THEMES.len() as u64) as usize]
+}
+
+// Mirror matchedTheme() so the first paint already uses the selected theme.
+// The boolean reports whether the theme came from the random unknown-ship fallback.
+fn initial_theme(query: &str, state: &Value) -> (&'static str, bool) {
     match query_value(query, "theme").as_deref() {
-        Some("origin") => return true,
-        Some("rsi-mk2") => return false,
+        Some("origin") => return ("origin", false),
+        Some("drake") => return ("drake", false),
+        Some("rsi-mk2") => return ("rsi-mk2", false),
         _ => {}
     }
     if query_value(query, "demo").as_deref() == Some("1") {
-        return false;
+        return ("rsi-mk2", false);
     }
     let vehicle = &state["vehicle"];
     let maker = vehicle["manufacturer"]
@@ -804,21 +857,31 @@ fn initial_origin(query: &str, state: &Value) -> bool {
         .unwrap_or_default()
         .trim()
         .to_ascii_lowercase();
-    maker.starts_with("起源")
-        || maker
-            .strip_prefix("origin")
-            .or_else(|| maker.strip_prefix("orig"))
-            .is_some_and(|tail| {
-                tail.is_empty()
-                    || tail.starts_with([' ', '_', '-'])
-                    || tail.starts_with("jumpworks")
-            })
-        || vehicle["class_name"]
-            .as_str()
-            .unwrap_or_default()
-            .to_ascii_lowercase()
-            .split_once('_')
-            .is_some_and(|(prefix, _)| matches!(prefix, "orig" | "origin"))
+    let class = vehicle["class_name"]
+        .as_str()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let prefix = class.split_once('_').map(|(prefix, _)| prefix);
+    let matches_maker = |name: &str, suffix: &str| {
+        maker.strip_prefix(name).is_some_and(|tail| {
+            tail.is_empty() || tail.starts_with([' ', '_', '-']) || tail.starts_with(suffix)
+        })
+    };
+    if maker.starts_with("德雷克")
+        || matches_maker("drake", "interplanetary")
+        || matches_maker("drak", "interplanetary")
+        || matches!(prefix, Some("drak" | "drake"))
+    {
+        ("drake", false)
+    } else if maker.starts_with("起源")
+        || matches_maker("origin", "jumpworks")
+        || matches_maker("orig", "jumpworks")
+        || matches!(prefix, Some("orig" | "origin"))
+    {
+        ("origin", false)
+    } else {
+        (random_fallback_theme(), true)
+    }
 }
 
 async fn handle_connection(
@@ -844,16 +907,29 @@ async fn handle_connection(
 
     match path {
         "/" | "/index.html" if surface == Surface::Display => {
-            let origin_html;
-            let html = if initial_origin(&request.query, &hub.latest.read().await.state) {
-                origin_html = RSI_INDEX_HTML
-                    .replacen("data-theme=\"rsi-mk2\"", "data-theme=\"origin\"", 1)
-                    .replacen("RSI 飞船控制台", "Origin 飞船控制台", 1)
-                    .replacen("宙斯 Mk II ES", "600i", 1);
-                &origin_html
-            } else {
-                RSI_INDEX_HTML
-            };
+            let (theme, fallback) = initial_theme(&request.query, &hub.latest.read().await.state);
+            let mut html = String::from(RSI_INDEX_HTML);
+            if theme != "rsi-mk2" {
+                let (brand, ship) = match theme {
+                    "drake" => ("Drake", "黑弯刀"),
+                    _ => ("Origin", "600i"),
+                };
+                html = html
+                    .replacen(
+                        r#"data-theme="rsi-mk2""#,
+                        &format!(r#"data-theme="{theme}""#),
+                        1,
+                    )
+                    .replacen("RSI 飞船控制台", &format!("{brand} 飞船控制台"), 1)
+                    .replacen("宙斯 Mk II ES", ship, 1);
+            }
+            if fallback {
+                html = html.replacen(
+                    r#"<script src="./theme-init.js"#,
+                    "<meta name=\"sc-theme-fallback\" content=\"1\" />\n  <script src=\"./theme-init.js",
+                    1,
+                );
+            }
             write_response(
                 &mut stream,
                 "200 OK",
@@ -898,6 +974,7 @@ async fn handle_connection(
         | "/theme-init.js"
         | "/ship-presentation.js"
         | "/rsi-reveal.js"
+        | "/drake-reveal.js"
         | "/origin-reveal.js"
         | "/quantum-flight.js"
             if surface == Surface::Display =>
@@ -911,6 +988,7 @@ async fn handle_connection(
                     "/ship-presentation.js" => include_bytes!("../web/ship-presentation.js"),
                     "/quantum-flight.js" => include_bytes!("../web/quantum-flight.js"),
                     "/rsi-reveal.js" => include_bytes!("../web/rsi-reveal.js"),
+                    "/drake-reveal.js" => include_bytes!("../web/drake-reveal.js"),
                     "/origin-reveal.js" => include_bytes!("../web/origin-reveal.js"),
                     "/origin-glass.js" => include_bytes!("../web/origin-glass.js"),
                     _ => RSI_APP_JS.as_bytes(),
@@ -930,10 +1008,12 @@ async fn handle_connection(
             .await
         }
         "/themes/rsi.css"
+        | "/themes/drake.css"
         | "/themes/origin.css"
         | "/themes/rsi-mk2.css"
         | "/themes/walk-holo.css"
         | "/rsi-reveal.css"
+        | "/drake-reveal.css"
         | "/origin-reveal.css"
             if surface == Surface::Display =>
         {
@@ -942,10 +1022,12 @@ async fn handle_connection(
                 "200 OK",
                 "text/css; charset=utf-8",
                 match path {
+                    "/themes/drake.css" => include_str!("../web/themes/drake.css"),
                     "/themes/origin.css" => ORIGIN_CSS,
                     "/themes/rsi-mk2.css" => RSI_MK2_CSS,
                     "/themes/walk-holo.css" => WALK_HOLO_CSS,
                     "/rsi-reveal.css" => RSI_REVEAL_CSS,
+                    "/drake-reveal.css" => include_str!("../web/drake-reveal.css"),
                     "/origin-reveal.css" => include_str!("../web/origin-reveal.css"),
                     _ => RSI_THEME_CSS,
                 }
@@ -954,7 +1036,10 @@ async fn handle_connection(
             )
             .await
         }
-        "/assets/shared-icons.svg" | "/assets/origin-logo.svg" | "/assets/rsi-logo.svg"
+        "/assets/shared-icons.svg"
+        | "/assets/drake-mark.svg"
+        | "/assets/origin-logo.svg"
+        | "/assets/rsi-logo.svg"
             if surface == Surface::Display =>
         {
             write_response(
@@ -963,6 +1048,7 @@ async fn handle_connection(
                 "image/svg+xml; charset=utf-8",
                 match path {
                     "/assets/shared-icons.svg" => include_bytes!("../web/assets/shared-icons.svg"),
+                    "/assets/drake-mark.svg" => include_bytes!("../web/assets/drake-mark.svg"),
                     "/assets/origin-logo.svg" => ORIGIN_LOGO_SVG.as_bytes(),
                     _ => RSI_LOGO_SVG.as_bytes(),
                 },

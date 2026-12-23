@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <script src="./theme-init.js?v=theme-3"></script>
+  <script src="./theme-init.js?v=theme-5"></script>
   <title>SC Pad · RSI 飞船控制台</title>
   <link rel="stylesheet" href="./styles.css?v=fullscreen-2" />
   <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-9" />
@@ -11,6 +11,8 @@
   <link rel="stylesheet" href="./rsi-reveal.css" />
   <link rel="stylesheet" href="./origin-reveal.css" />
   <link rel="stylesheet" href="./themes/origin.css?v=origin-6" />
+  <link rel="stylesheet" href="./themes/drake.css" />
+  <link rel="stylesheet" href="./drake-reveal.css" />
 </head>
 <body>
   <svg class="origin-silk" aria-hidden="true" width="0" height="0" viewBox="0 0 1600 1000" preserveAspectRatio="none">
@@ -53,12 +55,14 @@
     <header class="topbar">
       <div class="brand">
         <button class="brand-mark" type="button" aria-label="切换飞船主题" aria-expanded="false" aria-controls="theme-picker">
+          <img class="drake-mark" src="./assets/drake-mark.svg" alt="Drake Interplanetary" />
           <img class="origin-mark" src="./assets/origin-logo.svg" alt="Origin Jumpworks" />
           <img src="./assets/rsi-logo.svg" alt="Roberts Space Industries" />
         </button>
         <div id="theme-picker" role="group" aria-label="飞船主题" hidden>
           <button type="button" data-ship-theme="rsi-mk2"><img src="./assets/rsi-logo.svg" alt="">RSI</button>
           <button type="button" data-ship-theme="origin"><img src="./assets/origin-logo.svg" alt="">Origin</button>
+          <button type="button" data-ship-theme="drake"><img src="./assets/drake-mark.svg" alt="">Drake</button>
         </div>
         <div class="brand-copy">
           <span class="eyebrow" id="console-eyebrow">ROBERTS SPACE INDUSTRIES</span>
@@ -141,22 +145,27 @@
                   <div class="flight-metric flight-metric-speed">
                     <span class="flight-label">当前速度</span>
                     <b><span id="speed">184</span><small>m/s</small></b>
+                    <canvas class="flight-tape" width="400" height="44" aria-hidden="true"></canvas>
                   </div>
                   <div class="flight-metric">
                     <span class="flight-label">离地高度</span>
                     <b><span id="flight-altitude">24.8</span><small>m</small></b>
+                    <canvas class="flight-tape" width="400" height="44" aria-hidden="true"></canvas>
                   </div>
                   <div class="flight-metric">
                     <span class="flight-label">垂直速度</span>
                     <b><span id="flight-vsi">+4.6</span><small>m/s</small></b>
+                    <canvas class="flight-tape" width="400" height="44" aria-hidden="true"></canvas>
                   </div>
                   <div class="flight-metric">
                     <span class="flight-label">G 值</span>
                     <b><span id="flight-g">1.2</span><small>G</small></b>
+                    <canvas class="flight-tape" width="400" height="44" aria-hidden="true"></canvas>
                   </div>
                   <div class="flight-metric">
                     <span class="flight-label">航向</span>
                     <b><span id="flight-heading">359</span><small>°</small></b>
+                    <canvas class="flight-tape" width="400" height="44" aria-hidden="true"></canvas>
                   </div>
                 </div>
               </section>

@@ -1,14 +1,20 @@
 import * as rsiReveal from './rsi-reveal.js';
 import * as originReveal from './origin-reveal.js';
+import * as drakeReveal from './drake-reveal.js';
 
 const themes = {
   'rsi-mk2': {
     name: 'RSI', manufacturer: 'ROBERTS SPACE INDUSTRIES', demoShip: '宙斯 Mk II ES',
-    shield: [0.39, 0.55, 1], reveal: rsiReveal,
+    shield: [0.37, 0.65, 1], shieldBrightness: 1.24, hullSegments: 20, reveal: rsiReveal,
+  },
+  drake: {
+    name: 'Drake', manufacturer: 'DRAKE INTERPLANETARY', demoShip: '黑弯刀',
+    shieldText: "#ffedc8", shieldCaption: "#d3ba8d",
+    shield: [1, 0.61, 0.18], reveal: drakeReveal,
   },
   origin: {
     name: 'Origin', manufacturer: 'ORIGIN', demoShip: '600i',
-    shield: [0.5, 0.96, 1], reveal: originReveal,
+    shield: [0.55, 0.96, 1], shieldBrightness: 1.18, hullWeight: 400, barScale: 0.45, reveal: originReveal,
     activate: () => import('./origin-glass.js').then(module => module.refreshGlass()).catch(console.warn),
   },
 };
@@ -19,7 +25,7 @@ export function current() {
 
 export const demoShip = themes[shipTheme.initial].demoShip;
 
-// Both animations receive the same dashboard elements, independent of layout selectors.
+// All animations receive the same dashboard elements, independent of layout selectors.
 function dashboardParts() {
   return {
     topbar: document.querySelector('.topbar'),
@@ -53,13 +59,32 @@ const previewTheme = displayOptions.get('theme');
 const themeTrigger = document.querySelector('.brand-mark');
 const themePicker = document.querySelector('#theme-picker');
 const demo = displayOptions.get('demo') === '1';
+const themeIds = Object.keys(themes);
 let shipClass = '';
 let usePreview = true;
+let fallbackTheme = shipTheme.initialFallback ? shipTheme.initial : null;
+let fallbackThemeUsed = false;
+
+function randomFallbackTheme() {
+  if (globalThis.crypto?.getRandomValues) {
+    const value = new Uint32Array(1);
+    globalThis.crypto.getRandomValues(value);
+    return themeIds[value[0] % themeIds.length];
+  }
+  return themeIds[Math.floor(Math.random() * themeIds.length)];
+}
 
 function matchedTheme(vehicle) {
   if (demo || (usePreview && Object.hasOwn(themes, previewTheme))) return shipTheme.initial;
-  return /^(?:orig(?:in)?(?:$|[ _-]|jumpworks)|起源)/i.test(vehicle?.manufacturer?.trim()) ||
-    /^orig(?:in)?_/i.test(vehicle?.class_name) ? 'origin' : 'rsi-mk2';
+  const manufacturer = vehicle?.manufacturer?.trim();
+  const className = vehicle?.class_name;
+  if (/^(?:drak(?:e)?(?:$|[ _-]|interplanetary)|德雷克)/i.test(manufacturer) ||
+      /^drake?_/i.test(className)) return 'drake';
+  if (/^(?:orig(?:in)?(?:$|[ _-]|jumpworks)|起源)/i.test(manufacturer) ||
+      /^orig(?:in)?_/i.test(className)) return 'origin';
+  if (!fallbackTheme) fallbackTheme = randomFallbackTheme();
+  fallbackThemeUsed = true;
+  return fallbackTheme;
 }
 
 function toggleThemePicker(open) {
@@ -93,12 +118,17 @@ export function initialize({ redraw, feedback }) {
     }
   });
   applyShipTheme(document.documentElement.dataset.theme);
+  if (demo && displayOptions.get('boot') === '1') play();
 }
 
 export function sync(vehicle, boarded, shipIdentityKnown) {
   const current = vehicle?.class_name || '';
   const trackedClass = shipTheme.saved?.shipClass || shipClass;
   const changedShip = Boolean(current && trackedClass && current !== trackedClass);
+  if (changedShip && fallbackThemeUsed) {
+    fallbackTheme = null;
+    fallbackThemeUsed = false;
+  }
   if (boarded || changedShip) {
     shipTheme.save(null);
     usePreview = false;

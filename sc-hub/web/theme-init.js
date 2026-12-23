@@ -4,18 +4,21 @@ const shipTheme = (() => {
   const params = new URLSearchParams(location.search);
   const preview = params.get('theme');
   const demo = params.get('demo') === '1';
-  const valid = value => value === 'origin' || value === 'rsi-mk2';
+  const valid = value => value === 'drake' || value === 'origin' || value === 'rsi-mk2';
   const key = 'ship-theme-v2-' + (demo ? 'demo' : 'live') + '-' + (preview || 'auto');
   const root = document.documentElement;
   const initial = valid(preview) ? preview : root.dataset.theme;
+  const initialFallback = !demo && !valid(preview) &&
+    document.querySelector('meta[name="sc-theme-fallback"]')?.content === '1';
   let state = null;
   try {
     const stored = JSON.parse(localStorage.getItem(key));
     if (valid(stored?.theme)) {
-      const autoTheme = valid(stored.autoTheme) ? stored.autoTheme : initial;
+      const manual = stored.manual ?? true;
+      const autoTheme = manual && valid(stored.autoTheme) ? stored.autoTheme : initial;
       state = {
-        theme: stored.theme,
-        manual: stored.manual ?? true,
+        theme: manual ? stored.theme : initial,
+        manual,
         shipClass: typeof stored.shipClass === 'string' ? stored.shipClass : '',
         autoTheme,
       };
@@ -32,11 +35,12 @@ const shipTheme = (() => {
   }
   if (!state) {
     state = { theme: initial, manual: false, shipClass: '', autoTheme: initial };
-    persist();
   }
+  persist();
   root.dataset.theme = state.theme;
   return {
     initial,
+    initialFallback,
     get saved() { return state; },
     save(value) {
       if (value && valid(value.theme)) {
