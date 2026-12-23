@@ -5,20 +5,21 @@
     "mineral_directory": "https://scminer.rocks/data/mineral-directory",
     "ore_by_location": "https://scminer.rocks/data/ore-by-location",
     "signature_scanner": "https://scminer.rocks/data/signature-scanner",
-    "retrieved_at": "2026-11-17T07:00:54.361514+00:00",
-    "robots_policy_observed": "Public pages allowed; /api/ excluded"
+    "retrieved_at": "2026-12-23T07:58:59.454949+00:00",
+    "robots_policy_observed": "Public pages allowed; /api/ excluded",
+    "prices_source": "UEX in-game terminal sell prices (ores per SCU, gems per unit); hand-entered for the rest"
   },
-  "game_data_version": "4.10.3-live.12881860",
-  "source_updated_at": "2026-11-12T23:55:00.000Z",
+  "game_data_version": "5.0.0-live.13468618",
+  "source_updated_at": "2026-12-19T09:31:45.283Z",
   "notes": {
     "abundance": "Source telemetry used for ranking; display_percent is the rounded value shown on the location page.",
-    "price": "Static SCMINER server-base price, not live UEX pricing.",
+    "price": "Static SCMINER server-base value; the source snapshot records UEX terminal sell prices for some entries and hand-entered values for the rest. This is not a live UEX lookup.",
     "signature": "For ship-mined ores, observed signature = unit_signature × same-mineral rock count. Exact collisions may produce multiple candidates.",
     "availability": "Rows with abundance 0 are retained but marked unavailable."
   },
   "counts": {
     "minerals": 37,
-    "locations": 53,
+    "locations": 54,
     "distributions": 495,
     "signature_rows": 260
   },
@@ -33,9 +34,9 @@
       "source_category": "ship",
       "tier": "uncommon",
       "price": {
-        "amount": 11000.0,
+        "amount": 9767.0,
         "unit": "aUEC/SCU",
-        "scu_equivalent": 11000.0,
+        "scu_equivalent": 9767.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -95,9 +96,9 @@
       "source_category": "ship",
       "tier": "common",
       "price": {
-        "amount": 3800.0,
+        "amount": 3750.0,
         "unit": "aUEC/SCU",
-        "scu_equivalent": 3800.0,
+        "scu_equivalent": 3750.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -153,9 +154,9 @@
       "source_category": "fps",
       "tier": "common",
       "price": {
-        "amount": 152.0,
+        "amount": 101.0,
         "unit": "aUEC/unit",
-        "scu_equivalent": 152000.0,
+        "scu_equivalent": 101000.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -193,9 +194,9 @@
       "source_category": "ship",
       "tier": "uncommon",
       "price": {
-        "amount": null,
+        "amount": 5100.0,
         "unit": "aUEC/SCU",
-        "scu_equivalent": null,
+        "scu_equivalent": 5100.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -219,18 +220,18 @@
         ]
       },
       "composition": {
-        "secondary": "Silicon",
-        "tertiary": "Quartz",
+        "secondary": "Agricium",
+        "tertiary": "Titanium",
         "associated_minerals": [
           {
             "role": "secondary",
-            "mineral_id": "silicon",
-            "mineral": "Silicon"
+            "mineral_id": "agricium",
+            "mineral": "Agricium"
           },
           {
             "role": "tertiary_trace",
-            "mineral_id": "quartz",
-            "mineral": "Quartz"
+            "mineral_id": "titanium",
+            "mineral": "Titanium"
           }
         ]
       },
@@ -255,9 +256,9 @@
       "source_category": "vehicle",
       "tier": "common",
       "price": {
-        "amount": 120.0,
+        "amount": 145.0,
         "unit": "aUEC/unit",
-        "scu_equivalent": 120000.0,
+        "scu_equivalent": 145000.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -295,9 +296,9 @@
       "source_category": "ship",
       "tier": "rare",
       "price": {
-        "amount": 4700.0,
+        "amount": 20000.0,
         "unit": "aUEC/SCU",
-        "scu_equivalent": 4700.0,
+        "scu_equivalent": 20000.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -346,9 +347,9 @@
       "source_category": "ship",
       "tier": "rare",
       "price": {
-        "amount": 18000.0,
+        "amount": 29000.0,
         "unit": "aUEC/SCU",
-        "scu_equivalent": 18000.0,
+        "scu_equivalent": 29000.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -408,9 +409,9 @@
       "source_category": "ship",
       "tier": "rare",
       "price": {
-        "amount": 25000.0,
+        "amount": 27000.0,
         "unit": "aUEC/SCU",
-        "scu_equivalent": 25000.0,
+        "scu_equivalent": 27000.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -463,16 +464,17 @@
     {
       "id": "carinite",
       "name": "Carinite",
-      "category": "ship",
+      "category": "fps",
       "mining_methods": [
-        "ship"
+        "roc",
+        "fps"
       ],
-      "source_category": "ship",
+      "source_category": "fps",
       "tier": "common",
       "price": {
-        "amount": 0.0,
-        "unit": "aUEC/SCU",
-        "scu_equivalent": 0.0,
+        "amount": null,
+        "unit": "aUEC/unit",
+        "scu_equivalent": null,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -510,9 +512,9 @@
       "source_category": "ship",
       "tier": "common",
       "price": {
-        "amount": 3700.0,
+        "amount": 3800.0,
         "unit": "aUEC/SCU",
-        "scu_equivalent": 3700.0,
+        "scu_equivalent": 3800.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -625,9 +627,9 @@
       "source_category": "fps",
       "tier": "common",
       "price": {
-        "amount": 130.0,
+        "amount": 146.0,
         "unit": "aUEC/unit",
-        "scu_equivalent": 130000.0,
+        "scu_equivalent": 146000.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -665,9 +667,9 @@
       "source_category": "vehicle",
       "tier": "common",
       "price": {
-        "amount": 220.0,
+        "amount": 343.0,
         "unit": "aUEC/unit",
-        "scu_equivalent": 220000.0,
+        "scu_equivalent": 343000.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -705,9 +707,9 @@
       "source_category": "vehicle",
       "tier": "common",
       "price": {
-        "amount": 145.0,
+        "amount": 99.0,
         "unit": "aUEC/unit",
-        "scu_equivalent": 145000.0,
+        "scu_equivalent": 99000.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -745,9 +747,9 @@
       "source_category": "ship",
       "tier": "rare",
       "price": {
-        "amount": 32000.0,
+        "amount": 33000.0,
         "unit": "aUEC/SCU",
-        "scu_equivalent": 32000.0,
+        "scu_equivalent": 33000.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -808,9 +810,9 @@
       "source_category": "fps",
       "tier": "common",
       "price": {
-        "amount": 275.0,
+        "amount": 553.0,
         "unit": "aUEC/unit",
-        "scu_equivalent": 275000.0,
+        "scu_equivalent": 553000.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -848,9 +850,9 @@
       "source_category": "ship",
       "tier": "common",
       "price": {
-        "amount": 4000.0,
+        "amount": 4800.0,
         "unit": "aUEC/SCU",
-        "scu_equivalent": 4000.0,
+        "scu_equivalent": 4800.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -1012,9 +1014,9 @@
       "source_category": "fps",
       "tier": "common",
       "price": {
-        "amount": 0.0,
+        "amount": 22571.0,
         "unit": "aUEC/unit",
-        "scu_equivalent": 0.0,
+        "scu_equivalent": 22571000.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -1052,9 +1054,9 @@
       "source_category": "fps",
       "tier": "common",
       "price": {
-        "amount": 17640.0,
+        "amount": 1565.0,
         "unit": "aUEC/unit",
-        "scu_equivalent": 17640000.0,
+        "scu_equivalent": 1565000.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -1092,9 +1094,9 @@
       "source_category": "ship",
       "tier": "uncommon",
       "price": {
-        "amount": 9100.0,
+        "amount": 8900.0,
         "unit": "aUEC/SCU",
-        "scu_equivalent": 9100.0,
+        "scu_equivalent": 8900.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -1149,9 +1151,9 @@
       "source_category": "ship",
       "tier": "epic",
       "price": {
-        "amount": 24000.0,
+        "amount": 51000.0,
         "unit": "aUEC/SCU",
-        "scu_equivalent": 24000.0,
+        "scu_equivalent": 51000.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -1206,9 +1208,9 @@
       "source_category": "ship",
       "tier": "epic",
       "price": {
-        "amount": null,
+        "amount": 46000.0,
         "unit": "aUEC/SCU",
-        "scu_equivalent": null,
+        "scu_equivalent": 46000.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -1263,9 +1265,9 @@
       "source_category": "ship",
       "tier": "legendary",
       "price": {
-        "amount": 200000.0,
+        "amount": 160000.0,
         "unit": "aUEC/SCU",
-        "scu_equivalent": 200000.0,
+        "scu_equivalent": 160000.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -1320,9 +1322,9 @@
       "source_category": "ship",
       "tier": "common",
       "price": {
-        "amount": 1700.0,
+        "amount": 4400.0,
         "unit": "aUEC/SCU",
-        "scu_equivalent": 1700.0,
+        "scu_equivalent": 4400.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -1439,9 +1441,9 @@
       "source_category": "fps",
       "tier": "common",
       "price": {
-        "amount": 0.0,
+        "amount": 500.0,
         "unit": "aUEC/unit",
-        "scu_equivalent": 0.0,
+        "scu_equivalent": 500000.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -1479,9 +1481,9 @@
       "source_category": "fps",
       "tier": "common",
       "price": {
-        "amount": 0.0,
+        "amount": 34000.0,
         "unit": "aUEC/unit",
-        "scu_equivalent": 0.0,
+        "scu_equivalent": 34000000.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -1519,9 +1521,9 @@
       "source_category": "ship",
       "tier": "legendary",
       "price": {
-        "amount": 0.0,
+        "amount": 130000.0,
         "unit": "aUEC/SCU",
-        "scu_equivalent": 0.0,
+        "scu_equivalent": 130000.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -1545,9 +1547,20 @@
         ]
       },
       "composition": {
-        "secondary": null,
-        "tertiary": null,
-        "associated_minerals": []
+        "secondary": "Gold",
+        "tertiary": "Torite",
+        "associated_minerals": [
+          {
+            "role": "secondary",
+            "mineral_id": "gold",
+            "mineral": "Gold"
+          },
+          {
+            "role": "tertiary_trace",
+            "mineral_id": "torite",
+            "mineral": "Torite"
+          }
+        ]
       },
       "properties": {
         "instability": "Extreme",
@@ -1570,9 +1583,9 @@
       "source_category": "ship",
       "tier": "common",
       "price": {
-        "amount": 2200.0,
+        "amount": 2400.0,
         "unit": "aUEC/SCU",
-        "scu_equivalent": 2200.0,
+        "scu_equivalent": 2400.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -1597,17 +1610,12 @@
       },
       "composition": {
         "secondary": "Hephaestanite",
-        "tertiary": "Quartz",
+        "tertiary": null,
         "associated_minerals": [
           {
             "role": "secondary",
             "mineral_id": "hephaestanite",
             "mineral": "Hephaestanite"
-          },
-          {
-            "role": "tertiary_trace",
-            "mineral_id": "quartz",
-            "mineral": "Quartz"
           }
         ]
       },
@@ -1689,9 +1697,9 @@
       "source_category": "ship",
       "tier": "rare",
       "price": {
-        "amount": 22000.0,
+        "amount": 27500.0,
         "unit": "aUEC/SCU",
-        "scu_equivalent": 22000.0,
+        "scu_equivalent": 27500.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -1740,9 +1748,9 @@
       "source_category": "ship",
       "tier": "common",
       "price": {
-        "amount": 4000.0,
+        "amount": 4250.0,
         "unit": "aUEC/SCU",
-        "scu_equivalent": 4000.0,
+        "scu_equivalent": 4250.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -1859,9 +1867,9 @@
       "source_category": "ship",
       "tier": "uncommon",
       "price": {
-        "amount": 7900.0,
+        "amount": 7700.0,
         "unit": "aUEC/SCU",
-        "scu_equivalent": 7900.0,
+        "scu_equivalent": 7700.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -1910,9 +1918,9 @@
       "source_category": "ship",
       "tier": "uncommon",
       "price": {
-        "amount": 10000.0,
+        "amount": 9750.0,
         "unit": "aUEC/SCU",
-        "scu_equivalent": 10000.0,
+        "scu_equivalent": 9750.0,
         "basis": "SCMINER server base"
       },
       "scan": {
@@ -2031,7 +2039,7 @@
       "orbit": "Hurston",
       "system": "Stanton",
       "body_type": "Moon",
-      "gravity": "0.38G",
+      "gravity": "0.36G",
       "environment": [
         "Extreme Heat"
       ]
@@ -2053,7 +2061,7 @@
       "orbit": "Hurston",
       "system": "Stanton",
       "body_type": "Moon",
-      "gravity": "0.32G",
+      "gravity": "0.36G",
       "environment": [
         "Extreme Heat"
       ]
@@ -2063,8 +2071,8 @@
       "name": "Breaker Stations Interior",
       "orbit": "Nyx Star",
       "system": "Nyx",
-      "body_type": "Moon",
-      "gravity": "0.35G",
+      "body_type": "Other",
+      "gravity": "Not confirmed",
       "environment": []
     },
     {
@@ -2072,8 +2080,8 @@
       "name": "Breaker Stations Large Geode",
       "orbit": "Nyx Star",
       "system": "Nyx",
-      "body_type": "Moon",
-      "gravity": "0.35G",
+      "body_type": "Other",
+      "gravity": "Not confirmed",
       "environment": []
     },
     {
@@ -2137,7 +2145,7 @@
       "orbit": "microTech",
       "system": "Stanton",
       "body_type": "Moon",
-      "gravity": "0.35G",
+      "gravity": "0.36G",
       "environment": [
         "Extreme Cold"
       ]
@@ -2148,9 +2156,9 @@
       "orbit": "Crusader",
       "system": "Stanton",
       "body_type": "Moon",
-      "gravity": "0.34G",
+      "gravity": "0.36G",
       "environment": [
-        "Volcanic"
+        "Toxic Atmosphere"
       ]
     },
     {
@@ -2159,7 +2167,7 @@
       "orbit": "microTech",
       "system": "Stanton",
       "body_type": "Moon",
-      "gravity": "0.35G",
+      "gravity": "0.36G",
       "environment": [
         "Extreme Cold"
       ]
@@ -2170,9 +2178,9 @@
       "orbit": "Crusader",
       "system": "Stanton",
       "body_type": "Moon",
-      "gravity": "0.35G",
+      "gravity": "0.36G",
       "environment": [
-        "Dense Atmosphere"
+        "Extreme Heat"
       ]
     },
     {
@@ -2181,7 +2189,7 @@
       "orbit": "microTech",
       "system": "Stanton",
       "body_type": "Moon",
-      "gravity": "0.34G",
+      "gravity": "0.36G",
       "environment": [
         "Extreme Cold"
       ]
@@ -2278,7 +2286,7 @@
       "orbit": "Hurston",
       "system": "Stanton",
       "body_type": "Moon",
-      "gravity": "0.35G",
+      "gravity": "0.36G",
       "environment": [
         "Vacuum Belt"
       ]
@@ -2300,7 +2308,7 @@
       "orbit": "ArcCorp",
       "system": "Stanton",
       "body_type": "Moon",
-      "gravity": "0.34G",
+      "gravity": "0.36G",
       "environment": [
         "Extreme Cold"
       ]
@@ -2366,10 +2374,19 @@
       "orbit": "Hurston",
       "system": "Stanton",
       "body_type": "Moon",
-      "gravity": "0.32G",
+      "gravity": "0.36G",
       "environment": [
         "Low Gravity"
       ]
+    },
+    {
+      "id": "nyx-i",
+      "name": "Nyx I",
+      "orbit": "Nyx Star",
+      "system": "Nyx",
+      "body_type": "Planet",
+      "gravity": "TBC",
+      "environment": []
     },
     {
       "id": "pyro-i",
@@ -2390,7 +2407,7 @@
       "body_type": "Planet",
       "gravity": "0.90G",
       "environment": [
-        "Toxic Atmosphere"
+        "Extreme Heat"
       ]
     },
     {
@@ -2400,9 +2417,7 @@
       "system": "Pyro",
       "body_type": "Planet",
       "gravity": "0.95G",
-      "environment": [
-        "Volcanic"
-      ]
+      "environment": []
     },
     {
       "id": "pyro-iv",
@@ -2423,7 +2438,7 @@
       "body_type": "Moon",
       "gravity": "0.35G",
       "environment": [
-        "Extreme Heat"
+        "Toxic Atmosphere"
       ]
     },
     {
@@ -2434,7 +2449,7 @@
       "body_type": "Moon",
       "gravity": "0.34G",
       "environment": [
-        "Volcanic"
+        "Extreme Cold"
       ]
     },
     {
@@ -2445,7 +2460,7 @@
       "body_type": "Moon",
       "gravity": "0.32G",
       "environment": [
-        "Extreme Heat"
+        "Extreme Cold"
       ]
     },
     {
@@ -2456,7 +2471,7 @@
       "body_type": "Moon",
       "gravity": "0.33G",
       "environment": [
-        "Volcanic"
+        "Toxic Atmosphere"
       ]
     },
     {
@@ -2478,7 +2493,7 @@
       "body_type": "Moon",
       "gravity": "0.33G",
       "environment": [
-        "Volcanic"
+        "Toxic Atmosphere"
       ]
     },
     {
@@ -2498,7 +2513,7 @@
       "orbit": "ArcCorp",
       "system": "Stanton",
       "body_type": "Moon",
-      "gravity": "0.31G",
+      "gravity": "0.36G",
       "environment": [
         "Low Gravity"
       ]
@@ -2509,7 +2524,7 @@
       "orbit": "Crusader",
       "system": "Stanton",
       "body_type": "Moon",
-      "gravity": "0.35G",
+      "gravity": "0.36G",
       "environment": [
         "Extreme Cold"
       ]
@@ -5269,7 +5284,8 @@
       "mineral_id": "carinite",
       "mineral": "Carinite",
       "mining_methods": [
-        "ship"
+        "roc",
+        "fps"
       ],
       "abundance": 100.0,
       "display_percent": 100.0,

@@ -31,8 +31,8 @@ CATEGORY_TO_METHOD = {
     "fps": "fps",
 }
 
-ROC_GEMS = {"Hadanite", "Aphorite", "Dolivine", "Feynmaline", "Glacosite", "Beradom"}
-FPS_GEMS = {"Janalite", "Hadanite", "Aphorite", "Dolivine", "Jaclium", "Sadaryx", "Saldynium"}
+ROC_GEMS = {"Hadanite", "Aphorite", "Dolivine", "Feynmaline", "Glacosite", "Beradom", "Carinite"}
+FPS_GEMS = {"Janalite", "Hadanite", "Aphorite", "Dolivine", "Jaclium", "Sadaryx", "Saldynium", "Carinite"}
 
 
 def mining_methods(name: str, category: str) -> list[str]:
@@ -88,9 +88,19 @@ def extract_mineral_payload(chunk_text: str) -> dict:
     for match in pattern.finditer(chunk_text):
         decoded = ast.literal_eval(match.group(1))
         candidate = json.loads(decoded)
-        if isinstance(candidate, dict) and isinstance(candidate.get("minerals"), list):
+        if (
+            isinstance(candidate, dict)
+            and isinstance(candidate.get("version"), str)
+            and isinstance(candidate.get("updatedAt"), str)
+            and isinstance(candidate.get("minerals"), list)
+            and any(
+                isinstance(item, dict)
+                and {"name", "category", "props", "locations"} <= item.keys()
+                for item in candidate["minerals"]
+            )
+        ):
             return candidate
-    raise ValueError("No SCMINER mineral JSON payload found in the supplied chunk")
+    raise ValueError("No SCMINER mineral JSON payload with versioned mineral records found in the supplied chunk")
 
 
 def parse_location_page(html: str) -> tuple[list[dict], dict[tuple[str, str, str], float]]:
@@ -99,6 +109,10 @@ def parse_location_page(html: str) -> tuple[list[dict], dict[tuple[str, str, str
     tokens = parser.parts
     locations: list[dict] = []
     displayed_abundance: dict[tuple[str, str, str], float] = {}
+    try:
+        declared_count = int(tokens[tokens.index("celestial bodies") - 1])
+    except (ValueError, IndexError) as error:
+        raise ValueError("Could not read the location count from the ore-by-location page") from error
 
     for orbit_index, token in enumerate(tokens):
         if token != "Orbit:":
@@ -116,6 +130,8 @@ def parse_location_page(html: str) -> tuple[list[dict], dict[tuple[str, str, str
             "gravity": part[4],
             "environment": environments,
         }
+        if any(existing["name"] == location["name"] for existing in locations):
+            raise ValueError(f"Duplicate location card: {location['name']}")
         locations.append(location)
 
         cursor = first_method
@@ -125,17 +141,29 @@ def parse_location_page(html: str) -> tuple[list[dict], dict[tuple[str, str, str
                 cursor += 1
                 continue
             method = METHOD_HEADERS[header]
-            count = int(part[cursor + 1])
+            try:
+                count = int(part[cursor + 1])
+            except (ValueError, IndexError) as error:
+                raise ValueError(f"Unexpected method count for {location['name']}: {part[cursor:cursor + 4]}") from error
+            if cursor + 3 >= len(part) or part[cursor + 2] != ")":
+                raise ValueError(f"Unexpected method heading for {location['name']}: {part[cursor:cursor + 4]}")
             cursor += 4  # header, count, closing parenthesis, equipment label
             for _ in range(count):
-                mineral_name, value, unit = part[cursor : cursor + 3]
-                if unit != "%":
-                    raise ValueError(f"Unexpected abundance sequence: {part[cursor:cursor + 3]}")
-                displayed_abundance[(location["name"], mineral_name, method)] = float(value)
-                cursor += 3
+                mineral_name, displayed = part[cursor : cursor + 2]
+                if displayed == "by ground":
+                    cursor += 2
+                    continue
+                if not displayed.endswith("%"):
+                    raise ValueError(f"Unexpected abundance sequence: {part[cursor:cursor + 2]}")
+                try:
+                    value = float(displayed[:-1])
+                except ValueError as error:
+                    raise ValueError(f"Unexpected abundance sequence: {part[cursor:cursor + 2]}") from error
+                displayed_abundance[(location["name"], mineral_name, method)] = value
+                cursor += 2
 
-    if len(locations) != 53:
-        raise ValueError(f"Expected 53 location cards, found {len(locations)}")
+    if len(locations) != declared_count:
+        raise ValueError(f"Location page declared {declared_count} cards, found {len(locations)}")
     return locations, displayed_abundance
 
 
@@ -263,12 +291,13 @@ def build_dataset(payload: dict, location_html: str, retrieved_at: str) -> tuple
             "signature_scanner": "https://scminer.rocks/data/signature-scanner",
             "retrieved_at": retrieved_at,
             "robots_policy_observed": "Public pages allowed; /api/ excluded",
+            "prices_source": payload.get("pricesSource"),
         },
         "game_data_version": payload.get("version"),
         "source_updated_at": payload.get("updatedAt"),
         "notes": {
             "abundance": "Source telemetry used for ranking; display_percent is the rounded value shown on the location page.",
-            "price": "Static SCMINER server-base price, not live UEX pricing.",
+            "price": "Static SCMINER server-base value; the source snapshot records UEX terminal sell prices for some entries and hand-entered values for the rest. This is not a live UEX lookup.",
             "signature": "For ship-mined ores, observed signature = unit_signature × same-mineral rock count. Exact collisions may produce multiple candidates.",
             "availability": "Rows with abundance 0 are retained but marked unavailable.",
         },
