@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt, ErrorKind},
     net::{TcpListener, TcpStream},
-    sync::{broadcast, mpsc, watch, RwLock},
+    sync::{broadcast, mpsc, oneshot, watch, RwLock},
     time::timeout,
 };
 
@@ -27,7 +27,7 @@ const RSI_THEME_CSS: &str = include_str!("../web/themes/rsi.css");
 const ORIGIN_CSS: &str = include_str!("../web/themes/origin.css");
 const RSI_MK2_CSS: &str = include_str!("../web/themes/rsi-mk2.css");
 const WALK_HOLO_CSS: &str = include_str!("../web/themes/walk-holo.css");
-const MANUFACTURER_REVEAL_CSS: &str = include_str!("../web/themes/manufacturer-reveal.css");
+const RSI_REVEAL_CSS: &str = include_str!("../web/rsi-reveal.css");
 const ORIGIN_LOGO_SVG: &str = include_str!("../web/assets/origin-logo.svg");
 const RSI_LOGO_SVG: &str = include_str!("../web/assets/rsi-logo.svg");
 const RSI_THREE_CORE_JS: &str = include_str!("../web/vendor/three.core.js");
@@ -46,19 +46,38 @@ enum Surface {
 }
 
 pub enum ControlCommand {
-    ConnectLive { passphrase: String },
+    ConnectLive {
+        passphrase: String,
+    },
     ForgetPassphrase,
     ConnectMock,
+    Demo,
     Disconnect,
-    StartReplay { path: PathBuf, speed: f64 },
+    StartReplay {
+        path: PathBuf,
+        speed: f64,
+    },
     ReplayPlay,
     ReplayPause,
-    ReplaySetSpeed { speed: f64 },
-    ReplaySeekFrame { index: usize },
-    ReplaySeekStage { stage: usize },
+    ReplaySetSpeed {
+        speed: f64,
+    },
+    ReplaySeekFrame {
+        index: usize,
+    },
+    ReplaySeekStage {
+        stage: usize,
+    },
     StopReplay,
-    StartRecording { path: PathBuf, segment_mb: u64 },
+    StartRecording {
+        path: PathBuf,
+        segment_mb: u64,
+    },
     StopRecording,
+    UpdateSettings {
+        settings: crate::config::Settings,
+        reply: oneshot::Sender<Result<(), String>>,
+    },
 }
 
 #[derive(Clone)]
@@ -458,7 +477,11 @@ mod tests {
         assert_eq!(status, 404);
         let (status, _) = request(display_addr, "GET", "/observer/", "").await;
         assert_eq!(status, 404);
+        let (status, _) = request(display_addr, "POST", "/api/source/demo", "{}").await;
+        assert_eq!(status, 404);
         let (status, _) = request(display_addr, "POST", "/api/source/disconnect", "{}").await;
+        assert_eq!(status, 404);
+        let (status, _) = request(display_addr, "POST", "/api/settings", "{}").await;
         assert_eq!(status, 404);
         let (status, _) = request(display_addr, "POST", "/api/replay", "{}").await;
         assert_eq!(status, 404);
@@ -480,6 +503,11 @@ mod tests {
         let (status, body) = request(control_addr, "GET", "/", "").await;
         assert_eq!(status, 200);
         assert!(body.contains("遥测控制面"));
+        assert!(body.contains("demo-source"));
+        let mut commands = hub.take_control_receiver().expect("control receiver");
+        let (status, _) = request(control_addr, "POST", "/api/source/demo", "{}").await;
+        assert_eq!(status, 200);
+        assert!(matches!(commands.try_recv(), Ok(ControlCommand::Demo)));
         let (status, _) = request(control_addr, "GET", "/control.js", "").await;
         assert_eq!(status, 200);
         let (status, _) = request(control_addr, "GET", "/observer/", "").await;
@@ -490,6 +518,57 @@ mod tests {
         assert_eq!(status, 200);
         assert!(body.contains("/private/recordings"));
 
+        display_task.abort();
+        control_task.abort();
+    }
+
+    #[tokio::test]
+    async fn control_applies_settings_and_display_cannot_access_serial_ports() {
+        let hub = UiHub::new();
+        let mut commands = hub.take_control_receiver().expect("control receiver");
+        let display_listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("display bind");
+        let display_addr = display_listener.local_addr().expect("display addr");
+        let display_task = tokio::spawn(serve_display(display_listener, hub.clone()));
+        let control_listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("control bind");
+        let control_addr = control_listener.local_addr().expect("control addr");
+        let control_task = tokio::spawn(serve_control(control_listener, hub.clone()));
+
+        let (status, _) = request(display_addr, "GET", "/api/serial/ports", "").await;
+        assert_eq!(status, 404);
+        let body = r#"{"display_port":23919,"telemetry_host":"localhost","telemetry_port":2943,"pad_tcp_enabled":true,"pad_port":4050,"pad_serial_enabled":true,"pad_serial_port":"COM7","pad_baud":115200,"record_directory":"captures","record_segment_mb":72}"#;
+        let client =
+            tokio::spawn(async move { request(control_addr, "POST", "/api/settings", body).await });
+        let command = commands.recv().await.expect("settings command");
+        match command {
+            ControlCommand::UpdateSettings { settings, reply } => {
+                assert_eq!(settings.display_port, 23919);
+                assert_eq!(settings.telemetry_host, "localhost");
+                assert_eq!(settings.telemetry_port, 2943);
+                assert!(settings.pad_tcp_enabled);
+                assert_eq!(settings.pad_port, 4050);
+                assert!(settings.pad_serial_enabled);
+                assert_eq!(settings.pad_serial_port, "COM7");
+                assert_eq!(settings.record_segment_mb, 72);
+                reply.send(Ok(())).expect("reply");
+            }
+            _ => panic!("expected UpdateSettings"),
+        }
+        let (status, body) = client.await.expect("client");
+        assert_eq!(status, 200);
+        assert!(body.contains(r#""ok":true"#));
+
+        let (status, _) = request(
+            control_addr,
+            "POST",
+            "/api/settings",
+            r#"{"display_port":0}"#,
+        )
+        .await;
+        assert_eq!(status, 400);
         display_task.abort();
         control_task.abort();
     }
@@ -814,17 +893,27 @@ async fn handle_connection(
             )
             .await
         }
-        "/app.js" | "/origin-glass.js" | "/theme-init.js" if surface == Surface::Display => {
+        "/app.js"
+        | "/origin-glass.js"
+        | "/theme-init.js"
+        | "/ship-presentation.js"
+        | "/rsi-reveal.js"
+        | "/origin-reveal.js"
+        | "/quantum-flight.js"
+            if surface == Surface::Display =>
+        {
             write_response(
                 &mut stream,
                 "200 OK",
                 "text/javascript; charset=utf-8",
-                if path == "/theme-init.js" {
-                    include_bytes!("../web/theme-init.js")
-                } else if path == "/origin-glass.js" {
-                    include_bytes!("../web/origin-glass.js")
-                } else {
-                    RSI_APP_JS.as_bytes()
+                match path {
+                    "/theme-init.js" => include_bytes!("../web/theme-init.js"),
+                    "/ship-presentation.js" => include_bytes!("../web/ship-presentation.js"),
+                    "/quantum-flight.js" => include_bytes!("../web/quantum-flight.js"),
+                    "/rsi-reveal.js" => include_bytes!("../web/rsi-reveal.js"),
+                    "/origin-reveal.js" => include_bytes!("../web/origin-reveal.js"),
+                    "/origin-glass.js" => include_bytes!("../web/origin-glass.js"),
+                    _ => RSI_APP_JS.as_bytes(),
                 },
                 true,
             )
@@ -844,7 +933,8 @@ async fn handle_connection(
         | "/themes/origin.css"
         | "/themes/rsi-mk2.css"
         | "/themes/walk-holo.css"
-        | "/themes/manufacturer-reveal.css"
+        | "/rsi-reveal.css"
+        | "/origin-reveal.css"
             if surface == Surface::Display =>
         {
             write_response(
@@ -855,7 +945,8 @@ async fn handle_connection(
                     "/themes/origin.css" => ORIGIN_CSS,
                     "/themes/rsi-mk2.css" => RSI_MK2_CSS,
                     "/themes/walk-holo.css" => WALK_HOLO_CSS,
-                    "/themes/manufacturer-reveal.css" => MANUFACTURER_REVEAL_CSS,
+                    "/rsi-reveal.css" => RSI_REVEAL_CSS,
+                    "/origin-reveal.css" => include_str!("../web/origin-reveal.css"),
                     _ => RSI_THEME_CSS,
                 }
                 .as_bytes(),
@@ -1083,8 +1174,74 @@ async fn handle_connection(
         "/api/source/mock" if method == "POST" && surface == Surface::Control => {
             send_control(&mut stream, &hub, ControlCommand::ConnectMock).await
         }
+        "/api/source/demo" if method == "POST" && surface == Surface::Control => {
+            send_control(&mut stream, &hub, ControlCommand::Demo).await
+        }
         "/api/source/disconnect" if method == "POST" && surface == Surface::Control => {
             send_control(&mut stream, &hub, ControlCommand::Disconnect).await
+        }
+        "/api/settings" if method == "POST" && surface == Surface::Control => {
+            if !request.json_content {
+                return send_json(
+                    &mut stream,
+                    "415 Unsupported Media Type",
+                    &json!({"ok": false, "error": "需要 JSON 请求"}),
+                )
+                .await;
+            }
+            let settings = match crate::config::Settings::from_json(&request_json(&request)) {
+                Ok(settings) => settings,
+                Err(error) => {
+                    return send_json(
+                        &mut stream,
+                        "400 Bad Request",
+                        &json!({"ok": false, "error": error}),
+                    )
+                    .await
+                }
+            };
+            let (reply, result) = oneshot::channel();
+            if let Err(error) = hub.send_control(ControlCommand::UpdateSettings { settings, reply })
+            {
+                return send_json(
+                    &mut stream,
+                    "503 Service Unavailable",
+                    &json!({"ok": false, "error": error}),
+                )
+                .await;
+            }
+            let response = match timeout(Duration::from_secs(3), result).await {
+                Ok(Ok(Ok(()))) => json!({"ok": true}),
+                Ok(Ok(Err(error))) => json!({"ok": false, "error": error}),
+                _ => json!({"ok": false, "error": "配置应用超时"}),
+            };
+            let status = if response["ok"] == true {
+                "200 OK"
+            } else {
+                "400 Bad Request"
+            };
+            send_json(&mut stream, status, &response).await
+        }
+        "/api/serial/ports" if method == "GET" && surface == Surface::Control => {
+            match serialport::available_ports() {
+                Ok(ports) => send_json(
+                    &mut stream,
+                    "200 OK",
+                    &json!({
+                        "ok": true,
+                        "ports": ports.into_iter().map(|port| port.port_name).collect::<Vec<_>>(),
+                    }),
+                )
+                .await,
+                Err(error) => {
+                    send_json(
+                        &mut stream,
+                        "500 Internal Server Error",
+                        &json!({"ok": false, "error": error.to_string()}),
+                    )
+                    .await
+                }
+            }
         }
         "/api/replay" if method == "POST" && surface == Surface::Control => {
             let input = request_json(&request);

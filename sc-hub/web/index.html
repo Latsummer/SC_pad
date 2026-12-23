@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <script src="./theme-init.js?v=theme-3"></script>
   <title>SC Pad · RSI 飞船控制台</title>
-  <link rel="stylesheet" href="./styles.css?v=fullscreen-1" />
-  <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-3" />
+  <link rel="stylesheet" href="./styles.css?v=fullscreen-2" />
+  <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-9" />
   <link rel="stylesheet" href="./themes/walk-holo.css?v=holo-walk-15" />
-  <link rel="stylesheet" href="./themes/manufacturer-reveal.css?v=manufacturer-reveal-8" />
-  <link rel="stylesheet" href="./themes/origin.css?v=origin-5" />
+  <link rel="stylesheet" href="./rsi-reveal.css" />
+  <link rel="stylesheet" href="./origin-reveal.css" />
+  <link rel="stylesheet" href="./themes/origin.css?v=origin-6" />
 </head>
 <body>
   <svg class="origin-silk" aria-hidden="true" width="0" height="0" viewBox="0 0 1600 1000" preserveAspectRatio="none">
@@ -123,7 +124,7 @@
               <section class="module alerts-module">
                 <div class="module-head">
                   <h2>告警</h2>
-                  <span class="alert-summary" id="alert-summary">2 项告警</span>
+                  <span class="alert-summary" id="alert-summary">无告警</span>
                 </div>
                 <div class="annunciator-grid" id="alert-grid"></div>
               </section>
@@ -193,6 +194,9 @@
       <section class="controls-panel">
         <div class="controls-content">
           <div class="quantum-control is-off" id="quantum-control">
+            <span class="quantum-ready-glow" aria-hidden="true"></span>
+            <span class="quantum-heat" aria-hidden="true"></span>
+            <canvas class="quantum-flight" aria-hidden="true"></canvas>
             <svg class="orbit-art" aria-hidden="true" viewBox="0 0 320 160" fill="none">
               <defs>
                 <radialGradient id="limb" cx=".3" cy=".2" r=".8">
@@ -238,11 +242,15 @@
                 </span>
               </span>
             </button>
-            <button class="quantum-start" id="quantum-start" type="button" aria-label="启动量子航行" aria-hidden="true" tabindex="-1" disabled>启动</button>
+            <span class="quantum-cooldown" role="status">冷却中</span>
+            <button class="quantum-start" id="quantum-start" type="button" aria-label="启动量子航行" aria-hidden="true" tabindex="-1" disabled>
+              <span class="start-label" aria-hidden="true">启动</span>
+              <span class="cancel-label" aria-hidden="true">取消</span>
+            </button>
           </div>
 
           <div class="control-grid" id="control-grid">
-            <button class="control-card is-active" data-control="gear" data-control-action="gear" type="button">
+            <button class="control-card" data-control="gear" data-control-action="gear" type="button">
               <span class="control-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><path d="M12 3v11"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>
               </span>
@@ -256,13 +264,13 @@
                 </span>
                 <span class="control-copy"><b>舱门</b></span>
               </button>
-              <button class="control-accessory door-lock-toggle is-locked" data-lock-toggle type="button" aria-label="舱门锁定" aria-pressed="true" title="舱门锁定">
+              <button class="control-accessory door-lock-toggle" data-lock-toggle type="button" aria-label="舱门锁定" aria-pressed="false" title="舱门锁定">
                 <svg class="lock-closed" viewBox="0 0 24 24"><rect x="6" y="11" width="12" height="9" rx="1.5"></rect><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"></path></svg>
                 <svg class="lock-open" viewBox="0 0 24 24"><rect x="6" y="11" width="12" height="9" rx="1.5"></rect><path d="M8.5 11V8a3.5 3.5 0 0 1 6.8-1.2"></path></svg>
               </button>
             </div>
 
-            <div class="control-card is-active" data-control="coupled">
+            <div class="control-card" data-control="coupled">
               <button class="control-card-main" data-control-action="coupled" type="button">
                 <span class="control-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24"><path d="M5 8h14"></path><path d="m15 4 4 4-4 4"></path><path d="M19 16H5"></path><path d="m9 12-4 4 4 4"></path></svg>
@@ -281,7 +289,7 @@
               <span class="control-copy"><b>采矿 / 打捞</b></span>
             </button>
 
-            <div class="control-card is-active" data-control="lights">
+            <div class="control-card" data-control="lights">
               <button class="control-card-main" data-control-action="lights" type="button">
                 <span class="control-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24"><path d="M4 7h10"></path><path d="M4 12h16"></path><path d="M4 17h12"></path></svg>
@@ -493,33 +501,6 @@
     </footer>
   </main>
 
-  <div class="origin-reveal" id="origin-reveal" aria-hidden="true" hidden>
-    <canvas id="origin-reveal-canvas"></canvas>
-  </div>
-
-  <div class="manufacturer-reveal" id="manufacturer-reveal" aria-hidden="true" hidden>
-    <div class="draft-sheet">
-      <canvas class="draft-canvas" id="draft-canvas" aria-hidden="true"></canvas>
-      <svg class="draft-source" id="draft-source" viewBox="0 42 192 112" aria-hidden="true">
-            <g class="draft-ink">
-              <path pathLength="1" d="M66.44 109.91c-1.26 0-2.41-.94-2.71-2.08l-3.14-13.25 14.3-7.09c3.44-1.66 6.37-5.1 7.42-9.29l4.91-18.79c1.24-4.7-1.78-8.57-6.67-8.57H27.61L8 127.84h18.58l4.8-18.68 12.52-6.27 4.49 18.58c.84 3.44 4.38 6.37 8.03 6.37h14.81l4.59-17.95h-9.39v.02Z"/>
-              <path pathLength="1" d="M37.11 86.74l.14-.56L41.7 68.7h21.51c1.66 0 2.81.63 2.41 1.99-.3 1.05-1.05 2.29-3.14 3.35L37.11 86.75Z"/>
-              <path pathLength="1" d="M139.34 94.68L109.5 74.95c-1.66-1.05-2.29-2.29-1.87-3.96s1.66-2.29 3.35-2.29l27.92.07h.02l.02-.07 4.59-17.83v-.05h-.02l-43.09.05c-3.65 0-7.3 2.93-8.14 6.37L88 74.14c-.84 3.44.84 8.03 3.86 10.02l30.05 20.03c1.66 1.15 1.99 2.2 1.57 3.56-.3 1.05-1.57 2.2-3.23 2.2H97.59L93 127.9h37.56c3.74 0 7.51-2.93 8.36-6.37l4.28-16.8c.82-3.46-.84-8.05-3.86-10.04Z"/>
-              <path pathLength="1" d="M165.42 50.82v.02h-.07l-19.85 77.02h18.77L184 50.84z"/>
-            </g>
-            <g class="draft-amber">
-              <path pathLength="1" d="M88.04 109.91h-3.06l-4.61 17.95h3.09l4.63-17.95z"/>
-              <path pathLength="1" d="M81.82 109.91h-3l-.02.03-4.68 17.92h3.2l4.64-17.95z"/>
-              <path pathLength="1" d="M91.3 109.91h-.21l-4.59 17.95h3.23l4.58-17.95z"/>
-              <path pathLength="1" d="M157.55 68.7l4.57-17.86h-3.02l-4.59 17.86z"/>
-              <path pathLength="1" d="M151.42 68.7l4.57-17.86h-3l-4.61 17.86z"/>
-              <path pathLength="1" d="M149.83 50.84h-.07v-.02h-3.21l-.02.02-4.56 17.86-.03.07h3.23l.03-.07z"/>
-            </g>
-      </svg>
-      <img class="draft-logo-final" src="./assets/rsi-logo-revealed.svg" alt="" draggable="false" />
-    </div>
-  </div>
-
-  <script type="module" src="./app.js?v=theme-switch-1"></script>
+  <script type="module" src="./app.js?v=flight-3"></script>
 </body>
 </html>

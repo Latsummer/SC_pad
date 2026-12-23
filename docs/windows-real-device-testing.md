@@ -99,20 +99,21 @@ pio run --target upload --upload-port COM实际端口
 cargo test --locked --manifest-path sc-hub\Cargo.toml
 ```
 
-预期 18 项测试全部通过。
+预期全部测试通过。
 
-再用官方模拟遥测驱动真机：
+启动控制端：
 
 ```powershell
-cargo run --locked --manifest-path sc-hub\Cargo.toml -- --mock --terminal-serial COM8
+cargo run --locked --manifest-path sc-hub\Cargo.toml
 ```
 
-控制端应输出：
+打开控制台打印的本机控制面地址（默认 `http://127.0.0.1:21818`），在「连接与端口设置」的「SC Pad · USB 串口」中勾选启用、填写 `COM8`、波特率 `921600` 并点击「保存并应用」。控制端打开串口后应输出：
 
 ```text
 SC Pad terminal serial: COM8 @ 921600
-Streaming mock telemetry from 127.0.0.1:...
 ```
+
+再在「游戏遥测」点击「使用模拟源」。
 
 设备顶部应从 `OFFLINE` 变成 `MOCK DATA`。这一步可以确认：
 
@@ -127,19 +128,13 @@ Streaming mock telemetry from 127.0.0.1:...
 
 在游戏内开启 Game Telemetry，并确认允许外部触发动作。相关游戏设置为遥测触发动作开关，对应配置项 `server.game.telemetry.trigger.actions.enabled=1`。记录游戏里显示的遥测口令。
 
-PowerShell 设置口令并启动控制端：
+启动控制端：
 
 ```powershell
-$env:SC_TELEMETRY_PASSPHRASE = "游戏里显示的口令"
-cargo run --locked --manifest-path sc-hub\Cargo.toml -- --terminal-serial COM8
+cargo run --locked --manifest-path sc-hub\Cargo.toml
 ```
 
-如果使用命令提示符：
-
-```bat
-set "SC_TELEMETRY_PASSPHRASE=游戏里显示的口令"
-cargo run --locked --manifest-path sc-hub\Cargo.toml -- --terminal-serial COM8
-```
+在控制面按需填写游戏遥测地址与端口、Pad 串口并保存，然后在「游戏遥测」输入游戏内口令并点击「连接实时」。口令在首次收到实时遥测帧后保存到本机配置。
 
 游戏内开启遥测并进入飞船驾驶座后，设备顶部应显示 `LIVE`。
 
@@ -163,7 +158,7 @@ cargo run --locked --manifest-path sc-hub\Cargo.toml -- --terminal-serial COM8
 - 真机三个特殊按钮共用原生 `USB` 复合设备的 HID 接口，游戏键位需与 `src/sc_pad_native_hid.cpp` 中的 `Ctrl+G`、左 `Alt+C`、长按 `B` 一致。桌面模拟器没有硬件 HID，Windows TCP 注入只适用于接受合成键盘事件的场景。
 - 动作是否允许取决于游戏当前座位和模式。官方动作通道会返回拒绝结果，控制端日志会打印失败原因。
 - 单线复合方案已经通过编译，但当前环境没有开发板可验收；Windows 枚举、CDC 收发、游戏 HID 接收和长时间运行仍可能暴露硬件侧问题。`USB TO UART` 不再参与当前固件。
-- `--mock` 只有官方模拟字段，无法完整展示护盾数值、告警动画和行走状态。
+- 「使用模拟源」只有官方模拟字段，无法完整展示护盾数值、告警动画和行走状态。
 - 真机上的 LCD 色彩、GT911 触摸校准、字体渲染性能、内存余量和长时间运行稳定性尚未验证。
 
 ## 常见问题
@@ -173,7 +168,7 @@ cargo run --locked --manifest-path sc-hub\Cargo.toml -- --terminal-serial COM8
 | PlatformIO 无法连接 COM8 | 关闭占用串口的控制端或串口监视器，先在设备管理器确认原生 USB 复合设备的 CDC 端口。若当前是旧固件或无法自动复位，按上面的 `BOOT` 步骤进入下载模式，并更换能传数据的 USB 线。 |
 | 控制端提示 `unavailable` | COM 口号错误或端口被占用。控制端每 1.5 秒重试一次。 |
 | 设备一直显示 `OFFLINE` | 检查控制端是否打印 `SC Pad terminal serial: COMx @ 921600`，确认烧录的是本分支固件，并关闭其他串口程序。 |
-| 设备显示 `MOCK DATA` | 控制端仍在 `--mock` 模式。去掉 `--mock` 并使用真实游戏口令。 |
+| 设备显示 `MOCK DATA` | 控制面仍在使用模拟源。点击「连接实时」并输入真实游戏口令。 |
 | 导弹、巡航、量子无反应 | 确认唯一的原生 `USB` 线已连接，设备管理器能同时看到 CDC 串口和 HID 键盘；确认游戏内对应键位。日志应显示 `handled by device native USB HID`。 |
 | 只剩下键盘或找不到串口 | 重新插拔原生 USB，确认烧录的是本分支的单线复合固件。设备管理器应显示同一个复合父设备下的 CDC 串口和 HID 键盘；若只出现键盘，重新构建并烧录。 |
 | 动作日志显示失败或拒绝 | 先进入驾驶座或炮塔对应状态，再检查游戏是否允许遥测触发动作。 |
@@ -189,7 +184,7 @@ cargo run --locked --manifest-path sc-hub\Cargo.toml -- --terminal-serial COM8
 | `src/sc_pad_terminal_transport.*` | ESP32 侧原生 USB CDC 收发、重同步、断线超时 |
 | `src/sc_pad_native_hid.*` | ESP32 同一原生 USB 设备上的 HID：导弹 `Ctrl+G`、巡航 `左 Alt+C`、量子长按 `B` |
 | `sc-hub/src/terminal.rs` | 控制端 TCP 与串口终端服务、状态编码、动作映射 |
-| `sc-hub/src/main.rs` | `--terminal`、`--terminal-serial`、`--terminal-baud` 入口 |
+| `sc-hub/src/main.rs` | 控制面入口与遥测、展示页、Pad 服务管理 |
 | `simulator/` | Windows/macOS 桌面预览和 TCP 联调 |
 
 ## 提交要求

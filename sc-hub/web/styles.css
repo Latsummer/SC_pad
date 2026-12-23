@@ -753,7 +753,6 @@ button:focus-visible {
 .quantum-control {
   --quantum-fill: 0%;
   --quantum-calibration-sweep: 0%;
-  --quantum-fade: 0;
   --quantum-title-x: 71px;
   --quantum-title-y: 79px;
   --quantum-title-size: 21px;
@@ -987,18 +986,6 @@ button:focus-visible {
 .quantum-control.is-cooling {
   color: #fff0ea;
   border-color: rgba(255, 76, 54, 0.78);
-}
-
-.quantum-control.is-cooling::after {
-  opacity: var(--quantum-fade);
-  background:
-    radial-gradient(circle at 16% 18%, rgba(255, 132, 96, 0.74), transparent 48%),
-    linear-gradient(
-      135deg,
-      rgba(255, 54, 36, 0.94),
-      rgba(222, 32, 26, 0.84) 46%,
-      rgba(126, 18, 16, 0.58)
-    );
 }
 
 .quantum-start {

@@ -50,30 +50,25 @@ pio run
 pio run --target upload --upload-port COM实际端口
 ```
 
-烧录后保持数据线连接在原生 `USB` 接口并重启。Windows 会把同一个物理设备识别为一个 CDC 串口和一个 HID 键盘：串口用于终端控制端，键盘供游戏接收导弹、定速巡航和量子按键。控制端仍使用原来的 `--terminal-serial COMx` 命令和 `921600` 配置；原生 USB CDC 的实际吞吐由 USB 决定，不需要改成 UART 口。
+烧录后保持数据线连接在原生 `USB` 接口并重启。Windows 会把同一个物理设备识别为一个 CDC 串口和一个 HID 键盘：串口用于终端控制端，键盘供游戏接收导弹、定速巡航和量子按键。原生 USB CDC 的实际吞吐由 USB 决定，不需要改成 UART 口。
 
 单线复合 USB 固件已经完成编译和本机符号检查，确认同时编入 `USBCDC` 与 `USBHIDKeyboard`。Windows 枚举、串口往返、游戏内按键和长时间稳定性仍需在真机上验收。
 
-先用官方模拟遥测验证真机屏幕、触摸和串口往返（Windows 示例，端口按实际修改）：
+启动控制端：
 
 ```powershell
-cargo run --locked --manifest-path sc-hub\Cargo.toml -- --mock --terminal-serial COM8
+cargo run --locked --manifest-path sc-hub\Cargo.toml
 ```
 
-设备启动时显示 `OFFLINE`，收到控制端状态后变为 `MOCK DATA`。`--mock` 只有官方模拟字段，飞船状态很多会显示 `--`，用于确认文字、布局、触摸和链路。接真实游戏时设置 `SC_TELEMETRY_PASSPHRASE` 后去掉 `--mock`：
+打开控制面地址（默认 `http://127.0.0.1:21818`，端口被占用时以控制台打印地址为准），在「连接与端口设置」的「SC Pad · USB 串口」中启用串口，填写实际 `COMx` 并保存，默认波特率 `921600`。然后在「游戏遥测」点击「使用模拟源」，设备会从 `OFFLINE` 变为 `MOCK DATA`。
 
-```powershell
-$env:SC_TELEMETRY_PASSPHRASE = "游戏里显示的口令"
-cargo run --locked --manifest-path sc-hub\Cargo.toml -- --terminal-serial COM8
-```
-
-连接成功后设备显示 `LIVE`。macOS 把 `COM8` 换成 `/dev/cu.*`，控制端默认使用 `921600`，可用 `--terminal-baud RATE` 修改。
+官方模拟遥测只有模拟字段，飞船状态很多会显示 `--`，用于确认文字、布局、触摸和链路。接真实游戏时在控制面输入游戏内口令并点击「连接实时」，连接成功后设备显示 `LIVE`。macOS 把 `COM8` 换成 `/dev/cu.*`，串口设置也可以随时在控制面停用或更换。
 
 Windows 上从拉取代码、烧录、mock 验证、接入真实游戏到常见问题排查的完整步骤，见 [docs/windows-real-device-testing.md](docs/windows-real-device-testing.md)。
 
 ## 桌面模拟器
 
-桌面模拟器现在运行新的终端原型界面 `src/sc_pad_terminal_ui.cpp`，采用“PC 控制端 + 终端 UI”结构：控制端读取遥测并处理游戏动作，模拟器通过本地 TCP 协议接收状态和发回按钮动作。设置 `SC_PAD_SIM_DEMO=1` 可直接查看完整演示数据；连接控制端时先运行遥测工具的 `--terminal` 模式。模拟器没有板载 HID，TCP 联调时导弹和定速巡航仍由 Windows 控制端尝试注入，模拟器本身不会发送键盘输入。
+桌面模拟器现在运行新的终端原型界面 `src/sc_pad_terminal_ui.cpp`，采用“PC 控制端 + 终端 UI”结构：控制端读取遥测并处理游戏动作，模拟器通过本地 TCP 协议接收状态和发回按钮动作。设置 `SC_PAD_SIM_DEMO=1` 可直接查看完整演示数据；连接控制端时先在控制面「SC Pad · TCP」中启用终端端口。模拟器没有板载 HID，TCP 联调时导弹和定速巡航仍由 Windows 控制端尝试注入，模拟器本身不会发送键盘输入。
 
 Windows：
 
