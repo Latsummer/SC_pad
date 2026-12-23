@@ -1,4 +1,4 @@
-const CACHE_NAME = "xinghang-assistant-534ac21d9b35616d";
+const CACHE_NAME = "xinghang-assistant-51fd0ac98fa8100c";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -11,10 +11,10 @@ const APP_SHELL = [
   "./icons/icon-512.png",
   "./icons/apple-touch-icon.png?v=xinghang-2",
   "./site-config.js?v=7c201df761e5",
-  "./missions/index.json?v=2ae19238fc59",
+  "./missions/index.json?v=c595488697b0",
   "./missions/blueprint-sources.json?v=2bf8dfc71f6f",
   "./missions/blueprint-source-names.json?v=e9eb28908f69",
-  "./missions.js?v=46f277c4d8ee",
+  "./missions.js?v=a37e7f40fc97",
   "./missions.css?v=602f9e8af833",
   "./theme.js?v=7c30c0eee6dd",
   "./styles.css?v=f187db5470cf",

@@ -12,7 +12,7 @@ from mission_translation import canonical, resolve_title, community_title_index,
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CAPTURE = ROOT / 'scminer-local/imports/scmdb/missions/scmdb-public-missions-2026-12-22T10-43-14-741Z.json.gz'
 # 4.10.3 的 INI 桥接留存供追溯；5.0.0 尚无同版本 INI。
-GAME_LOCALE = None
+GAME_LOCALE = 'scminer-local/data/game-locale.zh-CN.json'
 
 
 def normalize(value):

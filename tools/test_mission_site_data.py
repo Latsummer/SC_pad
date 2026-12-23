@@ -93,7 +93,12 @@ class MissionCatalogTests(unittest.TestCase):
         self.assertEqual(sum(bool(m['name_notes_zh']) for m in self.catalog['missions']), 1218)
         self.assertTrue(all('<EM4>' not in (m['name_zh'] or '') for m in self.catalog['missions']))
         self.assertEqual(self.catalog['translation']['version'], '5.0.0-live.13468618')
-        self.assertNotIn('game_locale', self.catalog['translation'])
+        game_locale = json.loads((ROOT / 'scminer-local/data/game-locale.zh-CN.json').read_text())
+        source = self.catalog['translation']['game_locale']
+        self.assertEqual(source['source_sha256'], game_locale['source_sha256'])
+        self.assertEqual(source['game_version'], '5.0.0')
+        self.assertEqual(source['bridge_version'], self.catalog['translation']['version'])
+        self.assertGreater(source['bridged_keys'], 0)
 
     def test_hauling_title_and_route(self):
         task = next(m for m in self.catalog['missions'] if m['id'] == 'd1ahu3')

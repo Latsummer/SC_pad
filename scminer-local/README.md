@@ -157,7 +157,7 @@ python3 tools/test_scmdb_locale.py
 - `dist/missions/index.json`：轻量列表和搜索数据；`details-桶号-内容摘要.json`：32 个按需详情分片。任务页首次不加载全部详情，已有矿物页也不加载任务目录。
 - `dist/missions.html`、`missions.js`、`missions.css`：任务页，复用现有主题及底部导航。URL 的 `id` 支持直接打开任务，奖励蓝图可按同名查询本地配方。
 
-当前任务采集版本为 `4.10.3-live.13165946`；蓝图采集也已更新至同 build；矿物仍保留独立的旧版来源。任务与蓝图翻译使用同 build 的 SCMDB_LANG 模板与用户提供的新版 `global.ini`（本次上传临时名为 `1global.ini`）本地生成。新快照未确认版本时保留未知；不拿翻译版本自动代填。
+当前任务与蓝图采集版本为 `5.0.0-live.13468618`；矿物仍保留独立的旧版来源。任务与蓝图翻译使用同 build 的社区翻译，辅以用户提供的 5.0 游戏汉化 INI；INI 本身未记录完整 build。新快照未确认版本时保留未知；不拿翻译版本自动代填。
 模板变量、采集不到的折叠内容及蓝图跨版本差异不猜补。声望规划只按基础 XP 估算单人次数，不模拟未知的共享或特殊阵营分配规则。
 任务列表加入离线壳缓存；详情首次打开时下载并缓存，未访问过的分片离线时不保证可用，页面提供重试。
 
@@ -203,14 +203,14 @@ PR checks 会把中文报告显示在 Actions 运行的 Summary（摘要）中�
 
 ## 游戏内汉化 global.ini
 
-任务中文可叠加用户提供的 `global.ini`，文件名不参与解析，临时文件名也可以。原文件压缩归档在 `imports/localization/4.10.2/global.ini.gz`，来源为用户提供的社区游戏内汉化，并非官方译文。规范翻译在 `data/game-locale.zh-CN.json`；不会将完整 INI 部署到网站。
+任务中文可叠加用户提供的 `global.ini`，文件名不参与解析，临时文件名也可以。当前原文件压缩归档在 `imports/localization/5.0.0/global 2.ini.gz`，来源为用户提供的社区游戏内汉化，并非官方译文。规范翻译在 `data/game-locale.zh-CN.json`；不会将完整 INI 部署到网站。
 
 ```sh
-python3 tools/import_game_locale.py /path/to/global.ini --game-version 4.10.2
+python3 tools/import_game_locale.py /path/to/global.ini --game-version 5.0.0 --bridge scminer-local/data/scmdb-mission-locale.zh-CN.json
 make missions-build
 ```
 
-导入支持 UTF-8 BOM、CRLF、`,P` 键后缀，按第一个等号分割，保留来源 SHA-256。通过 SCMDB 的英文语言键桥接，唯一的 INI 译文优先，歧义回退现有表；动态任务变量转换为占位符，不猜测实际地点。描述中的“任务蓝图奖励”附录会剥离，奖励仍以采集数据为准。游戏版本和英文桥接表版本不匹配时构建会停止。完整 INI 可供后续地点、装备和阵营翻译使用，目前仅接入可桥接的任务翻译。
+导入支持 UTF-8 BOM、CRLF、`,P` 键后缀，按第一个等号分割，保留来源 SHA-256。通过 SCMDB 的英文语言键桥接，唯一的 INI 译文优先，歧义回退现有表；动态任务变量转换为占位符，不猜测实际地点。描述中的“任务蓝图奖励”附录会剥离，奖励仍以采集数据为准。游戏版本和英文桥接表版本不匹配时构建会停止。完整 INI 可供后续地点、装备和阵营翻译使用，目前接入可桥接的任务翻译及明确匹配的蓝图名称。
 
 站点图标源与生成脚本：`tools/generate_site_icons.py`（Pillow），运行后生成 SVG、192/512 PNG 与 iPhone 180px 主屏幕图标。
 
