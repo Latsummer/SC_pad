@@ -630,6 +630,7 @@ html[data-theme="rsi-mk2"] {
   .annunciator-grid .annunciator {
     --light: 1;
     height: 100%; opacity: 1; overflow: hidden; isolation: isolate;
+    flex-direction: column-reverse;
     gap: clamp(6px,1vh,13px); border: 0; border-radius: 0;
     background: linear-gradient(#101d2d,#0a131f);
     color: color-mix(in srgb,var(--lamp) 46%,white);
@@ -649,7 +650,7 @@ html[data-theme="rsi-mk2"] {
   }
   .annunciator-grid .annunciator::after {
     content: ""; position: absolute; inset: 0; opacity: var(--light); pointer-events: none;
-    background: radial-gradient(ellipse 76% 60% at 50% 35%,
+    background: radial-gradient(ellipse 76% 60% at 50% 65%,
       color-mix(in srgb,var(--lamp) 32%,transparent),transparent 95%);
   }
   .annunciator-grid .annunciator.nominal::after { opacity: .48; }
