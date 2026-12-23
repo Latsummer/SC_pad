@@ -81,6 +81,7 @@ let telemetryRuntime = {
   error: null,
 };
 let transportRevision = -1;
+let renderedSourceMode = '';
 let allowedActionNames = [];
 let telemetryEventSource = null;
 let telemetryFeedback = '';
@@ -99,6 +100,7 @@ const dashboardState = {
   controlTimers: new Map(),
   controlPending: new Map(),
   quantumThermalPhase: 'off',
+  quantumActive: false,
   quantumThermalProgress: 0,
   quantumThermalStartedAt: 0,
   quantumCalibrationActive: false,
@@ -204,6 +206,10 @@ const HEALTH_LABEL_LAYOUT = {
 };
 const HULL_BAR_WIDTH = 1.95;
 const HULL_BAR_HEIGHT = 0.085;
+const QUANTUM_SHIELD_DRAIN_MS = 7000;
+let quantumShieldRaw = { front: 1, right: 1, back: 1, left: 1 };
+let quantumShieldDrain = null;
+let quantumShieldDrainTimer = null;
 
 const shieldDynamics = {
   pitch: 0,
@@ -2459,6 +2465,12 @@ function mapTelemetryVehicle(vehicle) {
   if (overallShield === 0) {
     state.front = state.right = state.back = state.left = 0;
   }
+  quantumShieldRaw = {
+    front: state.front,
+    right: state.right,
+    back: state.back,
+    left: state.left,
+  };
   if (dashboardState.telemetryOperatorMode === 'QUANTUM_NAVIGATION') {
     Object.keys(previousShields).forEach((key) => {
       state[key] = Math.min(previousShields[key], state[key]);
@@ -2536,6 +2548,7 @@ function mapTelemetryQuantum(actorState, vehicle) {
   const active =
     operator === 'QUANTUM_NAVIGATION' ||
     ['ALIGNING', 'TRAVELING', 'COOLDOWN'].includes(stateName);
+  dashboardState.quantumActive = active;
   dashboardState.quantumCooling = stateName === 'COOLDOWN';
   const spool = clamp(finiteNumber(quantum.spool_ratio) ?? 0, 0, 1);
   const calibration = clamp(finiteNumber(quantum.calibration_ratio) ?? 0, 0, 1);
@@ -2570,6 +2583,56 @@ function mapTelemetryQuantum(actorState, vehicle) {
   }
   dashboardState.quantumCalibrationActive = calibration > 0 && calibration < 0.999;
   dashboardState.quantumCalibrationProgress = calibration;
+}
+
+function stopQuantumShieldDrain() {
+  if (quantumShieldDrainTimer !== null) {
+    clearInterval(quantumShieldDrainTimer);
+    quantumShieldDrainTimer = null;
+  }
+  quantumShieldDrain = null;
+}
+
+function applyQuantumShieldDrain(now) {
+  if (!quantumShieldDrain) return;
+  const elapsed = Math.max(0, now - quantumShieldDrain.startedAt);
+  const floor = elapsed / QUANTUM_SHIELD_DRAIN_MS;
+  let changed = false;
+  for (const key of ['front', 'right', 'back', 'left']) {
+    const target = Math.max(0, Math.min(
+      quantumShieldRaw[key],
+      quantumShieldDrain.start[key] - floor,
+    ));
+    if (state[key] !== target) {
+      state[key] = target;
+      changed = true;
+    }
+  }
+  if (changed) render();
+}
+
+function updateQuantumShieldDrain(active) {
+  const eligible = active && liveTelemetry &&
+    telemetryRuntime.source?.mode === 'live' && telemetrySourceCommandable();
+  if (!eligible) {
+    stopQuantumShieldDrain();
+    return;
+  }
+  const now = performance.now();
+  if (!quantumShieldDrain) {
+    quantumShieldDrain = {
+      startedAt: now,
+      start: { ...quantumShieldRaw },
+    };
+    quantumShieldDrainTimer = setInterval(() => {
+      if (telemetryRuntime.source?.mode !== 'live' || !telemetrySourceCommandable()) {
+        stopQuantumShieldDrain();
+        return;
+      }
+      applyQuantumShieldDrain(performance.now());
+    }, 50);
+  }
+  applyQuantumShieldDrain(now);
 }
 
 function mapTelemetryActor(actor) {
@@ -2683,6 +2746,9 @@ function scheduleTelemetryRender() {
 function applyTelemetryState() {
   confirmFlightMode();
   if (!liveTelemetry) return;
+  const mode = telemetryRuntime.source?.mode;
+  const sourceChanged = renderedSourceMode !== mode;
+  renderedSourceMode = mode;
   const hasData = telemetryRuntime.source?.mode === 'replay' || telemetrySourceCommandable();
   const root = hasData ? transportState : {};
   const actor = isObject(root.actor) ? root.actor : null;
@@ -2692,6 +2758,18 @@ function applyTelemetryState() {
   dashboardState.telemetryOperatorMode = String(actor?.state?.operator_mode || '').toUpperCase();
   dashboardState.operatorMode = dashboardState.telemetryOperatorMode.toLowerCase();
   mapTelemetryVehicle(vehicle);
+  if (sourceChanged && mode !== 'replay' && !vehicle?.shields) {
+    if (healthTweenFrame !== null) {
+      cancelAnimationFrame(healthTweenFrame);
+      healthTweenFrame = null;
+    }
+    for (const key of ['front', 'right', 'back', 'left']) {
+      state[key] = 0;
+      healthDisplayState[key] = 0;
+      healthTargetState[key] = 0;
+    }
+    renderHealth(healthDisplayState);
+  }
   if (!vehicle) {
     for (const key of ['gear', 'doors', 'atc']) clearTelemetryPending(key);
     dashboardState.atcState = 'idle';
@@ -2704,6 +2782,7 @@ function applyTelemetryState() {
   }
   presentation.sync(vehicle, previous !== walkState.occupancy, shipIdentityKnown);
   mapTelemetryQuantum(actor?.state, vehicle);
+  updateQuantumShieldDrain(dashboardState.quantumActive);
 
   if (selectedView() !== walkState.view) {
     if (healthTweenFrame !== null) {
@@ -2765,7 +2844,9 @@ function syncDisplayMode() {
   const demo = telemetryRuntime.source?.mode === 'demo';
   const useTelemetry = !demo;
   if (liveTelemetry === useTelemetry) return;
+  stopQuantumShieldDrain();
   liveTelemetry = useTelemetry;
+  renderedSourceMode = '';
   presentation.leave();
   renderedValues.clear();
   shipIdentityKnown = false;
