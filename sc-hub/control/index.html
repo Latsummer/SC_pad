@@ -162,6 +162,79 @@
           </div>
         </div>
       </section>
+
+      <section class="control-panel settings-panel">
+        <header class="panel-head">
+          <div>
+            <span class="panel-index">05</span>
+            <h2>连接与端口设置</h2>
+          </div>
+          <span class="panel-meta" id="settings-status">读取中…</span>
+        </header>
+        <div class="settings-grid">
+          <fieldset class="settings-group">
+            <legend>展示页</legend>
+            <label class="field">
+              <span>展示端口</span>
+              <input id="setting-display-port" type="number" min="1" max="65535" inputmode="numeric">
+            </label>
+            <label class="field">
+              <span>局域网地址（留空自动检测）</span>
+              <input id="setting-display-host" type="text" spellcheck="false" placeholder="例如 192.168.1.20">
+            </label>
+            <p class="panel-note" id="display-bind-status"></p>
+          </fieldset>
+          <fieldset class="settings-group">
+            <legend>游戏遥测</legend>
+            <label class="field">
+              <span>游戏地址</span>
+              <input id="setting-telemetry-host" type="text" spellcheck="false" placeholder="127.0.0.1">
+            </label>
+            <label class="field">
+              <span>遥测端口</span>
+              <input id="setting-telemetry-port" type="number" min="1" max="65535" inputmode="numeric">
+            </label>
+            <p class="panel-note">修改后会重新连接当前实时遥测。</p>
+          </fieldset>
+          <fieldset class="settings-group">
+            <legend>SC Pad · TCP</legend>
+            <label class="check-field">
+              <input id="setting-pad-tcp-enabled" type="checkbox">
+              <span>启用本机 Pad 终端端口</span>
+            </label>
+            <label class="field">
+              <span>Pad 端口</span>
+              <input id="setting-pad-port" type="number" min="1" max="65535" inputmode="numeric">
+            </label>
+            <p class="panel-note" id="pad-tcp-status"></p>
+          </fieldset>
+          <fieldset class="settings-group">
+            <legend>SC Pad · USB 串口</legend>
+            <label class="check-field">
+              <input id="setting-pad-serial-enabled" type="checkbox">
+              <span>启用串口 Pad</span>
+            </label>
+            <label class="field">
+              <span>串口</span>
+              <input id="setting-pad-serial-port" type="text" list="serial-port-list" spellcheck="false" placeholder="例如 COM3 或 /dev/cu.usbmodem…">
+              <datalist id="serial-port-list"></datalist>
+            </label>
+            <div class="field-row serial-row">
+              <label class="field">
+                <span>波特率</span>
+                <input id="setting-pad-baud" type="number" min="1" step="1">
+              </label>
+              <button id="refresh-serial-ports" class="scan-button" type="button">扫描串口</button>
+            </div>
+            <p class="panel-note" id="pad-serial-status"></p>
+          </fieldset>
+        </div>
+        <div class="button-row settings-actions">
+          <button class="primary-button" id="save-settings" type="button">保存并应用</button>
+          <span id="settings-feedback" role="status"></span>
+        </div>
+        <p class="panel-note">设置保存在当前用户的 sc-hub 配置目录 JSON 中。控制面自身端口通过启动参数 <code>--control-port</code> 指定。</p>
+      </section>
     </div>
 
     <footer class="control-footer">

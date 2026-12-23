@@ -486,6 +486,83 @@ button:disabled {
   font: 500 10px "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
 }
 
+.settings-panel {
+  grid-column: 1 / -1;
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.settings-group {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  background: rgba(9, 11, 13, 0.44);
+}
+
+.settings-group legend {
+  padding: 0 6px;
+  color: #c9b784;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.settings-group .panel-note {
+  margin-top: 0;
+}
+
+.check-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.check-field input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--gold);
+}
+
+.serial-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  margin-top: 0;
+}
+
+.scan-button {
+  height: 38px;
+  white-space: nowrap;
+}
+
+.settings-actions {
+  align-items: center;
+}
+
+#settings-feedback {
+  color: #c9b784;
+  font-size: 11px;
+}
+
+#settings-feedback.is-error {
+  color: #ff8e82;
+}
+
+.settings-panel code {
+  color: #d6c492;
+  font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+}
+
 .control-footer {
   display: flex;
   justify-content: space-between;
@@ -517,6 +594,14 @@ button:disabled {
 
   .transport-panel {
     grid-column: auto;
+  }
+
+  .settings-panel {
+    grid-column: auto;
+  }
+
+  .settings-grid {
+    grid-template-columns: 1fr;
   }
 
   .stage-row {

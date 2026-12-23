@@ -1,6 +1,12 @@
+#![cfg_attr(
+    all(target_os = "windows", not(debug_assertions)),
+    windows_subsystem = "windows"
+)]
+
 mod capture;
 mod config;
 mod keyboard;
+mod launcher;
 mod replay;
 mod server;
 mod telemetry;
@@ -11,6 +17,7 @@ use std::error::Error;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, BufWriter, Write};
 use std::path::PathBuf;
+use std::process::Command;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -30,7 +37,7 @@ use serde_json::{json, Value};
 use server::{ControlCommand, UiHub};
 use telemetry::{frame_events, merge_patch, meta_json, snapshot_json};
 use tokio::net::TcpListener;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio::time::MissedTickBehavior;
 
 const MIN_PUBLISH_INTERVAL: Duration = Duration::from_millis(40);
@@ -42,10 +49,12 @@ const FPS_WINDOW: Duration = Duration::from_secs(2);
 const REPLAY_TICK_INTERVAL: Duration = Duration::from_millis(5);
 const REPLAY_MAX_STEPS_PER_TICK: usize = 128;
 
+#[allow(dead_code)]
 struct Cli {
     mock: bool,
     ui: bool,
     control_port: u16,
+    control_port_explicit: bool,
     display_port: u16,
     terminal: bool,
     terminal_port: u16,
@@ -58,101 +67,25 @@ struct Cli {
 }
 
 fn parse_args() -> Result<Option<Cli>, Box<dyn Error>> {
-    let mut mock = false;
-    let mut ui = true;
-    let mut ui_explicit = false;
     let mut control_port = 21818;
-    let mut display_port = 21919;
-    let mut terminal = false;
-    let mut terminal_port = 3950;
-    let mut terminal_serial = None;
-    let mut terminal_baud = 921600;
-    let mut record = None;
-    let mut record_dir = PathBuf::from("recordings");
-    let mut record_segment_mb = capture::DEFAULT_SEGMENT_MB;
-    let mut decode_record = None;
+    let mut control_port_explicit = false;
     let mut args = std::env::args().skip(1);
 
     while let Some(argument) = args.next() {
         match argument.as_str() {
-            "--mock" => mock = true,
-            "--ui" => {
-                ui = true;
-                ui_explicit = true;
-            }
-            "--no-ui" => {
-                ui = false;
-                ui_explicit = true;
-            }
-            "--terminal" => terminal = true,
             "--control-port" => {
                 let value = args.next().ok_or("--control-port requires a port number")?;
                 control_port = value
                     .parse()
                     .map_err(|_| format!("Invalid control port: {value}"))?;
-            }
-            "--display-port" | "--port" => {
-                let value = args.next().ok_or("--display-port requires a port number")?;
-                display_port = value
-                    .parse()
-                    .map_err(|_| format!("Invalid display port: {value}"))?;
-            }
-            "--terminal-port" => {
-                terminal = true;
-                let value = args
-                    .next()
-                    .ok_or("--terminal-port requires a port number")?;
-                terminal_port = value
-                    .parse()
-                    .map_err(|_| format!("Invalid terminal port: {value}"))?;
-            }
-            "--terminal-serial" => {
-                terminal_serial = Some(
-                    args.next()
-                        .ok_or("--terminal-serial requires a port name")?,
-                );
-            }
-            "--terminal-baud" => {
-                let value = args.next().ok_or("--terminal-baud requires a rate")?;
-                terminal_baud = value
-                    .parse()
-                    .map_err(|_| format!("Invalid terminal baud rate: {value}"))?;
-            }
-            "--record" => {
-                record = Some(PathBuf::from(
-                    args.next().ok_or("--record requires a file path")?,
-                ));
-            }
-            "--record-dir" => {
-                record_dir = PathBuf::from(
-                    args.next()
-                        .ok_or("--record-dir requires a directory path")?,
-                );
-            }
-            "--record-segment-mb" => {
-                let value = args.next().ok_or("--record-segment-mb requires a number")?;
-                record_segment_mb = value
-                    .parse()
-                    .map_err(|_| format!("Invalid segment size: {value}"))?;
-                capture::validate_segment_mb(record_segment_mb)?;
-            }
-            "--decode-record" => {
-                decode_record = Some(PathBuf::from(
-                    args.next().ok_or("--decode-record requires a file path")?,
-                ));
+                control_port_explicit = true;
             }
             "--help" | "-h" => {
                 println!(
-                    "Usage:\n  \
-                     sc-hub [--mock] [--ui | --no-ui]\n  \
-                     sc-hub [--mock] [--terminal] [--control-port PORT] [--display-port PORT] [--terminal-port PORT] [--terminal-serial PORT] [--terminal-baud RATE] [--record FILE] [--record-dir DIR] [--record-segment-mb 50..80]\n\n\
-                     sc-hub --decode-record FILE\n\n\
-                     UI mode starts by default. Use --no-ui to write raw JSONL frames to stdout.\n\
-                     In UI mode, the local control plane listens on 127.0.0.1:21818 and the display page listens on 0.0.0.0:21919 by default.\n\
-                     With --terminal, the SC Pad terminal protocol listens on 127.0.0.1:PORT (default 3950).\n\
-                     With --terminal-serial, the terminal protocol is bridged over USB serial (default 921600 baud).\n\
-                     With --decode-record, raw JSONL frames are decoded into prototype-ready snapshots on stdout.\n\
-                     Live mode reads SC_TELEMETRY_PASSPHRASE, or accepts the passphrase on the UI page."
+                    "Usage:\n  sc-hub [--control-port PORT]\n\n\
+                     Starts the local SC Hub control plane (default http://127.0.0.1:21818).\n\
+                     If the default port is occupied, the next free port is selected.\n\
+                     Telemetry, display, recording and SC Pad connections are configured on the control page."
                 );
                 return Ok(None);
             }
@@ -160,43 +93,28 @@ fn parse_args() -> Result<Option<Cli>, Box<dyn Error>> {
         }
     }
 
-    if decode_record.is_some() && !ui_explicit {
-        ui = false;
-    }
-    if record.is_some() && !ui {
-        return Err("--record requires UI mode; without --ui, redirect stdout instead".into());
-    }
-    if decode_record.is_some()
-        && (mock || ui || terminal || terminal_serial.is_some() || record.is_some())
-    {
-        return Err("--decode-record cannot be combined with capture options".into());
-    }
-    if terminal_baud == 0 {
-        return Err("--terminal-baud must be greater than zero".into());
-    }
-    if control_port == 0 || display_port == 0 {
-        return Err("Ports must be greater than zero".into());
-    }
-    if control_port == display_port {
-        return Err("--control-port and --display-port must be different".into());
+    if control_port == 0 {
+        return Err("Control port must be greater than zero".into());
     }
 
     Ok(Some(Cli {
-        mock,
-        ui,
+        mock: false,
+        ui: true,
         control_port,
-        display_port,
-        terminal,
-        terminal_port,
-        terminal_serial,
-        terminal_baud,
-        record,
-        record_dir,
-        record_segment_mb,
-        decode_record,
+        control_port_explicit,
+        display_port: 21919,
+        terminal: false,
+        terminal_port: 3950,
+        terminal_serial: None,
+        terminal_baud: 921_600,
+        record: None,
+        record_dir: PathBuf::from("recordings"),
+        record_segment_mb: capture::DEFAULT_SEGMENT_MB,
+        decode_record: None,
     }))
 }
 
+#[allow(dead_code)]
 fn decode_record(path: &PathBuf) -> Result<(), Box<dyn Error>> {
     let input = File::open(path)?;
     let mut output = BufWriter::new(io::stdout().lock());
@@ -650,11 +568,10 @@ fn runtime_json(
     status: &Value,
     recording: &Value,
     replay: &Value,
-    default_record_dir: &str,
-    default_segment_mb: u64,
-    default_display_port: u16,
-    default_display_host: Option<&str>,
-    mock_available: bool,
+    settings: &config::Settings,
+    display_host: Option<&str>,
+    display_status: &Value,
+    pad_status: &Value,
     error: Option<&str>,
 ) -> Value {
     json!({
@@ -667,12 +584,15 @@ fn runtime_json(
         "recording": recording,
         "replay": replay,
         "defaults": {
-            "record_directory": default_record_dir,
-            "segment_mb": default_segment_mb,
-            "display_port": default_display_port,
-            "display_host": default_display_host,
-            "mock_available": mock_available,
+            "record_directory": settings.record_directory,
+            "segment_mb": settings.record_segment_mb,
+            "display_port": settings.display_port,
+            "display_host": display_host,
+            "mock_available": true,
         },
+        "settings": settings.to_json(),
+        "display": display_status,
+        "pad": pad_status,
         "error": error,
     })
 }
@@ -682,9 +602,6 @@ fn idle_status_json() -> Value {
 }
 
 fn local_display_host() -> Option<String> {
-    if let Some(host) = std::env::var_os("SC_HUB_DISPLAY_HOST").filter(|value| !value.is_empty()) {
-        return Some(host.to_string_lossy().into_owned());
-    }
     if let Ok(interfaces) = if_addrs::get_if_addrs() {
         let mut candidates = Vec::new();
         for interface in interfaces {
@@ -776,6 +693,7 @@ fn replay_status_json() -> Value {
     json!({ "code": "replay", "error": null })
 }
 
+#[allow(dead_code)]
 async fn run_capture(
     addr: &str,
     passphrase: &Passphrase,
@@ -837,8 +755,9 @@ async fn run_ui_legacy(
         let serial_hub = hub.clone();
         let port_name = port_name.clone();
         let baud_rate = cli.terminal_baud;
+        let (_unused_shutdown, shutdown) = watch::channel(false);
         tokio::spawn(async move {
-            terminal::serve_serial(serial_hub, port_name, baud_rate).await;
+            terminal::serve_serial(serial_hub, port_name, baud_rate, shutdown).await;
         });
     }
 
@@ -1058,67 +977,197 @@ fn stop_recording(recorder: &mut Option<RecordingWriter>, status: &mut Value) {
     }
 }
 
+async fn bind_control_listener(cli: &Cli) -> Result<TcpListener, Box<dyn Error>> {
+    if cli.control_port_explicit {
+        return TcpListener::bind(("127.0.0.1", cli.control_port))
+            .await
+            .map_err(|error| format!("控制端口 {} 不可用：{error}", cli.control_port).into());
+    }
+    for port in 21818..=u16::MAX {
+        match TcpListener::bind(("127.0.0.1", port)).await {
+            Ok(listener) => {
+                if port != 21818 {
+                    eprintln!("控制端口 21818 已被占用，改用 {port}。");
+                }
+                return Ok(listener);
+            }
+            Err(error) if error.kind() == io::ErrorKind::AddrInUse => continue,
+            Err(error) => return Err(format!("无法监听控制端口 {port}：{error}").into()),
+        }
+    }
+    Err("没有可用的本机控制端口".into())
+}
+
+async fn start_display_listener(
+    hub: &UiHub,
+    port: u16,
+) -> Result<tokio::task::JoinHandle<()>, String> {
+    let listener = TcpListener::bind(("0.0.0.0", port))
+        .await
+        .map_err(|error| format!("展示页端口 {port} 不可用：{error}"))?;
+    let display_hub = hub.clone();
+    Ok(tokio::spawn(async move {
+        server::serve_display(listener, display_hub).await;
+    }))
+}
+
+async fn start_pad_listener(hub: &UiHub, port: u16) -> Result<tokio::task::JoinHandle<()>, String> {
+    let listener = TcpListener::bind(("127.0.0.1", port))
+        .await
+        .map_err(|error| format!("Pad 端口 {port} 不可用：{error}"))?;
+    let terminal_hub = hub.clone();
+    Ok(tokio::spawn(async move {
+        terminal::serve(listener, terminal_hub).await;
+    }))
+}
+
+fn start_serial_task(
+    hub: &UiHub,
+    port: String,
+    baud: u32,
+) -> (watch::Sender<bool>, tokio::task::JoinHandle<()>) {
+    let (shutdown_tx, shutdown_rx) = watch::channel(false);
+    let task = tokio::spawn(terminal::serve_serial(hub.clone(), port, baud, shutdown_rx));
+    (shutdown_tx, task)
+}
+
+fn telemetry_address(settings: &config::Settings) -> String {
+    let host = settings.telemetry_host.trim();
+    if host.contains(':') && !host.starts_with('[') {
+        format!("[{host}]:{}", settings.telemetry_port)
+    } else {
+        format!("{host}:{}", settings.telemetry_port)
+    }
+}
+
+fn open_control_page(url: &str) {
+    if let Err(error) = spawn_default_browser(url) {
+        eprintln!("无法打开控制面板：{error}");
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn spawn_default_browser(url: &str) -> io::Result<()> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    Command::new("cmd")
+        .arg("/C")
+        .arg("start")
+        .arg("")
+        .arg(url)
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+        .map(|_| ())
+}
+
+#[cfg(target_os = "macos")]
+fn spawn_default_browser(url: &str) -> io::Result<()> {
+    Command::new("open").arg(url).spawn().map(|_| ())
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn spawn_default_browser(url: &str) -> io::Result<()> {
+    Command::new("xdg-open").arg(url).spawn().map(|_| ())
+}
+
+#[cfg(not(any(unix, target_os = "windows")))]
+fn spawn_default_browser(_url: &str) -> io::Result<()> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "当前系统不支持自动打开浏览器",
+    ))
+}
+
 async fn run_ui(
     cli: &Cli,
     mock_endpoint: Option<MockEndpoint>,
-    env_passphrase: Option<Passphrase>,
+    state: Option<Arc<launcher::ServiceState>>,
+    stop: Option<tokio::sync::oneshot::Receiver<()>>,
 ) -> Result<(), Box<dyn Error>> {
     let hub = UiHub::new();
-    let display_host = local_display_host();
     let mut controls = hub
         .take_control_receiver()
         .ok_or("telemetry control receiver was already taken")?;
-    if cli.ui {
-        let control_listener = TcpListener::bind(("127.0.0.1", cli.control_port)).await?;
-        let display_listener = TcpListener::bind(("0.0.0.0", cli.display_port)).await?;
-        let control_addr = control_listener.local_addr()?;
-        let display_addr = display_listener.local_addr()?;
-        let control_hub = hub.clone();
-        tokio::spawn(async move {
-            server::serve_control(control_listener, control_hub).await;
-        });
-        let display_hub = hub.clone();
-        tokio::spawn(async move {
-            server::serve_display(display_listener, display_hub).await;
-        });
-        let display_port = display_addr.port();
-        println!("Control plane (localhost only): http://{control_addr}");
-        println!("Display page (localhost): http://127.0.0.1:{display_port}");
-        if let Some(host) = &display_host {
-            println!("Display page (LAN): http://{host}:{display_port}");
-        }
-        println!("SC Pad observer: http://{control_addr}/observer/");
-    }
-    if cli.terminal {
-        let listener = TcpListener::bind(("127.0.0.1", cli.terminal_port)).await?;
-        let local_addr = listener.local_addr()?;
-        let terminal_hub = hub.clone();
-        tokio::spawn(async move {
-            terminal::serve(listener, terminal_hub).await;
-        });
-        println!("SC Pad terminal: tcp://{local_addr}");
-    }
-    if let Some(port_name) = &cli.terminal_serial {
-        let serial_hub = hub.clone();
-        let port_name = port_name.clone();
-        let baud_rate = cli.terminal_baud;
-        tokio::spawn(async move {
-            terminal::serve_serial(serial_hub, port_name, baud_rate).await;
-        });
+    let control_listener = bind_control_listener(cli).await?;
+    let control_addr = control_listener.local_addr()?;
+    let control_port = control_addr.port();
+    let control_hub = hub.clone();
+    tokio::spawn(async move {
+        server::serve_control(control_listener, control_hub).await;
+    });
+    let control_url = format!("http://{control_addr}/");
+    println!("SC Hub control: {control_url}");
+    println!("SC Pad observer: http://{control_addr}/observer/");
+    if let Some(state) = &state {
+        state.set_control_url(control_url.clone());
     }
 
-    let default_record_directory = if let Some(path) = &cli.record {
-        path.parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-            .unwrap_or(&cli.record_dir)
-            .to_string_lossy()
-            .into_owned()
-    } else {
-        cli.record_dir.to_string_lossy().into_owned()
+    let mut config_error = None;
+    let config_path = match config::path() {
+        Ok(path) => Some(path),
+        Err(error) => {
+            config_error = Some(format!("配置路径不可用：{error}"));
+            None
+        }
     };
-    let default_segment_mb = cli.record_segment_mb;
-    let default_display_port = cli.display_port;
-    let mock_available = mock_endpoint.is_some();
+    let mut saved = config_path
+        .as_deref()
+        .and_then(|path| match config::load(path) {
+            Ok(value) => Some(value),
+            Err(error) => {
+                config_error = Some(format!("配置读取失败：{error}"));
+                None
+            }
+        })
+        .flatten();
+    let mut settings = config_path
+        .as_deref()
+        .and_then(|path| match config::load_settings(path) {
+            Ok(value) => Some(value),
+            Err(error) => {
+                config_error = Some(format!("配置读取失败：{error}"));
+                None
+            }
+        })
+        .unwrap_or_default();
+
+    let mut display_error: Option<String> = None;
+    let mut display_task = match start_display_listener(&hub, settings.display_port).await {
+        Ok(task) => {
+            println!("Display page: http://127.0.0.1:{}/", settings.display_port);
+            Some(task)
+        }
+        Err(error) => {
+            display_error = Some(error.clone());
+            eprintln!("{error}");
+            None
+        }
+    };
+    let mut pad_error: Option<String> = None;
+    let mut pad_task = if settings.pad_tcp_enabled {
+        match start_pad_listener(&hub, settings.pad_port).await {
+            Ok(task) => {
+                println!("SC Pad terminal: tcp://127.0.0.1:{}", settings.pad_port);
+                Some(task)
+            }
+            Err(error) => {
+                pad_error = Some(error.clone());
+                eprintln!("{error}");
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let mut serial_shutdown: Option<watch::Sender<bool>> = None;
+    let mut serial_task: Option<tokio::task::JoinHandle<()>> = None;
+    if settings.pad_serial_enabled {
+        let (shutdown, task) =
+            start_serial_task(&hub, settings.pad_serial_port.clone(), settings.pad_baud);
+        serial_shutdown = Some(shutdown);
+        serial_task = Some(task);
+    }
+
     let (source_tx, mut source_rx) = mpsc::unbounded_channel::<SourceEvent>();
     let mut active: Option<ActiveStream> = None;
     let mut replay: Option<ReplayRuntime> = None;
@@ -1130,42 +1179,10 @@ async fn run_ui(
     let mut current_meta = meta_json(None, "idle", None);
     let mut last_error: Option<String> = None;
     let mut generation = 0_u64;
-    let mut config_error = None;
-    let mut saved = if cli.ui {
-        match config::path().and_then(|path| config::load(&path)) {
-            Ok(value) => value,
-            Err(error) => {
-                config_error = Some(format!("配置读取失败：{error}"));
-                None
-            }
-        }
-    } else {
-        None
-    };
-
-    if let Some(path) = &cli.record {
-        let writer = RecordingWriter::create(path, default_segment_mb)?;
-        recording_status = writer.status();
-        recorder = Some(writer);
-        eprintln!("Recording telemetry to {}.", path.display());
-    }
-
-    if let Some(mock) = mock_endpoint.clone() {
+    if let Some(passphrase) = saved.clone() {
         generation = generation.wrapping_add(1);
         active = Some(spawn_stream_source(
-            mock.addr,
-            mock.passphrase,
-            generation,
-            source_tx.clone(),
-        ));
-        mode = "mock".to_owned();
-        source_label = "模拟遥测".to_owned();
-        current_status = status_json(&ConnectionStatus::Connecting);
-        current_meta = meta_json(None, "mock", None);
-    } else if let Some(passphrase) = env_passphrase.or_else(|| saved.clone()) {
-        generation = generation.wrapping_add(1);
-        active = Some(spawn_stream_source(
-            "127.0.0.1:2942".to_owned(),
+            telemetry_address(&settings),
             passphrase,
             generation,
             source_tx.clone(),
@@ -1203,6 +1220,32 @@ async fn run_ui(
                 .as_ref()
                 .map(ReplayRuntime::summary)
                 .unwrap_or_else(|| json!({ "active": false }));
+            let configured_host = settings.display_host.trim();
+            let detected_host = local_display_host();
+            let display_host = if configured_host.is_empty() {
+                detected_host.as_deref()
+            } else {
+                Some(configured_host)
+            };
+            let display_status = json!({
+                "port": settings.display_port,
+                "bound": display_task.as_ref().is_some_and(|task| !task.is_finished()),
+                "error": display_error,
+            });
+            let pad_status = json!({
+                "tcp": {
+                    "enabled": settings.pad_tcp_enabled,
+                    "port": settings.pad_port,
+                    "bound": pad_task.as_ref().is_some_and(|task| !task.is_finished()),
+                    "error": pad_error,
+                },
+                "serial": {
+                    "enabled": settings.pad_serial_enabled,
+                    "port": settings.pad_serial_port,
+                    "baud": settings.pad_baud,
+                    "running": serial_task.as_ref().is_some_and(|task| !task.is_finished()),
+                },
+            });
             let mut runtime = runtime_json(
                 &mode,
                 &source_label,
@@ -1210,11 +1253,10 @@ async fn run_ui(
                 &current_status,
                 &recording_status,
                 &replay_summary,
-                &default_record_directory,
-                default_segment_mb,
-                default_display_port,
-                display_host.as_deref(),
-                mock_available,
+                &settings,
+                display_host,
+                &display_status,
+                &pad_status,
                 last_error.as_deref(),
             );
             runtime["passphrase_saved"] = json!(saved.is_some());
@@ -1236,12 +1278,24 @@ async fn run_ui(
     heartbeat.tick().await;
     let interrupt = tokio::signal::ctrl_c();
     tokio::pin!(interrupt);
+    let shutdown = async move {
+        match stop {
+            Some(receiver) => {
+                let _ = receiver.await;
+            }
+            None => std::future::pending::<()>().await,
+        }
+    };
+    tokio::pin!(shutdown);
 
     loop {
         tokio::select! {
             biased;
             result = &mut interrupt => {
                 result?;
+                break;
+            }
+            _ = &mut shutdown => {
                 break;
             }
             command = controls.recv() => {
@@ -1288,7 +1342,7 @@ async fn run_ui(
                         frames_received = 0;
                         last_frame_at = None;
                         let mut stream = spawn_stream_source(
-                            "127.0.0.1:2942".to_owned(),
+                            telemetry_address(&settings),
                             parsed,
                             generation,
                             source_tx.clone(),
@@ -1338,7 +1392,7 @@ async fn run_ui(
                             hub.set_link(None).await;
                             hub.publish_snapshot(json!({}), current_meta.clone(), current_status.clone()).await;
                         } else {
-                            last_error = Some("当前进程未启用 --mock".to_owned());
+                            last_error = Some("模拟遥测服务暂不可用".to_string());
                         }
                     }
                     ControlCommand::Demo | ControlCommand::Disconnect => {
@@ -1508,6 +1562,165 @@ async fn run_ui(
                         last_terminal_update_at = None;
                         hub.publish_snapshot(json!({}), current_meta.clone(), current_status.clone()).await;
                     }
+                    ControlCommand::UpdateSettings { settings: next, reply } => {
+                        let old = settings.clone();
+                        let result: Result<(), String> = async {
+                            if next.display_port == control_port {
+                                return Err("展示页端口不能与控制端口相同".into());
+                            }
+                            if next.pad_tcp_enabled && next.pad_port == control_port {
+                                return Err("Pad 端口不能与控制端口相同".into());
+                            }
+                            next.validate()?;
+                            let listeners_changed = next.display_port != old.display_port
+                                || next.pad_tcp_enabled != old.pad_tcp_enabled
+                                || next.pad_port != old.pad_port
+                                || display_task.is_none()
+                                || (next.pad_tcp_enabled && pad_task.is_none());
+                            if listeners_changed {
+                                let restore_display = display_task.is_some();
+                                let restore_pad = pad_task.is_some();
+                                if let Some(task) = display_task.take() {
+                                    task.abort();
+                                }
+                                if let Some(task) = pad_task.take() {
+                                    task.abort();
+                                }
+                                match start_display_listener(&hub, next.display_port).await {
+                                    Ok(task) => {
+                                        display_task = Some(task);
+                                        display_error = None;
+                                    }
+                                    Err(error) => {
+                                        display_error = Some(error.clone());
+                                        if restore_display {
+                                            if let Ok(task) = start_display_listener(&hub, old.display_port).await {
+                                                display_task = Some(task);
+                                                display_error = None;
+                                            }
+                                        }
+                                        if restore_pad {
+                                            if let Ok(task) = start_pad_listener(&hub, old.pad_port).await {
+                                                pad_task = Some(task);
+                                                pad_error = None;
+                                            }
+                                        }
+                                        return Err(error);
+                                    }
+                                }
+                                if next.pad_tcp_enabled {
+                                    match start_pad_listener(&hub, next.pad_port).await {
+                                        Ok(task) => {
+                                            pad_task = Some(task);
+                                            pad_error = None;
+                                        }
+                                        Err(error) => {
+                                            if let Some(task) = display_task.take() {
+                                                task.abort();
+                                            }
+                                            if restore_display {
+                                                if let Ok(task) = start_display_listener(&hub, old.display_port).await {
+                                                    display_task = Some(task);
+                                                    display_error = None;
+                                                }
+                                            }
+                                            if restore_pad {
+                                                if let Ok(task) = start_pad_listener(&hub, old.pad_port).await {
+                                                    pad_task = Some(task);
+                                                    pad_error = None;
+                                                }
+                                            }
+                                            if !restore_pad || pad_task.is_none() {
+                                                pad_error = Some(error.clone());
+                                            }
+                                            return Err(error);
+                                        }
+                                    }
+                                } else {
+                                    pad_error = None;
+                                }
+                            }
+                            let serial_changed = next.pad_serial_enabled != old.pad_serial_enabled
+                                || next.pad_serial_port != old.pad_serial_port
+                                || next.pad_baud != old.pad_baud;
+                            if serial_changed {
+                                if let Some(shutdown) = serial_shutdown.take() {
+                                    let _ = shutdown.send(true);
+                                }
+                                serial_task = None;
+                                if next.pad_serial_enabled {
+                                    let (shutdown, task) = start_serial_task(
+                                        &hub,
+                                        next.pad_serial_port.clone(),
+                                        next.pad_baud,
+                                    );
+                                    serial_shutdown = Some(shutdown);
+                                    serial_task = Some(task);
+                                }
+                            }
+                            settings = next.clone();
+                            if let Some(path) = config_path.as_deref() {
+                                config::save_settings(&path, &settings)
+                                    .map_err(|error| format!("应用成功，但保存配置失败：{error}"))?;
+                                config_error = None;
+                            } else {
+                                let message = "配置路径不可用，设置仅本次运行有效".to_string();
+                                config_error = Some(message.clone());
+                                return Err(message);
+                            }
+                            if (next.telemetry_host != old.telemetry_host
+                                || next.telemetry_port != old.telemetry_port)
+                                && mode == "live"
+                            {
+                                let credential = active
+                                    .as_ref()
+                                    .and_then(|stream| stream.save_on_first_frame.clone())
+                                    .and_then(|value| Passphrase::parse(&value).ok().flatten())
+                                    .or_else(|| saved.clone());
+                                if let Some(stream) = active.take() {
+                                    stream.abort();
+                                }
+                                generation = generation.wrapping_add(1);
+                                published_snapshot = None;
+                                pending_snapshot = None;
+                                terminal_pending_snapshot = None;
+                                last_publish_at = None;
+                                last_terminal_update_at = None;
+                                recent_events.clear();
+                                frame_times.clear();
+                                frames_received = 0;
+                                last_frame_at = None;
+                                if let Some(passphrase) = credential {
+                                    active = Some(spawn_stream_source(
+                                        telemetry_address(&settings),
+                                        passphrase,
+                                        generation,
+                                        source_tx.clone(),
+                                    ));
+                                    current_status = status_json(&ConnectionStatus::Connecting);
+                                    current_meta = meta_json(None, "live", None);
+                                    last_error = None;
+                                    hub.set_actions(Vec::new()).await;
+                                    hub.set_link(None).await;
+                                    hub.publish_snapshot(
+                                        json!({}),
+                                        current_meta.clone(),
+                                        current_status.clone(),
+                                    ).await;
+                                } else {
+                                    mode = "idle".into();
+                                    source_label = "未连接".into();
+                                    current_status = idle_status_json();
+                                    current_meta = meta_json(None, "idle", None);
+                                    last_error = Some("遥测地址已更新，请重新连接实时遥测".into());
+                                }
+                            }
+                            Ok(())
+                        }
+                        .await;
+                        let _ = reply.send(result);
+                        sync_runtime!();
+                    }
                     ControlCommand::StartRecording { path, segment_mb } => {
                         if !matches!(mode.as_str(), "live" | "mock") {
                             last_error = Some("只能在实时或模拟遥测连接时录制".to_owned());
@@ -1518,6 +1731,22 @@ async fn run_ui(
                                     recording_status = writer.status();
                                     recorder = Some(writer);
                                     last_error = None;
+                                    if let Some(directory) = path
+                                        .parent()
+                                        .filter(|parent| !parent.as_os_str().is_empty())
+                                        .and_then(|parent| parent.to_str())
+                                    {
+                                        settings.record_directory = directory.to_string();
+                                    }
+                                    settings.record_segment_mb = segment_mb;
+                                    if let Some(config_path) = config_path.as_deref() {
+                                        if let Err(error) =
+                                            config::save_settings(config_path, &settings)
+                                        {
+                                            config_error =
+                                                Some(format!("录制设置保存失败：{error}"));
+                                        }
+                                    }
                                     eprintln!("Recording telemetry to {}.", path.display());
                                 }
                                 Err(error) => {
@@ -1782,63 +2011,70 @@ async fn run_ui(
         }
     }
 
+    stop_recording(&mut recorder, &mut recording_status);
     if let Some(stream) = active.take() {
         stream.abort();
+    }
+    if let Some(shutdown) = serial_shutdown.take() {
+        let _ = shutdown.send(true);
     }
     Ok(())
 }
 
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn Error>> {
+async fn run_service(
+    cli: Cli,
+    state: Option<Arc<launcher::ServiceState>>,
+    stop: Option<tokio::sync::oneshot::Receiver<()>>,
+) -> Result<(), Box<dyn Error>> {
+    let mock = MockServer::builder()
+        .frames(sample_frames(1000))
+        .interval(Duration::from_millis(50))
+        .passphrase("mock")
+        .start()
+        .await;
+    let mock_endpoint = Some(MockEndpoint {
+        addr: mock.addr().to_string(),
+        passphrase: Passphrase::parse("mock")?.ok_or("The mock passphrase is empty.")?,
+    });
+    run_ui(&cli, mock_endpoint, state, stop).await
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
     let Some(cli) = parse_args()? else {
         return Ok(());
     };
-    if let Some(path) = &cli.decode_record {
-        return decode_record(path);
+    if std::env::var_os("SC_HUB_NO_UI").is_some() {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()?;
+        return runtime.block_on(run_service(cli, None, None));
     }
-
-    let _mock = if cli.mock {
-        Some(
-            MockServer::builder()
-                .frames(sample_frames(1000))
-                .interval(Duration::from_millis(50))
-                .passphrase("mock")
-                .start()
-                .await,
-        )
-    } else {
-        None
-    };
-
-    let mock_endpoint = match &_mock {
-        Some(server) => Some(MockEndpoint {
-            addr: server.addr().to_string(),
-            passphrase: Passphrase::parse("mock")?.ok_or("The mock passphrase is empty.")?,
-        }),
-        None => None,
-    };
-    let env_passphrase = match &mock_endpoint {
-        Some(_) => None,
-        None => match std::env::var("SC_TELEMETRY_PASSPHRASE") {
-            Ok(value) => Passphrase::parse(&value)?,
-            Err(_) if cli.ui => None,
-            Err(_) => {
-                return Err(
-                    "Set SC_TELEMETRY_PASSPHRASE to the passphrase shown in the game, or start with --ui to enter it on the page."
-                        .into(),
-                );
+    let state = launcher::ServiceState::new();
+    let (stop_tx, stop_rx) = tokio::sync::oneshot::channel();
+    let service_state = Arc::clone(&state);
+    let service_thread = std::thread::spawn(move || {
+        let outcome = (|| -> Result<(), String> {
+            let runtime = tokio::runtime::Builder::new_multi_thread()
+                .enable_all()
+                .build()
+                .map_err(|error| error.to_string())?;
+            runtime
+                .block_on(run_service(
+                    cli,
+                    Some(Arc::clone(&service_state)),
+                    Some(stop_rx),
+                ))
+                .map_err(|error| error.to_string())
+        })();
+        match outcome {
+            Ok(()) => service_state.finish(None),
+            Err(error) => {
+                eprintln!("SC Hub stopped with an error: {error}");
+                service_state.finish(Some(error));
             }
-        },
-    };
-
-    if cli.ui || cli.terminal || cli.terminal_serial.is_some() {
-        run_ui(&cli, mock_endpoint, env_passphrase).await
-    } else if let Some(mock) = mock_endpoint {
-        run_capture(&mock.addr, &mock.passphrase, "mock").await
-    } else {
-        let passphrase = env_passphrase.ok_or(
-            "Set SC_TELEMETRY_PASSPHRASE to the passphrase shown in the game, or start with --ui to enter it on the page.",
-        )?;
-        run_capture("127.0.0.1:2942", &passphrase, "live").await
-    }
+        }
+    });
+    let ui_result = launcher::run(Arc::clone(&state), stop_tx);
+    let _ = service_thread.join();
+    ui_result.map_err(|error| Box::new(error) as Box<dyn Error>)
 }

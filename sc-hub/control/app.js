@@ -17,6 +17,8 @@ let feedback = '';
 let feedbackTimer = null;
 let replayStageSignature = '';
 let scrubTimer = null;
+let settingsDirty = false;
+let settingsFeedbackTimer = null;
 
 function isObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -204,9 +206,9 @@ function renderDisplayLink() {
     ? `[${lanAddress}]`
     : lanAddress;
   const lanUrl = lanHost ? `${location.protocol}//${lanHost}:${port}/` : '';
-  for (const selector of ['#display-link', '#display-quick-link']) {
-    $(selector).href = localUrl;
-  }
+  $('#display-link').href = localUrl;
+  $('#display-link').textContent = localUrl;
+  $('#display-quick-link').href = localUrl;
   $('#display-endpoint').textContent = `本机展示页 · ${localUrl}`;
   const lanLink = $('#display-lan-link');
   if (lanUrl) {
@@ -219,11 +221,73 @@ function renderDisplayLink() {
   $('#copy-lan-link').disabled = !lanUrl;
 }
 
+function renderSettings() {
+  const settings = runtime.settings || {};
+  const defaults = runtime.defaults || {};
+  if (!settingsDirty) {
+    $('#setting-display-port').value = String(settings.display_port ?? defaults.display_port ?? 21919);
+    $('#setting-display-host').value = settings.display_host || '';
+    $('#setting-telemetry-host').value = settings.telemetry_host || '127.0.0.1';
+    $('#setting-telemetry-port').value = String(settings.telemetry_port ?? 2942);
+    $('#setting-pad-tcp-enabled').checked = Boolean(settings.pad_tcp_enabled);
+    $('#setting-pad-port').value = String(settings.pad_port ?? 3950);
+    $('#setting-pad-serial-enabled').checked = Boolean(settings.pad_serial_enabled);
+    $('#setting-pad-serial-port').value = settings.pad_serial_port || '';
+    $('#setting-pad-baud').value = String(settings.pad_baud ?? 921600);
+  }
+  const display = runtime.display || {};
+  $('#display-bind-status').textContent = display.bound
+    ? `正在监听 0.0.0.0:${display.port}`
+    : (display.error || '展示页尚未监听');
+  const padTcp = runtime.pad?.tcp || {};
+  $('#pad-tcp-status').textContent = !padTcp.enabled
+    ? '未启用'
+    : padTcp.bound
+      ? `正在监听 127.0.0.1:${padTcp.port}`
+      : (padTcp.error || 'Pad 端口尚未监听');
+  const padSerial = runtime.pad?.serial || {};
+  $('#pad-serial-status').textContent = !padSerial.enabled
+    ? '未启用'
+    : padSerial.running
+      ? `正在连接 ${padSerial.port} @ ${padSerial.baud}，等待设备响应`
+      : '串口连接尚未启动';
+  $('#settings-status').textContent = settingsDirty ? '有未保存修改' : '已同步';
+}
+
+function showSettingsFeedback(message, error = false) {
+  const element = $('#settings-feedback');
+  element.textContent = message;
+  element.classList.toggle('is-error', error);
+  if (settingsFeedbackTimer) clearTimeout(settingsFeedbackTimer);
+  settingsFeedbackTimer = setTimeout(() => {
+    element.textContent = '';
+    element.classList.remove('is-error');
+  }, 4200);
+}
+
+async function refreshSerialPorts() {
+  try {
+    const response = await fetch('/api/serial/ports');
+    const data = await response.json();
+    if (!response.ok || data.ok === false) throw new Error(data.error || '扫描串口失败');
+    const list = $('#serial-port-list');
+    list.replaceChildren(...(data.ports || []).map((name) => {
+      const option = document.createElement('option');
+      option.value = name;
+      return option;
+    }));
+    showSettingsFeedback((data.ports || []).length ? `检测到 ${data.ports.length} 个串口` : '未检测到可用串口');
+  } catch (error) {
+    showSettingsFeedback(error.message || String(error), true);
+  }
+}
+
 function render() {
   renderConnection();
   renderRecording();
   renderReplayTransport();
   renderDisplayLink();
+  renderSettings();
 }
 
 async function refreshRecordings(preferredPath = '') {
@@ -303,6 +367,53 @@ function stepStage(direction) {
 }
 
 function bindControls() {
+  const settingInputs = [
+    '#setting-display-port', '#setting-display-host',
+    '#setting-telemetry-host', '#setting-telemetry-port',
+    '#setting-pad-tcp-enabled', '#setting-pad-port',
+    '#setting-pad-serial-enabled', '#setting-pad-serial-port', '#setting-pad-baud',
+  ];
+  settingInputs.forEach((selector) => {
+    $(selector).addEventListener('input', () => {
+      settingsDirty = true;
+      $('#settings-status').textContent = '有未保存修改';
+    });
+    $(selector).addEventListener('change', () => {
+      settingsDirty = true;
+      $('#settings-status').textContent = '有未保存修改';
+    });
+  });
+  $('#refresh-serial-ports').addEventListener('click', refreshSerialPorts);
+  $('#save-settings').addEventListener('click', async () => {
+    const button = $('#save-settings');
+    const payload = {
+      display_port: Number($('#setting-display-port').value),
+      display_host: $('#setting-display-host').value.trim(),
+      telemetry_host: $('#setting-telemetry-host').value.trim(),
+      telemetry_port: Number($('#setting-telemetry-port').value),
+      pad_tcp_enabled: $('#setting-pad-tcp-enabled').checked,
+      pad_port: Number($('#setting-pad-port').value),
+      pad_serial_enabled: $('#setting-pad-serial-enabled').checked,
+      pad_serial_port: $('#setting-pad-serial-port').value.trim(),
+      pad_baud: Number($('#setting-pad-baud').value),
+      record_directory: runtime.settings?.record_directory || runtime.defaults?.record_directory || 'recordings',
+      record_segment_mb: Number(runtime.settings?.record_segment_mb || runtime.defaults?.segment_mb || 64),
+    };
+    button.disabled = true;
+    try {
+      await postJson('/api/settings', payload);
+      const response = await fetch('/api/session');
+      const session = await response.json();
+      runtime = isObject(session.runtime) ? session.runtime : runtime;
+      settingsDirty = false;
+      render();
+      showSettingsFeedback('设置已保存并应用');
+    } catch (error) {
+      showSettingsFeedback(error.message || String(error), true);
+    } finally {
+      button.disabled = false;
+    }
+  });
   $('#copy-lan-link').addEventListener('click', async () => {
     const url = $('#display-lan-link').href;
     if (!url) return;
@@ -491,6 +602,7 @@ async function initialize() {
     render();
     connectEvents();
     await refreshRecordings();
+    await refreshSerialPorts();
   } catch (error) {
     showFeedback(error.message || String(error));
     render();

@@ -8,7 +8,7 @@ use serde_json::Value;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{tcp::OwnedWriteHalf, TcpListener, TcpStream},
-    sync::mpsc,
+    sync::{mpsc, watch},
     time::MissedTickBehavior,
 };
 
@@ -983,15 +983,24 @@ impl SerialFrameParser {
     }
 }
 
-pub async fn serve_serial(hub: UiHub, port_name: String, baud_rate: u32) {
+pub async fn serve_serial(
+    hub: UiHub,
+    port_name: String,
+    baud_rate: u32,
+    mut shutdown: watch::Receiver<bool>,
+) {
     loop {
+        if *shutdown.borrow() {
+            break;
+        }
         match serialport::new(&port_name, baud_rate)
             .timeout(Duration::from_millis(50))
             .open()
         {
             Ok(port) => {
                 eprintln!("SC Pad terminal serial: {port_name} @ {baud_rate}");
-                if let Err(error) = run_serial_connection(port, hub.clone()).await {
+                if let Err(error) = run_serial_connection(port, hub.clone(), shutdown.clone()).await
+                {
                     eprintln!("SC Pad terminal serial {port_name} disconnected: {error}");
                 }
             }
@@ -999,13 +1008,17 @@ pub async fn serve_serial(hub: UiHub, port_name: String, baud_rate: u32) {
                 eprintln!("SC Pad terminal serial {port_name} unavailable: {error}");
             }
         }
-        tokio::time::sleep(SERIAL_RETRY_DELAY).await;
+        tokio::select! {
+            _ = shutdown.changed() => {}
+            _ = tokio::time::sleep(SERIAL_RETRY_DELAY) => {}
+        }
     }
 }
 
 async fn run_serial_connection(
     mut writer: Box<dyn serialport::SerialPort>,
     hub: UiHub,
+    mut shutdown: watch::Receiver<bool>,
 ) -> Result<(), String> {
     let mut reader = writer.try_clone().map_err(|error| error.to_string())?;
     let (action_sender, mut actions) = mpsc::unbounded_channel::<(u16, u32)>();
@@ -1079,6 +1092,11 @@ async fn run_serial_connection(
                     {
                         break Err(format!("write failed: {error}"));
                     }
+                }
+            }
+            _ = shutdown.changed() => {
+                if *shutdown.borrow() {
+                    break Err("serial connection stopped".to_string());
                 }
             }
         }
