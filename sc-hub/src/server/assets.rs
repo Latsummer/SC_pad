@@ -1,0 +1,221 @@
+use std::io;
+
+use tokio::net::TcpStream;
+
+use super::{http::write_response, Surface};
+
+const OBSERVER_INDEX_HTML: &str = include_str!("../../observer/index.html");
+const OBSERVER_APP_JS: &str = include_str!("../../observer/app.js");
+const OBSERVER_STYLES_CSS: &str = include_str!("../../observer/styles.css");
+const CONTROL_INDEX_HTML: &str = include_str!("../../control/index.html");
+const CONTROL_APP_JS: &str = include_str!("../../control/app.js");
+const CONTROL_STYLES_CSS: &str = include_str!("../../control/styles.css");
+pub(super) const RSI_INDEX_HTML: &str = include_str!("../../web/index.html");
+const RSI_APP_JS: &str = include_str!("../../web/app.js");
+const RSI_STYLES_CSS: &str = include_str!("../../web/styles.css");
+const RSI_THEME_CSS: &str = include_str!("../../web/themes/rsi.css");
+const ORIGIN_CSS: &str = include_str!("../../web/themes/origin.css");
+const RSI_MK2_CSS: &str = include_str!("../../web/themes/rsi-mk2.css");
+const WALK_HOLO_CSS: &str = include_str!("../../web/themes/walk-holo.css");
+const RSI_REVEAL_CSS: &str = include_str!("../../web/rsi-reveal.css");
+const ORIGIN_LOGO_SVG: &str = include_str!("../../web/assets/origin-logo.svg");
+const RSI_LOGO_SVG: &str = include_str!("../../web/assets/rsi-logo.svg");
+const RSI_THREE_CORE_JS: &str = include_str!("../../web/vendor/three.core.js");
+const RSI_THREE_MODULE_JS: &str = include_str!("../../web/vendor/three.module.min.js");
+
+pub(super) async fn try_serve(
+    stream: &mut TcpStream,
+    path: &str,
+    surface: Surface,
+) -> io::Result<bool> {
+    if matches!(path, "/" | "/index.html") && surface == Surface::Display {
+        return Ok(false);
+    }
+
+    match path {
+        "/" | "/index.html" | "/control/" if surface == Surface::Control => {
+            write_response(
+                stream,
+                "200 OK",
+                "text/html; charset=utf-8",
+                CONTROL_INDEX_HTML.as_bytes(),
+                true,
+            )
+            .await?;
+        }
+        "/control.js" if surface == Surface::Control => {
+            write_response(
+                stream,
+                "200 OK",
+                "text/javascript; charset=utf-8",
+                CONTROL_APP_JS.as_bytes(),
+                true,
+            )
+            .await?;
+        }
+        "/control.css" if surface == Surface::Control => {
+            write_response(
+                stream,
+                "200 OK",
+                "text/css; charset=utf-8",
+                CONTROL_STYLES_CSS.as_bytes(),
+                true,
+            )
+            .await?;
+        }
+        "/app.js"
+        | "/origin-glass.js"
+        | "/theme-init.js"
+        | "/ship-presentation.js"
+        | "/rsi-reveal.js"
+        | "/drake-reveal.js"
+        | "/origin-reveal.js"
+        | "/quantum-flight.js"
+            if surface == Surface::Display =>
+        {
+            write_response(
+                stream,
+                "200 OK",
+                "text/javascript; charset=utf-8",
+                match path {
+                    "/theme-init.js" => include_bytes!("../../web/theme-init.js"),
+                    "/ship-presentation.js" => include_bytes!("../../web/ship-presentation.js"),
+                    "/quantum-flight.js" => include_bytes!("../../web/quantum-flight.js"),
+                    "/rsi-reveal.js" => include_bytes!("../../web/rsi-reveal.js"),
+                    "/drake-reveal.js" => include_bytes!("../../web/drake-reveal.js"),
+                    "/origin-reveal.js" => include_bytes!("../../web/origin-reveal.js"),
+                    "/origin-glass.js" => include_bytes!("../../web/origin-glass.js"),
+                    _ => RSI_APP_JS.as_bytes(),
+                },
+                true,
+            )
+            .await?;
+        }
+        "/styles.css" if surface == Surface::Display => {
+            write_response(
+                stream,
+                "200 OK",
+                "text/css; charset=utf-8",
+                RSI_STYLES_CSS.as_bytes(),
+                true,
+            )
+            .await?;
+        }
+        "/themes/rsi.css"
+        | "/themes/drake.css"
+        | "/themes/origin.css"
+        | "/themes/rsi-mk2.css"
+        | "/themes/walk-holo.css"
+        | "/rsi-reveal.css"
+        | "/drake-reveal.css"
+        | "/origin-reveal.css"
+            if surface == Surface::Display =>
+        {
+            write_response(
+                stream,
+                "200 OK",
+                "text/css; charset=utf-8",
+                match path {
+                    "/themes/drake.css" => include_str!("../../web/themes/drake.css"),
+                    "/themes/origin.css" => ORIGIN_CSS,
+                    "/themes/rsi-mk2.css" => RSI_MK2_CSS,
+                    "/themes/walk-holo.css" => WALK_HOLO_CSS,
+                    "/rsi-reveal.css" => RSI_REVEAL_CSS,
+                    "/drake-reveal.css" => include_str!("../../web/drake-reveal.css"),
+                    "/origin-reveal.css" => include_str!("../../web/origin-reveal.css"),
+                    _ => RSI_THEME_CSS,
+                }
+                .as_bytes(),
+                true,
+            )
+            .await?;
+        }
+        "/assets/shared-icons.svg"
+        | "/assets/drake-mark.svg"
+        | "/assets/origin-logo.svg"
+        | "/assets/rsi-logo.svg"
+            if surface == Surface::Display =>
+        {
+            write_response(
+                stream,
+                "200 OK",
+                "image/svg+xml; charset=utf-8",
+                match path {
+                    "/assets/shared-icons.svg" => {
+                        include_bytes!("../../web/assets/shared-icons.svg")
+                    }
+                    "/assets/drake-mark.svg" => {
+                        include_bytes!("../../web/assets/drake-mark.svg")
+                    }
+                    "/assets/origin-logo.svg" => ORIGIN_LOGO_SVG.as_bytes(),
+                    _ => RSI_LOGO_SVG.as_bytes(),
+                },
+                false,
+            )
+            .await?;
+        }
+        "/assets/rsi-logo-revealed.svg" if surface == Surface::Display => {
+            let revealed_logo = RSI_LOGO_SVG.replace("fill:#808285", "fill:#e7f1fa");
+            write_response(
+                stream,
+                "200 OK",
+                "image/svg+xml; charset=utf-8",
+                revealed_logo.as_bytes(),
+                false,
+            )
+            .await?;
+        }
+        "/vendor/three.core.js" if surface == Surface::Display => {
+            write_response(
+                stream,
+                "200 OK",
+                "text/javascript; charset=utf-8",
+                RSI_THREE_CORE_JS.as_bytes(),
+                false,
+            )
+            .await?;
+        }
+        "/vendor/three.module.min.js" if surface == Surface::Display => {
+            write_response(
+                stream,
+                "200 OK",
+                "text/javascript; charset=utf-8",
+                RSI_THREE_MODULE_JS.as_bytes(),
+                false,
+            )
+            .await?;
+        }
+        "/observer" | "/observer/" | "/observer/index.html" if surface == Surface::Control => {
+            write_response(
+                stream,
+                "200 OK",
+                "text/html; charset=utf-8",
+                OBSERVER_INDEX_HTML.as_bytes(),
+                true,
+            )
+            .await?;
+        }
+        "/observer/app.js" if surface == Surface::Control => {
+            write_response(
+                stream,
+                "200 OK",
+                "text/javascript; charset=utf-8",
+                OBSERVER_APP_JS.as_bytes(),
+                true,
+            )
+            .await?;
+        }
+        "/observer/styles.css" if surface == Surface::Control => {
+            write_response(
+                stream,
+                "200 OK",
+                "text/css; charset=utf-8",
+                OBSERVER_STYLES_CSS.as_bytes(),
+                true,
+            )
+            .await?;
+        }
+        _ => return Ok(false),
+    }
+    Ok(true)
+}

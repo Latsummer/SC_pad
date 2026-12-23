@@ -1,0 +1,110 @@
+use std::{
+    collections::hash_map::RandomState,
+    hash::{BuildHasher, Hasher},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use serde_json::Value;
+use tokio::net::TcpStream;
+
+use super::{
+    assets::RSI_INDEX_HTML,
+    http::{query_value, write_response},
+};
+use crate::hub::UiHub;
+
+pub(super) const DISPLAY_THEMES: [&str; 3] = ["rsi-mk2", "origin", "drake"];
+
+fn random_fallback_theme() -> &'static str {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let mut hasher = RandomState::new().build_hasher();
+    hasher.write_u128(nanos);
+    DISPLAY_THEMES[(hasher.finish() % DISPLAY_THEMES.len() as u64) as usize]
+}
+
+// Mirror matchedTheme() so the first paint already uses the selected theme.
+// The boolean reports whether the theme came from the random unknown-ship fallback.
+pub(super) fn initial_theme(query: &str, state: &Value) -> (&'static str, bool) {
+    match query_value(query, "theme").as_deref() {
+        Some("origin") => return ("origin", false),
+        Some("drake") => return ("drake", false),
+        Some("rsi-mk2") => return ("rsi-mk2", false),
+        _ => {}
+    }
+    if query_value(query, "demo").as_deref() == Some("1") {
+        return ("rsi-mk2", false);
+    }
+    let vehicle = &state["vehicle"];
+    let maker = vehicle["manufacturer"]
+        .as_str()
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
+    let class = vehicle["class_name"]
+        .as_str()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let prefix = class.split_once('_').map(|(prefix, _)| prefix);
+    let matches_maker = |name: &str, suffix: &str| {
+        maker.strip_prefix(name).is_some_and(|tail| {
+            tail.is_empty() || tail.starts_with([' ', '_', '-']) || tail.starts_with(suffix)
+        })
+    };
+    if maker.starts_with("德雷克")
+        || matches_maker("drake", "interplanetary")
+        || matches_maker("drak", "interplanetary")
+        || matches!(prefix, Some("drak" | "drake"))
+    {
+        ("drake", false)
+    } else if maker.starts_with("起源")
+        || matches_maker("origin", "jumpworks")
+        || matches_maker("orig", "jumpworks")
+        || matches!(prefix, Some("orig" | "origin"))
+    {
+        ("origin", false)
+    } else {
+        (random_fallback_theme(), true)
+    }
+}
+
+pub(super) async fn serve_index(
+    stream: &mut TcpStream,
+    query: &str,
+    hub: &UiHub,
+) -> std::io::Result<()> {
+    let snapshot = hub.snapshot().await;
+    let (theme, fallback) = initial_theme(query, &snapshot.state);
+    let mut html = String::from(RSI_INDEX_HTML);
+    if theme != "rsi-mk2" {
+        let (brand, ship) = match theme {
+            "drake" => ("Drake", "黑弯刀"),
+            _ => ("Origin", "600i"),
+        };
+        html = html
+            .replacen(
+                r#"data-theme="rsi-mk2""#,
+                &format!(r#"data-theme="{theme}""#),
+                1,
+            )
+            .replacen("RSI 飞船控制台", &format!("{brand} 飞船控制台"), 1)
+            .replacen("宙斯 Mk II ES", ship, 1);
+    }
+    if fallback {
+        html = html.replacen(
+            r#"<script src="./theme-init.js"#,
+            "<meta name=\"sc-theme-fallback\" content=\"1\" />\n  <script src=\"./theme-init.js",
+            1,
+        );
+    }
+    write_response(
+        stream,
+        "200 OK",
+        "text/html; charset=utf-8",
+        html.as_bytes(),
+        true,
+    )
+    .await
+}

@@ -144,7 +144,7 @@ impl eframe::App for LauncherApp {
                         .clicked();
                     if open_clicked {
                         if let Some(url) = &control_url {
-                            crate::open_control_page(url);
+                            crate::service::open_control_page(url);
                         }
                     }
                     if exit_clicked {
