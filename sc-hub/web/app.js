@@ -343,12 +343,14 @@ function createWallProfile(halfWidth, halfDepth, radius) {
 }
 
 function sampleSegmentLayout(angle, ratio) {
-  const span = SHIELD_MAX_SPAN * clamp(ratio, 0, 1);
+  const strength = clamp(ratio, 0, 1);
+  const span = SHIELD_MAX_SPAN * strength;
   if (span < 1) return null;
 
+  const thickness = 1 - (1 - strength) ** 2;
   const centerRadius = (SHIELD_OUTER_RADIUS + SHIELD_INNER_RADIUS) / 2;
-  const halfWidth = (SHIELD_OUTER_RADIUS - SHIELD_INNER_RADIUS) / 2;
-  const halfDepth = SHIELD_DEPTH / 2;
+  const halfWidth = (SHIELD_OUTER_RADIUS - SHIELD_INNER_RADIUS) / 2 * thickness;
+  const halfDepth = SHIELD_DEPTH / 2 * thickness;
   const cornerRadius = Math.min(
     SHIELD_CORNER_RADIUS,
     halfWidth * 0.45,
@@ -2429,18 +2431,38 @@ function mapTelemetryVehicle(vehicle) {
   dashboardState.telemetryVehicle = vehicle;
   Object.assign(dashboardState.controls, INITIAL_CONTROLS);
   vehicle ??= {};
+  const previousShields = {
+    front: state.front,
+    right: state.right,
+    back: state.back,
+    left: state.left,
+  };
   const faces = Array.isArray(vehicle.shields?.faces) ? vehicle.shields.faces : [];
   if (faces.length >= 4) {
-    state.front = ratio01(faces[0], state.front);
-    state.right = ratio01(faces[1], state.right);
-    state.back = ratio01(faces[2], state.back);
-    state.left = ratio01(faces[3], state.left);
+    // SDK order: Front, Back, Left, Right.
+    state.front = ratio01(faces[0], 0);
+    state.back = ratio01(faces[1], 0);
+    state.left = ratio01(faces[2], 0);
+    state.right = ratio01(faces[3], 0);
   } else if (vehicle.shields?.level != null) {
-    const level = ratio01(vehicle.shields.level, state.front);
+    const level = ratio01(vehicle.shields.level, 0);
     state.front = level;
     state.right = level;
     state.back = level;
     state.left = level;
+  } else {
+    state.front = state.right = state.back = state.left = 0;
+  }
+  const overallShield = vehicle.shields?.level == null
+    ? null
+    : ratio01(vehicle.shields.level, 0);
+  if (overallShield === 0) {
+    state.front = state.right = state.back = state.left = 0;
+  }
+  if (dashboardState.telemetryOperatorMode === 'QUANTUM_NAVIGATION') {
+    Object.keys(previousShields).forEach((key) => {
+      state[key] = Math.min(previousShields[key], state[key]);
+    });
   }
   if (vehicle.health != null) state.hull = ratio01(vehicle.health, state.hull);
 
@@ -2667,9 +2689,9 @@ function applyTelemetryState() {
   const vehicle = isObject(root.vehicle) ? root.vehicle : null;
   const previous = walkState.occupancy;
   // transportState already includes all patches. Missing fields now mean off.
-  mapTelemetryVehicle(vehicle);
   dashboardState.telemetryOperatorMode = String(actor?.state?.operator_mode || '').toUpperCase();
   dashboardState.operatorMode = dashboardState.telemetryOperatorMode.toLowerCase();
+  mapTelemetryVehicle(vehicle);
   if (!vehicle) {
     for (const key of ['gear', 'doors', 'atc']) clearTelemetryPending(key);
     dashboardState.atcState = 'idle';
