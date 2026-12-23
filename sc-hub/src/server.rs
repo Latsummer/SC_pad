@@ -49,6 +49,7 @@ pub enum ControlCommand {
     ConnectLive { passphrase: String },
     ForgetPassphrase,
     ConnectMock,
+    Demo,
     Disconnect,
     StartReplay { path: PathBuf, speed: f64 },
     ReplayPlay,
@@ -458,6 +459,8 @@ mod tests {
         assert_eq!(status, 404);
         let (status, _) = request(display_addr, "GET", "/observer/", "").await;
         assert_eq!(status, 404);
+        let (status, _) = request(display_addr, "POST", "/api/source/demo", "{}").await;
+        assert_eq!(status, 404);
         let (status, _) = request(display_addr, "POST", "/api/source/disconnect", "{}").await;
         assert_eq!(status, 404);
         let (status, _) = request(display_addr, "POST", "/api/replay", "{}").await;
@@ -480,6 +483,11 @@ mod tests {
         let (status, body) = request(control_addr, "GET", "/", "").await;
         assert_eq!(status, 200);
         assert!(body.contains("遥测控制面"));
+        assert!(body.contains("demo-source"));
+        let mut commands = hub.take_control_receiver().expect("control receiver");
+        let (status, _) = request(control_addr, "POST", "/api/source/demo", "{}").await;
+        assert_eq!(status, 200);
+        assert!(matches!(commands.try_recv(), Ok(ControlCommand::Demo)));
         let (status, _) = request(control_addr, "GET", "/control.js", "").await;
         assert_eq!(status, 200);
         let (status, _) = request(control_addr, "GET", "/observer/", "").await;
@@ -815,7 +823,7 @@ async fn handle_connection(
             .await
         }
         "/app.js" | "/origin-glass.js" | "/theme-init.js" | "/ship-presentation.js"
-        | "/rsi-reveal.js" | "/origin-reveal.js"
+        | "/rsi-reveal.js" | "/origin-reveal.js" | "/quantum-flight.js"
             if surface == Surface::Display =>
         {
             write_response(
@@ -825,6 +833,7 @@ async fn handle_connection(
                 match path {
                     "/theme-init.js" => include_bytes!("../web/theme-init.js"),
                     "/ship-presentation.js" => include_bytes!("../web/ship-presentation.js"),
+                    "/quantum-flight.js" => include_bytes!("../web/quantum-flight.js"),
                     "/rsi-reveal.js" => include_bytes!("../web/rsi-reveal.js"),
                     "/origin-reveal.js" => include_bytes!("../web/origin-reveal.js"),
                     "/origin-glass.js" => include_bytes!("../web/origin-glass.js"),
@@ -1088,6 +1097,9 @@ async fn handle_connection(
         }
         "/api/source/mock" if method == "POST" && surface == Surface::Control => {
             send_control(&mut stream, &hub, ControlCommand::ConnectMock).await
+        }
+        "/api/source/demo" if method == "POST" && surface == Surface::Control => {
+            send_control(&mut stream, &hub, ControlCommand::Demo).await
         }
         "/api/source/disconnect" if method == "POST" && surface == Surface::Control => {
             send_control(&mut stream, &hub, ControlCommand::Disconnect).await

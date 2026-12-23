@@ -53,10 +53,12 @@
           <button class="primary-button" type="submit">连接实时</button>
         </form>
         <div class="button-row">
+          <button id="demo-source" type="button">交互 Demo</button>
           <button id="mock-source" type="button">使用模拟源</button>
           <button id="disconnect-source" type="button">断开</button>
           <button id="forget-passphrase" type="button" hidden>清除已存口令</button>
         </div>
+        <p class="panel-note">切换到 Demo 会断开遥测并停止录制或回放。各展示页独立模拟操作，不向游戏发送指令。</p>
         <p class="panel-error" id="telemetry-error" hidden></p>
         <p class="panel-note">收到实时遥测后，口令将以明文保存在本机配置文件中。</p>
       </section>

@@ -1,3 +1,4 @@
+import { setQuantumFlight } from './quantum-flight.js';
 import * as presentation from './ship-presentation.js';
 import * as THREE from './vendor/three.module.min.js';
 
@@ -25,23 +26,23 @@ const ALERT_DEFINITIONS = [
 ];
 
 const POWER_DEFINITIONS = [
-  { key: 'powerplants', label: '总电源', group: 'primary', initial: true },
-  { key: 'shield_generators', label: '护盾', group: 'primary', initial: true },
-  { key: 'engines', label: '引擎', group: 'primary', initial: true },
-  { key: 'weapons', label: '武器', group: 'primary', initial: true },
-  { key: 'coolers', label: '冷却', group: 'secondary', initial: false, readonly: true },
-  { key: 'life_support', label: '生保', group: 'secondary', initial: true, readonly: true },
-  { key: 'gravity_generators', label: '重力', group: 'secondary', initial: true, readonly: true },
-  { key: 'sensors', label: '传感器', group: 'secondary', initial: true, readonly: true },
-  { key: 'shield_emitters', label: '发射器', group: 'secondary', initial: true, readonly: true },
+  { key: 'powerplants', label: '总电源', group: 'primary' },
+  { key: 'shield_generators', label: '护盾', group: 'primary' },
+  { key: 'engines', label: '引擎', group: 'primary' },
+  { key: 'weapons', label: '武器', group: 'primary' },
+  { key: 'coolers', label: '冷却', group: 'secondary', readonly: true },
+  { key: 'life_support', label: '生保', group: 'secondary', readonly: true },
+  { key: 'gravity_generators', label: '重力', group: 'secondary', readonly: true },
+  { key: 'sensors', label: '传感器', group: 'secondary', readonly: true },
+  { key: 'shield_emitters', label: '发射器', group: 'secondary', readonly: true },
 ];
 
 const INITIAL_CONTROLS = {
-  gear: true,
+  gear: false,
   doors: false,
-  'door-lock': true,
-  coupled: true,
-  lights: true,
+  'door-lock': false,
+  coupled: false,
+  lights: false,
   'light-amp': false,
   cruise: false,
 };
@@ -56,10 +57,10 @@ const INITIAL_FLIGHT = {
 
 const GEAR_DOOR_TRANSITION_TIMEOUT_MS = 15000;
 const QUANTUM_PHASE_DURATIONS = {
-  spooling: 6500,
-  calibration: 8600,
-  traveling: 6500,
-  cooling: 6500,
+  spooling: 5000,
+  calibration: 7000,
+  traveling: 3200,
+  cooling: 5000,
 };
 const QUANTUM_ROUTE = {
   destination: '新巴贝奇',
@@ -67,7 +68,8 @@ const QUANTUM_ROUTE = {
   distanceMeters: 1840000,
 };
 
-let liveTelemetry = false;
+const standaloneDemo = new URLSearchParams(location.search).get('demo') === '1';
+let liveTelemetry = !standaloneDemo;
 let transportState = {};
 let transportMeta = {};
 let transportStatus = { code: 'idle', error: null };
@@ -89,7 +91,7 @@ const dashboardState = {
   controls: { ...INITIAL_CONTROLS },
   operatorMode: 'combat',
   powers: Object.fromEntries(
-    POWER_DEFINITIONS.map(({ key, initial }) => [key, initial]),
+    POWER_DEFINITIONS.map(({ key }) => [key, false]),
   ),
   hydrogenFuel: 0.99,
   quantumFuel: 1,
@@ -102,7 +104,8 @@ const dashboardState = {
   quantumCalibrationActive: false,
   quantumCalibrationProgress: 0,
   quantumCalibrationStartedAt: 0,
-  quantumAfterCooldown: 'spooling',
+  quantumCooling: false,
+  demoCoolingUntil: 0,
   quantumFrame: null,
   quantumRoute: { ...QUANTUM_ROUTE },
   telemetryAnnunciators: null,
@@ -121,40 +124,44 @@ const WALK_DEMO_CONTRACT = {
   remainingSeconds: 754,
 };
 
-const walkState = {
-  occupancy: 'ship',
-  manualView: null,
-  view: 'ship',
-  locomotion: 'ON_FOOT',
-  seatName: '',
-  playerName: 'LeozoeL',
-  vitals: {
-    health: 1,
-    oxygen: 1,
-    hunger: 0.92,
-    thirst: 1,
-    bodyTemperature: 36.5,
-    heartRate: 61,
-  },
-  environment: {
-    temperature: 21,
-    gravity: 1,
-    pressure: 1,
-    radiation: 0,
-    breathable: true,
-  },
-  location: {
-    path: '尼克斯星系 / 尼克斯',
-    name: '斯坦顿星门',
-    english: 'STANTON GATEWAY',
-  },
-  jurisdiction: 'UEE',
-  armisticeZone: false,
-  uecBalance: 19329820,
-  contract: { ...WALK_DEMO_CONTRACT },
-  contractTracked: true,
-  autoSuggestedView: 'ship',
-};
+function initialWalkState() {
+  return {
+    occupancy: 'ship',
+    manualView: null,
+    view: 'ship',
+    locomotion: 'ON_FOOT',
+    seatName: '',
+    playerName: 'LeozoeL',
+    vitals: {
+      health: 1,
+      oxygen: 1,
+      hunger: 0.92,
+      thirst: 1,
+      bodyTemperature: 36.5,
+      heartRate: 61,
+    },
+    environment: {
+      temperature: 21,
+      gravity: 1,
+      pressure: 1,
+      radiation: 0,
+      breathable: true,
+    },
+    location: {
+      path: '尼克斯星系 / 尼克斯',
+      name: '斯坦顿星门',
+      english: 'STANTON GATEWAY',
+    },
+    jurisdiction: 'UEE',
+    armisticeZone: false,
+    uecBalance: 19329820,
+    contract: { ...WALK_DEMO_CONTRACT },
+    contractTracked: true,
+    autoSuggestedView: 'ship',
+  };
+}
+
+const walkState = initialWalkState();
 
 const SHIELD_EXPONENT = 4.2;
 const SHIELD_OUTER_RADIUS = 1.72;
@@ -1169,34 +1176,11 @@ function getAlertStatuses() {
       };
     }
   }
-  const powerplants = dashboardState.powers.powerplants;
-  const shieldMinimum = Math.min(
-    state.front,
-    state.right,
-    state.back,
-    state.left,
-  );
-  let shieldStatus = 'nominal';
-  if (!dashboardState.powers.shield_generators || shieldMinimum < 0.58) {
-    shieldStatus = 'major';
-  } else if (shieldMinimum < 0.88) {
-    shieldStatus = 'minor';
+  const statuses = Object.fromEntries(ALERT_DEFINITIONS.map(({ key }) => [key, 'off']));
+  if (!liveTelemetry && dashboardState.damaged) {
+    Object.assign(statuses, { weapons: 'major', shields: 'major', proximity: 'major', hit: 'major' });
   }
-
-  return {
-    power: powerplants ? 'nominal' : 'major',
-    weapons: dashboardState.powers.weapons
-      ? (dashboardState.damaged ? 'major' : 'minor')
-      : 'off',
-    engines: dashboardState.powers.engines ? 'nominal' : 'off',
-    shields: shieldStatus,
-    coolers: dashboardState.powers.coolers ? 'nominal' : 'off',
-    quantum: dashboardState.quantumThermalPhase === 'off' ? 'off' : 'nominal',
-    radar: dashboardState.powers.sensors ? 'nominal' : 'off',
-    proximity: 'major',
-    hit: dashboardState.damaged ? 'major' : 'off',
-    missile: dashboardState.operatorMode === 'missile' ? 'nominal' : 'off',
-  };
+  return statuses;
 }
 
 function renderAlerts() {
@@ -1237,7 +1221,7 @@ function renderAlerts() {
     status === 'minor' || status === 'major'
   )).length;
   const summary = document.querySelector('#alert-summary');
-  summary.textContent = activeCount ? `${activeCount} 项告警` : '全部正常';
+  summary.textContent = activeCount ? `${activeCount} 项告警` : '无告警';
   summary.classList.toggle('is-clear', activeCount === 0);
   summary.classList.toggle('is-major', statusList.includes('major'));
 }
@@ -1261,37 +1245,29 @@ function initializePowerControls() {
     if (powerGlyphs[key]) {
       button.insertAdjacentHTML('afterbegin', `<svg aria-hidden="true"><use href="./assets/shared-icons.svg#${powerGlyphs[key]}" fill="currentColor" stroke="none"/></svg>`);
     }
-    button.disabled = readonly;
-    if (readonly) {
-      button.classList.add('is-readonly');
-      button.title = '仅显示状态';
-    }
+    button.dataset.readonly = String(readonly);
     (group === 'primary' ? primaryHost : secondaryHost).append(button);
-    if (!readonly) {
-      button.addEventListener('click', () => {
-        if (liveTelemetry) {
-          const telemetryActions = {
-            powerplants: 'v_power_toggle',
-            shield_generators: 'v_power_toggle_shields',
-            engines: 'v_power_toggle_thrusters',
-            weapons: 'v_power_toggle_weapons',
-          };
-          if (telemetryActions[key]) {
-            triggerTelemetryAction(telemetryActions[key]);
-          }
-          return;
-        }
-        dashboardState.powers[key] = !dashboardState.powers[key];
-        renderPower();
-        renderAlerts();
-      });
-    }
+    button.addEventListener('click', () => {
+      if (liveTelemetry) {
+        if (!readonly) triggerTelemetryAction({
+          powerplants: 'v_power_toggle',
+          shield_generators: 'v_power_toggle_shields',
+          engines: 'v_power_toggle_thrusters',
+          weapons: 'v_power_toggle_weapons',
+        }[key]);
+        return;
+      }
+      dashboardState.powers[key] = !dashboardState.powers[key];
+      renderPower();
+    });
   });
 }
 
 function renderPower() {
   document.querySelectorAll('[data-power]').forEach((button) => {
     const enabled = dashboardState.powers[button.dataset.power];
+    button.disabled = liveTelemetry && button.dataset.readonly === 'true';
+    button.title = button.disabled ? '仅显示状态' : '';
     button.classList.toggle('is-on', enabled);
     button.setAttribute('aria-pressed', String(enabled));
   });
@@ -1316,6 +1292,7 @@ function getQuantumDuration(kind) {
 
 function isQuantumReady() {
   return (
+    !dashboardState.quantumCooling &&
     dashboardState.quantumThermalPhase === 'spooled' &&
     !dashboardState.quantumCalibrationActive &&
     dashboardState.quantumCalibrationProgress >= 1
@@ -1335,21 +1312,23 @@ function renderQuantum() {
   const ready = isQuantumReady();
   const visualPhase = ready ? 'ready' : thermalPhase;
 
-  ['off', 'spooling', 'spooled', 'traveling', 'cooling', 'ready'].forEach((name) => {
+  card.classList.toggle('is-cooling', dashboardState.quantumCooling);
+  ['off', 'spooling', 'spooled', 'traveling', 'arrived', 'ready'].forEach((name) => {
     card.classList.toggle(`is-${name}`, visualPhase === name);
   });
   card.classList.toggle('is-calibrating', calibrating);
   card.classList.toggle('is-calibrated', calibrationComplete);
   const frame = card.querySelector('.drive-frame rect');
   frame.style.strokeDashoffset = String(100 * (1 - calibrationProgress));
-  const phase = { spooling: '预热', spooled: '预热完成', cooling: '冷却', ready: '就绪', traveling: '跃迁中' };
+  const phase = { spooling: '预热', spooled: '预热完成', arrived: '跃迁结束', ready: '就绪', traveling: '跃迁中' };
   const calibration = calibrationComplete ? '校准完成' : calibrating ? '校准中' : '等待校准';
   const label = card.querySelector('.quantum-title .eyebrow');
-  const status = ['spooling', 'spooled', 'cooling'].includes(visualPhase)
+  const status = ['spooling', 'spooled'].includes(visualPhase)
     ? phase[visualPhase] + ' · ' + calibration
     : phase[visualPhase] || '量子模式';
   if (label.textContent !== status) label.textContent = status;
   card.dataset.phase = visualPhase;
+  setQuantumFlight(visualPhase === 'traveling');
   card.dataset.calibration = calibrating
     ? 'calibrating'
     : calibrationComplete
@@ -1364,17 +1343,14 @@ function renderQuantum() {
     '--quantum-calibration-sweep',
     `${calibrationProgress * 100}%`,
   );
-  card.style.setProperty(
-    '--quantum-fade',
-    `${thermalPhase === 'cooling' ? 1 - thermalProgress : 0}`,
-  );
-
   let travelProgress = 1;
   if (thermalPhase === 'traveling') travelProgress = 1 - thermalProgress;
-  if (thermalPhase === 'cooling') travelProgress = 0;
   const route = dashboardState.quantumRoute || QUANTUM_ROUTE;
   document.querySelector('#quantum-destination').textContent = route.destination;
-  if (liveTelemetry) {
+  if (dashboardState.quantumCooling) {
+    document.querySelector('#quantum-eta').textContent = '—';
+    document.querySelector('#quantum-distance').textContent = '—';
+  } else if (liveTelemetry) {
     document.querySelector('#quantum-eta').textContent =
       route.etaSeconds == null ? '—' : formatQuantumEta(route.etaSeconds);
     document.querySelector('#quantum-distance').textContent =
@@ -1386,8 +1362,7 @@ function renderQuantum() {
       formatQuantumDistance(QUANTUM_ROUTE.distanceMeters * travelProgress);
   }
 
-  const commandAvailable =
-    !liveTelemetry || ['live', 'mock'].includes(telemetryRuntime.source?.mode);
+  const commandAvailable = !liveTelemetry || telemetrySourceCommandable();
   modeToggle.disabled = !commandAvailable;
   modeToggle.setAttribute('aria-pressed', String(thermalPhase !== 'off'));
   modeToggle.setAttribute(
@@ -1400,7 +1375,6 @@ function renderQuantum() {
   startButton.disabled = !showFlightAction || !commandAvailable;
   startButton.tabIndex = showFlightAction ? 0 : -1;
   startButton.setAttribute('aria-hidden', String(!showFlightAction));
-  startButton.textContent = cancelTravel ? '取消' : '启动';
   startButton.setAttribute(
     'aria-label',
     cancelTravel ? '取消量子航行' : '启动量子航行',
@@ -1434,6 +1408,7 @@ function stopQuantumFrame() {
 
 function cancelQuantumSequence() {
   stopQuantumFrame();
+  dashboardState.quantumCooling = false;
   dashboardState.quantumThermalPhase = 'off';
   dashboardState.quantumThermalProgress = 0;
   dashboardState.quantumThermalStartedAt = 0;
@@ -1475,22 +1450,12 @@ function cancelQuantumTravel() {
   updateTopMetrics();
 }
 
+// Only the local demo has a clock for cooldown. Real telemetry supplies a flag.
 function beginQuantumCooling(now) {
-  startThermalPhase('cooling', now);
+  dashboardState.quantumCooling = true;
+  dashboardState.demoCoolingUntil = now + getQuantumDuration('cooling');
+  startThermalPhase('spooling', now);
   startCalibrationPhase(now);
-}
-
-function finishQuantumCooling(now) {
-  if (dashboardState.quantumAfterCooldown === 'spooling') {
-    startThermalPhase('spooling', now);
-  } else if (dashboardState.quantumAfterCooldown === 'ready') {
-    startThermalPhase('spooled', now);
-    dashboardState.quantumThermalProgress = 1;
-    dashboardState.quantumCalibrationActive = false;
-    dashboardState.quantumCalibrationProgress = 1;
-  } else {
-    cancelQuantumSequence();
-  }
 }
 
 function stepQuantum(now) {
@@ -1515,14 +1480,9 @@ function stepQuantum(now) {
     );
     dashboardState.quantumThermalProgress = progress;
     if (progress >= 1) beginQuantumCooling(now);
-  } else if (dashboardState.quantumThermalPhase === 'cooling') {
-    const progress = clamp(
-      (now - thermalStartedAt) / getQuantumDuration('cooling'),
-      0,
-      1,
-    );
-    dashboardState.quantumThermalProgress = progress;
-    if (progress >= 1) finishQuantumCooling(now);
+  }
+  if (dashboardState.quantumCooling && now >= dashboardState.demoCoolingUntil) {
+    dashboardState.quantumCooling = false;
   }
 
   if (dashboardState.quantumCalibrationActive) {
@@ -1541,7 +1501,7 @@ function stepQuantum(now) {
 
   renderQuantum();
   const keepRunning =
-    ['spooling', 'traveling', 'cooling'].includes(
+    dashboardState.quantumCooling || ['spooling', 'traveling'].includes(
       dashboardState.quantumThermalPhase,
     ) || dashboardState.quantumCalibrationActive;
   if (keepRunning) {
@@ -1611,9 +1571,9 @@ function renderControls() {
     const coupled = Boolean(dashboardState.controls.coupled);
     const enabled = coupled && Boolean(dashboardState.controls.cruise);
     cruiseToggle.classList.toggle('is-on', enabled);
-    cruiseToggle.disabled = !coupled;
+    cruiseToggle.disabled = liveTelemetry && !coupled;
     cruiseToggle.setAttribute('aria-checked', String(enabled));
-    cruiseToggle.setAttribute('aria-disabled', String(!coupled));
+    cruiseToggle.setAttribute('aria-disabled', String(cruiseToggle.disabled));
   }
 }
 
@@ -1631,7 +1591,7 @@ function scheduleControlFinish(key, callback, delay = 620) {
 }
 
 function handleControlAction(key) {
-  if (liveTelemetry && !['live', 'mock'].includes(telemetryRuntime.source?.mode)) return;
+  if (liveTelemetry && !telemetrySourceCommandable()) return;
   if (key === 'atc') {
     if (liveTelemetry) void triggerTelemetryAction('v_atc_request');
     dashboardState.atcState = 'sending';
@@ -1639,7 +1599,7 @@ function handleControlAction(key) {
     // A successful RPC only confirms dispatch, not hangar assignment.
     scheduleControlFinish(key, () => {
       dashboardState.atcState = liveTelemetry ? 'idle' : 'responded';
-    }, 1800);
+    }, liveTelemetry ? 1800 : 600);
     return;
   }
   if (liveTelemetry) {
@@ -1694,7 +1654,7 @@ function handleControlAction(key) {
         dashboardState.controls[key] = dashboardState.controlPending.get(key);
         dashboardState.controlPending.delete(key);
       },
-      GEAR_DOOR_TRANSITION_TIMEOUT_MS,
+      650,
     );
     return;
   }
@@ -2127,11 +2087,11 @@ function resetDemo() {
   dashboardState.controls = { ...INITIAL_CONTROLS };
   dashboardState.operatorMode = 'combat';
   dashboardState.powers = Object.fromEntries(
-    POWER_DEFINITIONS.map(({ key, initial }) => [key, initial]),
+    POWER_DEFINITIONS.map(({ key }) => [key, false]),
   );
   dashboardState.hydrogenFuel = 0.99;
   dashboardState.quantumFuel = 1;
-  dashboardState.quantumAfterCooldown = 'spooling';
+  dashboardState.quantumRoute = { ...QUANTUM_ROUTE };
   dashboardState.atcState = 'idle';
   dashboardState.controlTimers.forEach((timer) => clearTimeout(timer));
   dashboardState.controlTimers.clear();
@@ -2169,7 +2129,7 @@ function initializeDashboard() {
   });
   document.querySelector('#quantum-start').addEventListener('click', () => {
     if (liveTelemetry) {
-      if (['live', 'mock'].includes(telemetryRuntime.source?.mode)) {
+      if (telemetrySourceCommandable()) {
         triggerTelemetryAction('v_toggle_qdrive_engagement');
       }
       return;
@@ -2213,7 +2173,7 @@ function initializeDashboard() {
       if (dashboardState.controls.coupled) triggerTelemetryHotkey('cruise');
       return;
     }
-    if (!dashboardState.controls.coupled) return;
+    dashboardState.controls.coupled = true;
     dashboardState.controls.cruise = !dashboardState.controls.cruise;
     renderControls();
     renderAlerts();
@@ -2284,7 +2244,8 @@ function mergeTransportPatch(target, patch) {
 }
 
 function telemetrySourceCommandable() {
-  return liveTelemetry && ['live', 'mock'].includes(telemetryRuntime.source?.mode);
+  return liveTelemetry && transportStatus.code === 'connected' &&
+    ['live', 'mock'].includes(telemetryRuntime.source?.mode);
 }
 
 function showTelemetryFeedback(message) {
@@ -2465,8 +2426,9 @@ function reconcileTelemetryTransition(key, finalValue, reached) {
 }
 
 function mapTelemetryVehicle(vehicle) {
-  if (!isObject(vehicle)) return;
   dashboardState.telemetryVehicle = vehicle;
+  Object.assign(dashboardState.controls, INITIAL_CONTROLS);
+  vehicle ??= {};
   const faces = Array.isArray(vehicle.shields?.faces) ? vehicle.shields.faces : [];
   if (faces.length >= 4) {
     state.front = ratio01(faces[0], state.front);
@@ -2508,12 +2470,9 @@ function mapTelemetryVehicle(vehicle) {
     }
   }
 
-  const power = vehicle.power;
-  if (isObject(power)) {
-    POWER_DEFINITIONS.forEach(({ key }) => {
-      if (typeof power[key] === 'boolean') dashboardState.powers[key] = power[key];
-    });
-  }
+  POWER_DEFINITIONS.forEach(({ key }) => {
+    dashboardState.powers[key] = vehicle.power?.[key] === true;
+  });
 
   const gear = String(vehicle.flight?.state?.gear || '').toUpperCase();
   dashboardState.telemetryIntermediate.delete('gear');
@@ -2538,33 +2497,14 @@ function mapTelemetryVehicle(vehicle) {
     dashboardState.controls.doors = desired;
     reconcileTelemetryTransition('doors', desired, true);
   }
-  const doorLock = String(vehicle.doors?.lock_state || '').toUpperCase();
-  if (doorLock === 'LOCKED' || doorLock === 'UNLOCKED') {
-    dashboardState.controls['door-lock'] = doorLock === 'LOCKED';
-  }
-
+  dashboardState.controls['door-lock'] = String(vehicle.doors?.lock_state).toUpperCase() === 'LOCKED';
   const settings = vehicle.flight?.settings;
-  const availability = (entry) => {
-    if (!isObject(entry)) return null;
-    if (typeof entry.active === 'boolean') return entry.active;
-    if (typeof entry.enabled === 'boolean') return entry.enabled;
-    return null;
-  };
-  if (settings) {
-    const coupled = availability(settings.ifcs_coupled);
-    if (coupled != null) dashboardState.controls.coupled = coupled;
-    const cruise = availability(settings.ifcs_cruise_mode);
-    if (cruise != null) dashboardState.controls.cruise = cruise;
-    if (typeof settings.flight_light_amplification === 'boolean') {
-      dashboardState.controls['light-amp'] = settings.flight_light_amplification;
-    }
-  }
-  if (typeof vehicle.lights_enabled === 'boolean') {
-    dashboardState.controls.lights = vehicle.lights_enabled;
-  }
-  if (isObject(vehicle.annunciators)) {
-    dashboardState.telemetryAnnunciators = vehicle.annunciators;
-  }
+  const active = entry => (entry?.active ?? entry?.enabled) === true;
+  dashboardState.controls.coupled = active(settings?.ifcs_coupled);
+  dashboardState.controls.cruise = active(settings?.ifcs_cruise_mode);
+  dashboardState.controls['light-amp'] = settings?.flight_light_amplification === true;
+  dashboardState.controls.lights = vehicle.lights_enabled === true;
+  dashboardState.telemetryAnnunciators = vehicle.annunciators ?? null;
 }
 
 function mapTelemetryQuantum(actorState, vehicle) {
@@ -2574,6 +2514,7 @@ function mapTelemetryQuantum(actorState, vehicle) {
   const active =
     operator === 'QUANTUM_NAVIGATION' ||
     ['ALIGNING', 'TRAVELING', 'COOLDOWN'].includes(stateName);
+  dashboardState.quantumCooling = stateName === 'COOLDOWN';
   const spool = clamp(finiteNumber(quantum.spool_ratio) ?? 0, 0, 1);
   const calibration = clamp(finiteNumber(quantum.calibration_ratio) ?? 0, 0, 1);
 
@@ -2592,9 +2533,11 @@ function mapTelemetryQuantum(actorState, vehicle) {
   if (stateName === 'TRAVELING') {
     dashboardState.quantumThermalPhase = 'traveling';
     dashboardState.quantumThermalProgress = 0;
-  } else if (stateName === 'COOLDOWN') {
-    dashboardState.quantumThermalPhase = 'cooling';
-    // The SDK exposes only the cooldown state, without a remaining ratio.
+  } else if (stateName === 'IDLE' && !quantum.destination &&
+      ['traveling', 'arrived'].includes(dashboardState.quantumThermalPhase) &&
+      spool >= 0.999 && calibration >= 0.999) {
+    // Arrival can briefly retain both completed ratios before COOLDOWN.
+    dashboardState.quantumThermalPhase = 'arrived';
     dashboardState.quantumThermalProgress = 0;
   } else if (spool >= 0.999) {
     dashboardState.quantumThermalPhase = 'spooled';
@@ -2639,10 +2582,6 @@ function mapTelemetryActor(actor) {
         walkState.manualView = null;
       }
       if (suggested) walkState.occupancy = suggested === 'ship' ? 'ship' : 'walk';
-    }
-    if (actorState.operator_mode) {
-      dashboardState.telemetryOperatorMode = String(actorState.operator_mode).toUpperCase();
-      dashboardState.operatorMode = dashboardState.telemetryOperatorMode.toLowerCase();
     }
     const location = actorState.location;
     if (isObject(location) && Array.isArray(location.hierarchy) && location.hierarchy.length) {
@@ -2721,11 +2660,20 @@ function scheduleTelemetryRender() {
 
 function applyTelemetryState() {
   confirmFlightMode();
-  const root = isObject(transportState) ? transportState : {};
+  if (!liveTelemetry) return;
+  const hasData = telemetryRuntime.source?.mode === 'replay' || telemetrySourceCommandable();
+  const root = hasData ? transportState : {};
   const actor = isObject(root.actor) ? root.actor : null;
   const vehicle = isObject(root.vehicle) ? root.vehicle : null;
   const previous = walkState.occupancy;
-  if (vehicle) mapTelemetryVehicle(vehicle);
+  // transportState already includes all patches. Missing fields now mean off.
+  mapTelemetryVehicle(vehicle);
+  dashboardState.telemetryOperatorMode = String(actor?.state?.operator_mode || '').toUpperCase();
+  dashboardState.operatorMode = dashboardState.telemetryOperatorMode.toLowerCase();
+  if (!vehicle) {
+    for (const key of ['gear', 'doors', 'atc']) clearTelemetryPending(key);
+    dashboardState.atcState = 'idle';
+  }
   if (actor) mapTelemetryActor(actor);
   if (vehicle && vehicleHasIdentity(vehicle)) {
     shipIdentityKnown = true;
@@ -2733,7 +2681,7 @@ function applyTelemetryState() {
     shipIdentityKnown = false;
   }
   presentation.sync(vehicle, previous !== walkState.occupancy, shipIdentityKnown);
-  mapTelemetryQuantum(actor?.state, vehicle || dashboardState.telemetryVehicle);
+  mapTelemetryQuantum(actor?.state, vehicle);
 
   if (selectedView() !== walkState.view) {
     if (healthTweenFrame !== null) {
@@ -2762,9 +2710,9 @@ function applyTelemetryState() {
   renderChanged(renderAlerts, ship.telemetryAnnunciators || getAlertStatuses());
   renderChanged(renderFlight, ship.flight);
   renderChanged(renderPower, ship.powers);
-  renderChanged(renderQuantum, ship.quantumThermalPhase, ship.quantumThermalProgress,
+  renderChanged(renderQuantum, ship.quantumCooling, ship.quantumThermalPhase, ship.quantumThermalProgress,
     ship.quantumCalibrationActive, ship.quantumCalibrationProgress, ship.quantumRoute,
-    telemetryRuntime.source?.mode);
+    telemetrySourceCommandable());
   renderChanged(renderControls, ship.controls, ship.operatorMode, ship.atcState,
     [...ship.controlPending], [...ship.telemetryIntermediate]);
   renderChanged(renderFuels, ship.hydrogenFuel, ship.quantumFuel);
@@ -2791,14 +2739,39 @@ function updateFooterCaption() {
   }
 }
 
+function syncDisplayMode() {
+  const demo = telemetryRuntime.source?.mode === 'demo';
+  const useTelemetry = !demo;
+  if (liveTelemetry === useTelemetry) return;
+  liveTelemetry = useTelemetry;
+  presentation.leave();
+  renderedValues.clear();
+  shipIdentityKnown = false;
+  hasActorOccupancy = false;
+  Object.assign(walkState, initialWalkState());
+  dashboardState.telemetryVehicle = null;
+  dashboardState.telemetryAnnunciators = null;
+  dashboardState.telemetryIntermediate.clear();
+  if (pendingMode) clearTimeout(pendingMode.timer);
+  pendingMode = null;
+  telemetryFeedback = '';
+  allowedActionsLoadedFor = '';
+  document.querySelector('.footer-actions').hidden = !demo;
+  resetDemo();
+  renderWalk();
+  renderView();
+}
+
 function renderTelemetryRuntime() {
-  if (!liveTelemetry) return;
   telemetryRuntime = isObject(telemetryRuntime) ? telemetryRuntime : {};
   const source = telemetryRuntime.source || {};
   const label = document.querySelector('#connection-label');
   const dot = document.querySelector('#connection-dot');
   dot.classList.remove('is-live', 'is-mock', 'is-replay', 'is-offline', 'is-error');
-  if (source.mode === 'live') {
+  if (source.mode === 'demo') {
+    label.textContent = '交互 Demo';
+    dot.classList.add('is-mock');
+  } else if (source.mode === 'live') {
     const code = source.status?.code || transportStatus?.code;
     if (source.connected) {
       label.textContent = '实时遥测';
@@ -2865,7 +2838,10 @@ function connectTelemetryEvents() {
   const updateStatus = (event) => {
     try {
       const payload = JSON.parse(event.data);
-      if (isObject(payload.status)) transportStatus = payload.status;
+      if (isObject(payload.status) && payload.status.code !== transportStatus.code) {
+        transportStatus = payload.status;
+        scheduleTelemetryRender();
+      }
       if (isObject(payload.meta)) Object.assign(transportMeta, payload.meta);
       renderTelemetryRuntime();
     } catch (error) {
@@ -2878,6 +2854,7 @@ function connectTelemetryEvents() {
     try {
       const previousMode = telemetryRuntime.source?.mode;
       telemetryRuntime = JSON.parse(event.data);
+      syncDisplayMode();
       if (previousMode !== telemetryRuntime.source?.mode) scheduleTelemetryRender();
       renderTelemetryRuntime();
     } catch (error) {
@@ -2886,6 +2863,9 @@ function connectTelemetryEvents() {
   });
   telemetryEventSource.onopen = () => renderTelemetryRuntime();
   telemetryEventSource.onerror = () => {
+    transportState = {};
+    transportStatus = { code: 'disconnected' };
+    scheduleTelemetryRender();
     document.querySelector('#connection-label').textContent = '页面已断开';
     document.querySelector('#connection-dot').className = 'live-dot is-error';
   };
@@ -2895,20 +2875,23 @@ async function initializeTelemetryBackend() {
   let session;
   try {
     const response = await fetch('/api/session');
-    if (!response.ok) return;
-    session = await response.json();
+    if (response.status === 404) {
+      // Static previews have no hub session.
+      telemetryRuntime.source.mode = 'demo';
+      syncDisplayMode();
+      return;
+    }
+    if (response.ok) session = await response.json();
   } catch {
+    // The event stream can recover the current snapshot and runtime.
+  }
+  if (!isObject(session?.runtime)) {
+    renderTelemetryRuntime();
+    connectTelemetryEvents();
     return;
   }
-  if (!isObject(session?.runtime)) return;
-  liveTelemetry = true;
-  dashboardState.atcState = 'idle';
-  stopQuantumFrame();
-  dashboardState.controlPending.clear();
-  dashboardState.controlTimers.forEach((timer) => clearTimeout(timer));
-  dashboardState.controlTimers.clear();
-  document.querySelector('.footer-actions').hidden = true;
   telemetryRuntime = session.runtime;
+  syncDisplayMode();
   transportRevision = Number(session.revision || 0);
   transportState = isObject(session.state) ? session.state : {};
   transportMeta = isObject(session.meta) ? session.meta : {};
@@ -2949,6 +2932,7 @@ function initializeScreenToggle() {
   sync();
 }
 
+document.querySelector('.footer-actions').hidden = liveTelemetry;
 initializeDashboard();
 initializeWalk();
 createShieldScene();
@@ -2966,7 +2950,7 @@ renderWalk();
 renderView();
 updateClock();
 window.updateShieldDynamics = updateShieldDynamics;
-if (new URLSearchParams(location.search).get('demo') !== '1') initializeTelemetryBackend();
+if (!standaloneDemo) initializeTelemetryBackend();
 
 setInterval(updateClock, 1000);
 setInterval(updateFlightDemo, 850);

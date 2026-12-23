@@ -1304,7 +1304,7 @@ async fn run_ui(
                         last_error = None;
                         hub.set_actions(Vec::new()).await;
                         hub.set_link(None).await;
-                        hub.update_status(current_status.clone(), current_meta.clone()).await;
+                        hub.publish_snapshot(json!({}), current_meta.clone(), current_status.clone()).await;
                     }
                     ControlCommand::ConnectMock => {
                         if let Some(mock) = mock_endpoint.clone() {
@@ -1336,22 +1336,27 @@ async fn run_ui(
                             last_error = None;
                             hub.set_actions(Vec::new()).await;
                             hub.set_link(None).await;
-                            hub.update_status(current_status.clone(), current_meta.clone()).await;
+                            hub.publish_snapshot(json!({}), current_meta.clone(), current_status.clone()).await;
                         } else {
                             last_error = Some("当前进程未启用 --mock".to_owned());
                         }
                     }
-                    ControlCommand::Disconnect => {
+                    ControlCommand::Demo | ControlCommand::Disconnect => {
                         if let Some(stream) = active.take() {
                             stream.abort();
                         }
                         replay = None;
                         stop_recording(&mut recorder, &mut recording_status);
                         generation = generation.wrapping_add(1);
-                        mode = "idle".to_owned();
-                        source_label = "未连接".to_owned();
+                        let demo = matches!(command, ControlCommand::Demo);
+                        mode = String::from(if demo { "demo" } else { "idle" });
+                        source_label = String::from(if demo { "交互 Demo" } else { "未连接" });
                         current_status = idle_status_json();
-                        current_meta = meta_json(None, "idle", None);
+                        current_meta = meta_json(None, &mode, None);
+                        frames_received = 0;
+                        frame_times.clear();
+                        last_frame_at = None;
+                        recent_events.clear();
                         last_error = None;
                         hub.set_actions(Vec::new()).await;
                         hub.set_link(None).await;

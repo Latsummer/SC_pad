@@ -73,6 +73,7 @@ function sourceStateLabel(source) {
     if (code === 'connecting') return '正在连接游戏';
     return '实时遥测离线';
   }
+  if (source.mode === 'demo') return '交互 Demo';
   if (source.mode === 'mock') return '模拟遥测';
   if (source.mode === 'replay') return runtime.replay?.playing ? '回放播放中' : '回放已暂停';
   return '未连接';
@@ -88,11 +89,12 @@ function renderConnection() {
   const dot = $('#status-dot');
   dot.className = 'status-dot';
   if (source.mode === 'live' && (source.connected || source.status?.code === 'connecting')) dot.classList.add('is-live');
-  else if (source.mode === 'mock') dot.classList.add('is-mock');
+  else if (['mock', 'demo'].includes(source.mode)) dot.classList.add('is-mock');
   else if (source.mode === 'replay') dot.classList.add('is-replay');
   if (source.status?.code === 'unauthenticated' || runtime.error) dot.classList.add('is-error');
   $('#source-mode').textContent = String(source.mode || 'idle').toUpperCase();
   $('#source-detail').textContent = source.label ? `当前来源 · ${source.label}` : '等待遥测源';
+  $('#demo-source').disabled = source.mode === 'demo';
   $('#mock-source').hidden = !runtime.defaults?.mock_available;
   $('#disconnect-source').disabled = source.mode === 'idle';
   $('#forget-passphrase').hidden = !runtime.passphrase_saved;
@@ -328,6 +330,11 @@ function bindControls() {
   });
   $('#forget-passphrase').addEventListener('click', () => {
     postJson('/api/source/forget').catch(error => showFeedback(error.message));
+  });
+  $('#demo-source').addEventListener('click', () => {
+    postJson('/api/source/demo')
+      .then(() => showFeedback('已切换到交互 Demo'))
+      .catch(error => showFeedback(error.message));
   });
   $('#mock-source').addEventListener('click', () => {
     postJson('/api/source/mock')

@@ -265,50 +265,84 @@ body {
 .controls-content .quantum-control::before {
   inset: 0; background: none; border-radius: 0; pointer-events: none;
 }
-.controls-content .quantum-control:is(.is-spooling,.is-spooled)::before {
-  width: var(--quantum-fill);
-  background: linear-gradient(90deg,#774631,#bd6e35aa 75%,#ffc17dba),
-              repeating-linear-gradient(115deg,#ffda9526 0 2px,transparent 2px 16px);
-  box-shadow: inset -2px 0 #fff1c2, inset -12px 0 20px -8px #ffad45, 3px 0 18px #ffad4566;
-  animation: drive-flow 1s linear infinite;
+/* A new target can reset calibration while the drive stays fully spooled.
+   Keep both layers mounted so an interrupted crossfade can reverse in place. */
+.quantum-control > :is(.quantum-heat,.quantum-ready-glow) {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0;
 }
-@keyframes drive-flow { to { background-position: 0 0, 17.65px 0; } }
-.controls-content .quantum-control.is-cooling::before {
-  background: linear-gradient(110deg,#782d43,#d65234 70%,#ff975f);
-  opacity: var(--quantum-fade);
-  background-size: 180% 100%;
-  animation: drive-cooling 1.8s ease-in-out infinite alternate;
+.quantum-control > .quantum-heat {
+  width: var(--quantum-fill);
+  background:
+    linear-gradient(90deg, transparent, #ffbc631c 32%, #ffd68a66 61%, #ffebae99 72%, transparent)
+      -100% 0 / 50% 100% no-repeat,
+    linear-gradient(90deg,#774631,#bd6e35aa 75%,#ffc17dba);
+  box-shadow: inset -2px 0 #fff1c2, inset -12px 0 20px -8px #ffad45, 3px 0 18px #ffad4566;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .quantum-control:is(.is-spooling,.is-spooled,.is-ready) .quantum-heat {
+    animation: drive-pulse 1.1s linear infinite;
+  }
+  .quantum-control.is-ready .quantum-heat {
+    animation-play-state: paused;
+  }
+  .quantum-control:is(.is-spooling,.is-spooled,.is-ready) > :is(.quantum-heat,.quantum-ready-glow) {
+    transition: opacity .65s ease-in-out;
+  }
+}
+.quantum-control:is(.is-spooling,.is-spooled) .quantum-heat { opacity: 1; }
+@keyframes drive-pulse {
+  from { background-position: -100% 0, 0 0; }
+  to { background-position: 200% 0, 0 0; }
+}
+.quantum-cooldown { display: none; }
+.quantum-control.is-cooling .quantum-cooldown {
+  position: absolute; right: 4%; top: 50%; transform: translateY(-50%);
+  display: flex; align-items: center; gap: 7px; padding: 8px 12px;
+  pointer-events: none; color: #ffd3cb; background: #330d16ed;
+  border: 1px solid #ff766e9c; border-radius: 20px; font: 600 13px/1.2 system-ui;
+  animation: drive-cooling 1s ease-in-out infinite alternate;
+}
+.quantum-cooldown::before {
+  content: ""; width: 7px; height: 7px; border-radius: 50%;
+  background: #ff625e; box-shadow: 0 0 8px #ff443e;
 }
 @keyframes drive-cooling {
-  to { background-position: 100% 0; }
+  to { background: #771621; border-color: #ff9282; box-shadow: 0 0 16px #ff383878; }
 }
-.controls-content .quantum-control.is-cooling::after { display: none; }
 #quantum-control > .quantum-calibration-ring { display: none; }
 .quantum-control:not(.is-off,.is-traveling) > .drive-frame {
   display: block; position: absolute; inset: 0; z-index: 4; pointer-events: none;
   stroke: #80ffdc; stroke-width: 6px; stroke-dasharray: 100 100;
   filter: drop-shadow(0 0 5px #4bffca);
 }
-.controls-content .quantum-control.is-ready::before {
+.quantum-control.is-ready .quantum-ready-glow { opacity: 1; }
+.quantum-ready-glow::before {
+  content: ""; position: absolute; inset: 0;
   background: radial-gradient(ellipse at right,#238e7d,#123f47 65%,#142d3c);
-  animation: drive-ready 2.4s ease-in-out infinite alternate;
 }
+.quantum-control:is(.is-spooling,.is-spooled,.is-ready) .quantum-ready-glow::before {
+  animation: drive-ready 2.4s ease-in-out infinite alternate paused;
+}
+.quantum-control.is-ready .quantum-ready-glow::before { animation-play-state: running; }
 @keyframes drive-ready { from { opacity: .62; } to { opacity: 1; } }
 .controls-content .quantum-control.is-ready::after { display: none; }
+#quantum-control.is-traveling {
+  background: #000;
+  box-shadow: inset 0 0 0 1px #b5d9ff24;
+}
+#quantum-control.is-traveling .orbit-art,
+#quantum-control.is-traveling .origin-lens,
+#quantum-control.is-traveling .drive-frame,
+.quantum-control:not(.is-traveling) .quantum-flight { display: none; }
+.quantum-control .quantum-flight {
+  position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none;
+  mask-image: linear-gradient(90deg, #0003 0%, #0003 24%, black 46%, black 74%, #0008);
+}
 .controls-content .quantum-control.is-traveling::before {
-  background: radial-gradient(ellipse at 74% 50%,#cdfaff,#478afa 6%,#284085 26%,#121e45 74%);
-}
-.controls-content .quantum-control.is-traveling::after {
-  opacity: .72;
-  background: repeating-conic-gradient(from 23deg at 74% 50%,#bbecff 0 .45deg,transparent .6deg 9deg,
-    #9eaaff 9deg 9.2deg,transparent 9.4deg 23deg);
-  mask-image: repeating-radial-gradient(ellipse at 74% 50%,transparent 0 7%,black 12%,transparent 18%);
-  transform-origin: 74% 50%; animation: drive-warp 1.15s linear infinite;
-}
-@keyframes drive-warp {
-  from { transform: scale(.65); opacity: 0; }
-  38% { opacity: .85; }
-  to { transform: scale(1.8); opacity: 0; }
+  background:
+    radial-gradient(circle at center, white 0 1px, #93dcff 2px, #407fff66 4px, transparent 12px),
+    radial-gradient(ellipse 16% 2% at center, #88caff99, transparent),
+    radial-gradient(ellipse 17% 38% at center, #124ea459, transparent);
 }
 .quantum-control:not(.is-off) .quantum-mode-toggle { text-shadow: 0 1px 4px #091528; }
 .quantum-control:not(.is-off) .quantum-title .eyebrow { color: white; }
@@ -337,13 +371,32 @@ body {
 .quantum-control .quantum-stat small, .quantum-title .eyebrow { font-size: 11px; color: #c0cdea; }
 .quantum-control .quantum-stat b { font: 550 clamp(12px,1vw,16px) var(--num); color: var(--text); }
 .quantum-control .quantum-title strong { font-size: clamp(16px,1.35vw,22px); color: var(--text); }
-.quantum-control:is(.is-ready,.is-traveling) .quantum-mode-toggle { padding-right: 25%; }
+#quantum-control.is-ready .quantum-mode-toggle {
+  flex-direction: row; align-items: center; justify-content: space-between; gap: 0;
+}
+.quantum-control.is-ready .quantum-header { max-width: 38%; }
+.quantum-control.is-ready .quantum-stat { white-space: nowrap; }
+.quantum-control.is-ready .quantum-route {
+  flex-direction: column; align-items: flex-end; gap: 6px;
+}
+.quantum-control.is-traveling .quantum-mode-toggle { padding-right: 25%; }
+.quantum-control .quantum-start { transition: none; }
+.quantum-control:not(.is-ready,.is-traveling) .quantum-start { display: none; }
 .quantum-control:is(.is-ready,.is-traveling) .quantum-start {
-  left: auto; right: 4%; top: 50%; width: 18%; min-height: 44px; transform: translateY(-50%);
+  left: 41%; top: 50%; width: 18%; min-height: 44px; transform: translateY(-50%);
   opacity: 1; visibility: visible; pointer-events: auto;
   color: #151f2d; background: var(--green); border: none; box-shadow: none; border-radius: 5px;
 }
-.quantum-control.is-traveling .quantum-start { background: var(--amber); }
+#quantum-control.is-traveling .quantum-start { left: 78%; background: var(--amber); }
+.quantum-start > span { grid-area: 1 / 1; }
+.is-ready .cancel-label, .is-traveling .start-label { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .is-traveling .start-label { transition: opacity .14s ease; }
+  .is-traveling .cancel-label { transition: opacity .2s ease .14s; }
+  .quantum-control.is-traveling .quantum-start {
+    transition: left .48s cubic-bezier(.22,.72,.28,1), background-color .42s ease;
+  }
+}
 .quantum-control .quantum-start:disabled { opacity: .5; }
 .quantum-control.is-cooling .quantum-icon { color: var(--amber); }
 .control-grid { gap: var(--gap); grid-template-rows: repeat(4, minmax(0,1fr)); }

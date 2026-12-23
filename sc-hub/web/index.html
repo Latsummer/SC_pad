@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <script src="./theme-init.js?v=theme-3"></script>
   <title>SC Pad · RSI 飞船控制台</title>
-  <link rel="stylesheet" href="./styles.css?v=fullscreen-1" />
-  <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-3" />
+  <link rel="stylesheet" href="./styles.css?v=fullscreen-2" />
+  <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-9" />
   <link rel="stylesheet" href="./themes/walk-holo.css?v=holo-walk-15" />
   <link rel="stylesheet" href="./rsi-reveal.css" />
   <link rel="stylesheet" href="./origin-reveal.css" />
@@ -124,7 +124,7 @@
               <section class="module alerts-module">
                 <div class="module-head">
                   <h2>告警</h2>
-                  <span class="alert-summary" id="alert-summary">2 项告警</span>
+                  <span class="alert-summary" id="alert-summary">无告警</span>
                 </div>
                 <div class="annunciator-grid" id="alert-grid"></div>
               </section>
@@ -194,6 +194,9 @@
       <section class="controls-panel">
         <div class="controls-content">
           <div class="quantum-control is-off" id="quantum-control">
+            <span class="quantum-ready-glow" aria-hidden="true"></span>
+            <span class="quantum-heat" aria-hidden="true"></span>
+            <canvas class="quantum-flight" aria-hidden="true"></canvas>
             <svg class="orbit-art" aria-hidden="true" viewBox="0 0 320 160" fill="none">
               <defs>
                 <radialGradient id="limb" cx=".3" cy=".2" r=".8">
@@ -239,11 +242,15 @@
                 </span>
               </span>
             </button>
-            <button class="quantum-start" id="quantum-start" type="button" aria-label="启动量子航行" aria-hidden="true" tabindex="-1" disabled>启动</button>
+            <span class="quantum-cooldown" role="status">冷却中</span>
+            <button class="quantum-start" id="quantum-start" type="button" aria-label="启动量子航行" aria-hidden="true" tabindex="-1" disabled>
+              <span class="start-label" aria-hidden="true">启动</span>
+              <span class="cancel-label" aria-hidden="true">取消</span>
+            </button>
           </div>
 
           <div class="control-grid" id="control-grid">
-            <button class="control-card is-active" data-control="gear" data-control-action="gear" type="button">
+            <button class="control-card" data-control="gear" data-control-action="gear" type="button">
               <span class="control-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><path d="M12 3v11"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>
               </span>
@@ -257,13 +264,13 @@
                 </span>
                 <span class="control-copy"><b>舱门</b></span>
               </button>
-              <button class="control-accessory door-lock-toggle is-locked" data-lock-toggle type="button" aria-label="舱门锁定" aria-pressed="true" title="舱门锁定">
+              <button class="control-accessory door-lock-toggle" data-lock-toggle type="button" aria-label="舱门锁定" aria-pressed="false" title="舱门锁定">
                 <svg class="lock-closed" viewBox="0 0 24 24"><rect x="6" y="11" width="12" height="9" rx="1.5"></rect><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"></path></svg>
                 <svg class="lock-open" viewBox="0 0 24 24"><rect x="6" y="11" width="12" height="9" rx="1.5"></rect><path d="M8.5 11V8a3.5 3.5 0 0 1 6.8-1.2"></path></svg>
               </button>
             </div>
 
-            <div class="control-card is-active" data-control="coupled">
+            <div class="control-card" data-control="coupled">
               <button class="control-card-main" data-control-action="coupled" type="button">
                 <span class="control-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24"><path d="M5 8h14"></path><path d="m15 4 4 4-4 4"></path><path d="M19 16H5"></path><path d="m9 12-4 4 4 4"></path></svg>
@@ -282,7 +289,7 @@
               <span class="control-copy"><b>采矿 / 打捞</b></span>
             </button>
 
-            <div class="control-card is-active" data-control="lights">
+            <div class="control-card" data-control="lights">
               <button class="control-card-main" data-control-action="lights" type="button">
                 <span class="control-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24"><path d="M4 7h10"></path><path d="M4 12h16"></path><path d="M4 17h12"></path></svg>
@@ -494,6 +501,6 @@
     </footer>
   </main>
 
-  <script type="module" src="./app.js?v=ship-presentation-1"></script>
+  <script type="module" src="./app.js?v=flight-3"></script>
 </body>
 </html>
