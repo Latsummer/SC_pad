@@ -254,6 +254,18 @@ function renderSettings() {
   $('#settings-status').textContent = settingsDirty ? '有未保存修改' : '已同步';
 }
 
+function renderSdrGamut() {
+  const button = $('#sdr-toggle');
+  if (!button) return;
+  const enabled = Boolean(runtime.settings?.sdr_wide_gamut);
+  button.setAttribute('aria-checked', String(enabled));
+  const state = $('#sdr-state');
+  if (state) {
+    state.textContent = enabled ? '开启' : '关闭';
+    state.classList.toggle('is-on', enabled);
+  }
+}
+
 function showSettingsFeedback(message, error = false) {
   const element = $('#settings-feedback');
   element.textContent = message;
@@ -287,6 +299,7 @@ function render() {
   renderRecording();
   renderReplayTransport();
   renderDisplayLink();
+  renderSdrGamut();
   renderSettings();
 }
 
@@ -384,6 +397,23 @@ function bindControls() {
     });
   });
   $('#refresh-serial-ports').addEventListener('click', refreshSerialPorts);
+  $('#sdr-toggle').addEventListener('click', async () => {
+    const button = $('#sdr-toggle');
+    const next = button.getAttribute('aria-checked') !== 'true';
+    button.disabled = true;
+    try {
+      await postJson('/api/settings/sdr-wide-gamut', { enabled: next });
+      const response = await fetch('/api/session');
+      const session = await response.json();
+      runtime = isObject(session.runtime) ? session.runtime : runtime;
+      renderSdrGamut();
+      showFeedback(next ? 'SDR 广色域已开启，刷新展示页后生效' : 'SDR 广色域已关闭，刷新展示页后生效');
+    } catch (error) {
+      showFeedback(error.message || String(error));
+    } finally {
+      button.disabled = false;
+    }
+  });
   $('#save-settings').addEventListener('click', async () => {
     const button = $('#save-settings');
     const payload = {
@@ -398,6 +428,7 @@ function bindControls() {
       pad_baud: Number($('#setting-pad-baud').value),
       record_directory: runtime.settings?.record_directory || runtime.defaults?.record_directory || 'recordings',
       record_segment_mb: Number(runtime.settings?.record_segment_mb || runtime.defaults?.segment_mb || 64),
+      sdr_wide_gamut: $('#sdr-toggle').getAttribute('aria-checked') === 'true',
     };
     button.disabled = true;
     try {

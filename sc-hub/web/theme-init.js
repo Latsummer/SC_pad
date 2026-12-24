@@ -67,3 +67,19 @@ const shipTheme = (() => {
     },
   };
 })();
+
+// Resolve the optional SDR wide-gamut enhancement before first paint. The hub
+// injects the saved control-pane setting; ?gamut=wide/srgb overrides previews.
+(() => {
+  const params = new URLSearchParams(location.search);
+  const override = params.get('gamut');
+  const root = document.documentElement;
+  const configured = document.querySelector('meta[name="sc-sdr-wide-gamut"]')?.content === '1';
+  let enabled = configured;
+  if (override === 'wide') enabled = true;
+  else if (override === 'srgb' || override === 'standard' || override === 'off') enabled = false;
+  root.dataset.sdrGamut = enabled ? 'wide' : 'srgb';
+  if (typeof matchMedia === 'function') {
+    root.dataset.colorGamut = matchMedia('(color-gamut: p3)').matches ? 'p3' : 'srgb';
+  }
+})();

@@ -73,6 +73,7 @@ async fn display_runtime_hides_local_control_details() {
         "source": { "mode": "mock", "label": "模拟遥测", "connected": true },
         "recording": { "active": true, "current_file": "/private/recordings/flight.jsonl" },
         "replay": { "active": false },
+        "presentation": { "sdr_wide_gamut": true },
         "defaults": {
             "record_directory": "/private/recordings",
             "display_port": 21919,
@@ -102,6 +103,7 @@ async fn display_runtime_hides_local_control_details() {
         public.get("recording").is_none(),
         "display must not receive recording details"
     );
+    assert_eq!(public["presentation"]["sdr_wide_gamut"], true);
 }
 
 async fn request(
@@ -139,6 +141,7 @@ async fn control_and_display_surfaces_expose_separate_routes() {
         "source": { "mode": "idle", "label": "未连接", "connected": false },
         "recording": { "active": false },
         "replay": { "active": false },
+        "presentation": { "sdr_wide_gamut": true },
         "defaults": { "record_directory": "/private/recordings", "display_port": 21919 },
         "error": null
     }))
@@ -162,6 +165,7 @@ async fn control_and_display_surfaces_expose_separate_routes() {
         .iter()
         .any(|theme| body.contains(&format!(r#"data-theme="{theme}""#))));
     assert!(body.contains(r#"<meta name="sc-theme-fallback" content="1" />"#));
+    assert!(body.contains(r#"<meta name="sc-sdr-wide-gamut" content="1" />"#));
     let (_, body) = request(display_addr, "GET", "/?theme=origin&demo=1", "").await;
     assert!(body.contains(r#"data-theme="origin" data-view="ship""#));
     assert!(!body.contains(r#"name="sc-theme-fallback""#));
@@ -211,6 +215,7 @@ async fn control_and_display_surfaces_expose_separate_routes() {
         "/assets/screen-wake.mp4",
         "/assets/screen-wake.webm",
         "/themes/aegis.css",
+        "/themes/sdr-wide-gamut.css",
         "/assets/sc-logo-aegis.svg",
         "/drake-reveal.js",
         "/drake-reveal.css",
@@ -232,6 +237,8 @@ async fn control_and_display_surfaces_expose_separate_routes() {
     assert_eq!(status, 404);
     let (status, _) = request(display_addr, "POST", "/api/settings", "{}").await;
     assert_eq!(status, 404);
+    let (status, _) = request(display_addr, "POST", "/api/settings/sdr-wide-gamut", "{}").await;
+    assert_eq!(status, 404);
     let (status, _) = request(display_addr, "POST", "/api/replay", "{}").await;
     assert_eq!(status, 404);
     let (status, _) = request(display_addr, "POST", "/api/recordings", "{}").await;
@@ -239,6 +246,7 @@ async fn control_and_display_surfaces_expose_separate_routes() {
     let (status, body) = request(display_addr, "GET", "/api/session", "").await;
     assert_eq!(status, 200);
     assert!(!body.contains("/private/recordings"));
+    assert!(body.contains(r#""presentation":{"sdr_wide_gamut":true}"#));
     let (status, body) = request(
         display_addr,
         "POST",
@@ -252,6 +260,7 @@ async fn control_and_display_surfaces_expose_separate_routes() {
     let (status, body) = request(control_addr, "GET", "/", "").await;
     assert_eq!(status, 200);
     assert!(body.contains("遥测控制面"));
+    assert!(body.contains("sdr-toggle"));
     assert!(body.contains("demo-source"));
     let mut commands = hub.take_control_receiver().expect("control receiver");
     let (status, _) = request(control_addr, "POST", "/api/source/demo", "{}").await;
@@ -288,7 +297,7 @@ async fn control_applies_settings_and_display_cannot_access_serial_ports() {
 
     let (status, _) = request(display_addr, "GET", "/api/serial/ports", "").await;
     assert_eq!(status, 404);
-    let body = r#"{"display_port":23919,"telemetry_host":"localhost","telemetry_port":2943,"pad_tcp_enabled":true,"pad_port":4050,"pad_serial_enabled":true,"pad_serial_port":"COM7","pad_baud":115200,"record_directory":"captures","record_segment_mb":72}"#;
+    let body = r#"{"display_port":23919,"telemetry_host":"localhost","telemetry_port":2943,"pad_tcp_enabled":true,"pad_port":4050,"pad_serial_enabled":true,"pad_serial_port":"COM7","pad_baud":115200,"record_directory":"captures","record_segment_mb":72,"sdr_wide_gamut":true}"#;
     let client =
         tokio::spawn(async move { request(control_addr, "POST", "/api/settings", body).await });
     let command = commands.recv().await.expect("settings command");
@@ -302,9 +311,31 @@ async fn control_applies_settings_and_display_cannot_access_serial_ports() {
             assert!(settings.pad_serial_enabled);
             assert_eq!(settings.pad_serial_port, "COM7");
             assert_eq!(settings.record_segment_mb, 72);
+            assert!(settings.sdr_wide_gamut);
             reply.send(Ok(())).expect("reply");
         }
         _ => panic!("expected UpdateSettings"),
+    }
+    let (status, body) = client.await.expect("client");
+    assert_eq!(status, 200);
+    assert!(body.contains(r#""ok":true"#));
+
+    let client = tokio::spawn(async move {
+        request(
+            control_addr,
+            "POST",
+            "/api/settings/sdr-wide-gamut",
+            r#"{"enabled":true}"#,
+        )
+        .await
+    });
+    let command = commands.recv().await.expect("sdr command");
+    match command {
+        ControlCommand::SetWideGamut { enabled, reply } => {
+            assert!(enabled);
+            reply.send(Ok(())).expect("reply");
+        }
+        _ => panic!("expected SetWideGamut"),
     }
     let (status, body) = client.await.expect("client");
     assert_eq!(status, 200);

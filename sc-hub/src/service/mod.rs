@@ -296,6 +296,13 @@ impl Service {
                             let _ = reply.send(result);
                             self.sync_runtime().await;
                         }
+                        ControlCommand::SetWideGamut { enabled, reply } => {
+                            let mut settings = self.settings.clone();
+                            settings.sdr_wide_gamut = enabled;
+                            let result = self.apply_settings(settings).await;
+                            let _ = reply.send(result);
+                            self.sync_runtime().await;
+                        }
                         command @ (ControlCommand::StartRecording { .. }
                             | ControlCommand::StopRecording) => {
                             self.handle_recording_command(command).await;

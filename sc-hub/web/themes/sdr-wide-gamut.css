@@ -1,0 +1,132 @@
+/* Optional SDR wide-gamut enhancement.
+   Uses display-p3 accents and highlight polish while remaining inside SDR;
+   no WebGPU or extended tone mapping is required, so LAN HTTP works. */
+
+/* Luminous scenes and boot animations use cheap colour-matrix filters. */
+html[data-sdr-gamut="wide"] .manufacturer-reveal .draft-canvas {
+  filter: brightness(1.08) saturate(1.24) contrast(1.035);
+}
+html[data-sdr-gamut="wide"] .origin-reveal canvas {
+  filter: brightness(1.08) saturate(1.24) contrast(1.035);
+}
+html[data-sdr-gamut="wide"] .aegis-boot .scene {
+  filter: brightness(1.08) saturate(1.24) contrast(1.035);
+}
+html[data-sdr-gamut="wide"] .drake-boot canvas {
+  filter: brightness(1.08) saturate(1.22) contrast(1.035) drop-shadow(0 0 7px #54ff8355);
+}
+html[data-sdr-gamut="wide"] .quantum-flight {
+  filter: brightness(1.09) saturate(1.22);
+}
+
+/* Shield scenes keep each theme's existing glow and add richer highlights. */
+html[data-sdr-gamut="wide"][data-theme="rsi-mk2"] #shield-canvas {
+  filter: brightness(1.1) saturate(1.28) contrast(1.035);
+}
+html[data-sdr-gamut="wide"][data-theme="origin"] #shield-canvas {
+  filter: brightness(1.09) saturate(1.22) contrast(1.025) drop-shadow(0 0 13px #64eeff77);
+}
+html[data-sdr-gamut="wide"][data-theme="drake"] #shield-canvas {
+  filter: brightness(1.11) saturate(1.22) contrast(1.035) drop-shadow(0 0 9px #ff9f3366);
+}
+html[data-sdr-gamut="wide"][data-theme="aegis"] #shield-canvas {
+  filter: brightness(1.1) saturate(1.26) contrast(1.035) drop-shadow(0 0 11px #48ff8f66);
+}
+
+/* Theme accents and illuminated hardware. */
+html[data-sdr-gamut="wide"][data-theme="origin"] .origin-silk {
+  filter: blur(12px) saturate(1.28) brightness(1.09);
+}
+html[data-sdr-gamut="wide"][data-theme="origin"] .view-switch button.is-active {
+  box-shadow: var(--edge), 0 0 16px #c5f6ff45;
+}
+html[data-sdr-gamut="wide"][data-theme="origin"]
+  :is(.control-grid .control-card.is-active, .power-primary .power-toggle.is-on) {
+  box-shadow: var(--edge), 0 0 24px #52daff66;
+}
+html[data-sdr-gamut="wide"][data-theme="rsi-mk2"] .view-switch button.is-active::after {
+  box-shadow: 0 0 9px #ffaf7580;
+}
+html[data-sdr-gamut="wide"][data-theme="rsi-mk2"]
+  :is(.power-primary .power-toggle.is-on::before, .control-grid .control-card.is-active::before) {
+  filter: brightness(1.08) saturate(1.16);
+}
+html[data-sdr-gamut="wide"][data-theme="drake"] .view-switch button.is-active::after {
+  box-shadow: 0 0 9px #ffac4877;
+}
+html[data-sdr-gamut="wide"][data-theme="aegis"] .view-switch button.is-active::after {
+  box-shadow: 0 0 9px #ff545899;
+}
+html[data-sdr-gamut="wide"][data-theme="aegis"]
+  :is(.shield-module, .flight-module, .contract-card, .personnel-card) .module-head::after {
+  filter: brightness(1.08) saturate(1.18);
+  box-shadow: 0 -2px 0 2px #090e12, 0 2px 9px #3fffffd1, 0 9px 25px #1affde8c;
+}
+html[data-sdr-gamut="wide"][data-theme="aegis"]
+  :is(.control-grid .control-card.is-active::after, .power-primary .power-toggle.is-on::after) {
+  background: #c4fffa;
+  box-shadow: 0 0 0 2px #0f282b, 0 0 12px #5ffffff0, 0 0 22px #3af2e780;
+}
+
+/* Flight and walking readouts. */
+html[data-sdr-gamut="wide"][data-theme="rsi-mk2"] .flight-metric-speed b {
+  text-shadow: 0 0 14px #8fbcff66;
+}
+html[data-sdr-gamut="wide"][data-theme="origin"] .flight-metric-speed b {
+  text-shadow: 0 0 16px #d6f7ff66;
+}
+html[data-sdr-gamut="wide"][data-theme="drake"] .flight-metric-speed b {
+  text-shadow: 0 0 15px #ffae4c88;
+}
+html[data-sdr-gamut="wide"][data-theme="aegis"] .flight-metric b {
+  text-shadow: 0 0 11px #8de6eb45;
+}
+html[data-sdr-gamut="wide"] .vital-ring-dial::before {
+  filter: brightness(1.08) saturate(1.15);
+}
+html[data-sdr-gamut="wide"] .contract-progress-track i {
+  filter: brightness(1.1) saturate(1.16);
+}
+
+@supports (color: color(display-p3 1 0 0)) {
+  html[data-sdr-gamut="wide"][data-theme="rsi-mk2"] {
+    --cyan: color(display-p3 0.690 0.745 1);
+    --amber: color(display-p3 0.984 0.689 0.426);
+    --green: color(display-p3 0.508 0.896 0.742);
+    --red: color(display-p3 0.975 0.455 0.475);
+    --quantum: color(display-p3 0.670 0.725 1);
+  }
+  html[data-sdr-gamut="wide"][data-theme="rsi-mk2"] .flight-metric-speed b {
+    color: color(display-p3 0.72 0.82 1);
+  }
+
+  html[data-sdr-gamut="wide"][data-theme="origin"] {
+    --cyan: color(display-p3 0.703 0.972 1);
+    --green: color(display-p3 0.575 1 0.861);
+    --amber: color(display-p3 0.994 0.877 0.66);
+  }
+  html[data-sdr-gamut="wide"][data-theme="origin"] .flight-metric-speed b {
+    color: color(display-p3 0.985 0.995 1);
+  }
+
+  html[data-sdr-gamut="wide"][data-theme="drake"] {
+    --cyan: color(display-p3 0.984 0.678 0.199);
+    --amber: color(display-p3 0.987 0.733 0.337);
+    --green: color(display-p3 0.707 0.854 0.429);
+    --red: color(display-p3 0.974 0.398 0.23);
+  }
+  html[data-sdr-gamut="wide"][data-theme="drake"] .flight-metric-speed b {
+    color: color(display-p3 0.997 0.72 0.27);
+  }
+
+  html[data-sdr-gamut="wide"][data-theme="aegis"]:is([data-view="ship"], [data-view="walk"]) {
+    --cyan: color(display-p3 0.612 0.89 0.89);
+    --green: color(display-p3 0.543 0.902 0.853);
+    --quantum: color(display-p3 0.533 0.909 0.936);
+    --amber: color(display-p3 0.988 0.757 0.339);
+    --red: color(display-p3 0.972 0.331 0.316);
+  }
+  html[data-sdr-gamut="wide"][data-theme="aegis"] .flight-metric b {
+    color: color(display-p3 0.89 0.98 0.99);
+  }
+}

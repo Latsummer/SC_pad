@@ -143,6 +143,9 @@ impl Service {
             },
             "recording": &self.recording_status,
             "replay": &replay_summary,
+            "presentation": {
+                "sdr_wide_gamut": self.settings.sdr_wide_gamut,
+            },
             "defaults": {
                 "record_directory": &self.settings.record_directory,
                 "segment_mb": self.settings.record_segment_mb,

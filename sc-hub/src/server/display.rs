@@ -101,6 +101,17 @@ pub(super) async fn serve_index(
             1,
         );
     }
+    let runtime = hub.public_runtime().await;
+    if runtime["presentation"]["sdr_wide_gamut"]
+        .as_bool()
+        .unwrap_or(false)
+    {
+        html = html.replacen(
+            r#"<script src="./theme-init.js"#,
+            "<meta name=\"sc-sdr-wide-gamut\" content=\"1\" />\n  <script src=\"./theme-init.js",
+            1,
+        );
+    }
     write_response(
         stream,
         "200 OK",

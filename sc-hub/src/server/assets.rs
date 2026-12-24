@@ -18,6 +18,7 @@ const ORIGIN_CSS: &str = include_str!("../../web/themes/origin.css");
 const RSI_MK2_CSS: &str = include_str!("../../web/themes/rsi-mk2.css");
 const WALK_HOLO_CSS: &str = include_str!("../../web/themes/walk-holo.css");
 const RSI_REVEAL_CSS: &str = include_str!("../../web/rsi-reveal.css");
+const SDR_GAMUT_CSS: &str = include_str!("../../web/themes/sdr-wide-gamut.css");
 const SCREEN_WAKE_JS: &str = include_str!("../../web/screen-wake.js");
 const SCREEN_WAKE_MP4: &[u8] = include_bytes!("../../web/assets/screen-wake.mp4");
 const SCREEN_WAKE_WEBM: &[u8] = include_bytes!("../../web/assets/screen-wake.webm");
@@ -122,6 +123,7 @@ pub(super) async fn try_serve(
         | "/themes/origin.css"
         | "/themes/rsi-mk2.css"
         | "/themes/walk-holo.css"
+        | "/themes/sdr-wide-gamut.css"
         | "/rsi-reveal.css"
         | "/drake-reveal.css"
         | "/origin-reveal.css"
@@ -140,6 +142,7 @@ pub(super) async fn try_serve(
                     "/rsi-reveal.css" => RSI_REVEAL_CSS,
                     "/drake-reveal.css" => include_str!("../../web/drake-reveal.css"),
                     "/origin-reveal.css" => include_str!("../../web/origin-reveal.css"),
+                    "/themes/sdr-wide-gamut.css" => SDR_GAMUT_CSS,
                     _ => RSI_THEME_CSS,
                 }
                 .as_bytes(),

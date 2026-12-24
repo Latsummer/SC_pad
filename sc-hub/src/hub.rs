@@ -40,6 +40,10 @@ pub enum ControlCommand {
         settings: crate::config::Settings,
         reply: oneshot::Sender<Result<(), String>>,
     },
+    SetWideGamut {
+        enabled: bool,
+        reply: oneshot::Sender<Result<(), String>>,
+    },
 }
 
 #[derive(Clone)]
@@ -288,6 +292,9 @@ fn public_runtime(runtime: &Value) -> Value {
     json!({
         "source": runtime.get("source").cloned().unwrap_or_else(|| {
             json!({ "mode": "idle", "label": "未连接", "connected": false })
+        }),
+        "presentation": runtime.get("presentation").cloned().unwrap_or_else(|| {
+            json!({ "sdr_wide_gamut": false })
         }),
         "replay": {
             "active": replay.get("active").and_then(Value::as_bool).unwrap_or(false),

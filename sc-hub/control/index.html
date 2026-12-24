@@ -29,6 +29,15 @@
         <a id="display-lan-link">检测本机局域网地址…</a>
         <button id="copy-lan-link" type="button" disabled>复制</button>
       </div>
+      <div class="access-item is-sdr" title="SDR 广色域：使用 display-p3 增强色彩和高光层次，关闭后使用标准 sRGB">
+        <span>SDR 广色域</span>
+        <div class="sdr-control">
+          <span id="sdr-state" class="sdr-state">关闭</span>
+          <button id="sdr-toggle" class="sdr-switch" type="button" role="switch" aria-checked="false" aria-label="SDR 广色域">
+            <i aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
     </section>
 
     <div class="control-statusbar">
@@ -183,6 +192,7 @@
               <input id="setting-display-host" type="text" spellcheck="false" placeholder="例如 192.168.1.20">
             </label>
             <p class="panel-note" id="display-bind-status"></p>
+            <p class="panel-note">SDR 广色域使用 display-p3 增强色彩和高光层次，仍属于 SDR。关闭后使用标准 sRGB。切换后刷新展示页生效。</p>
           </fieldset>
           <fieldset class="settings-group">
             <legend>游戏遥测</legend>
