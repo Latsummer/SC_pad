@@ -705,24 +705,26 @@ html[data-theme="gatac"]:is([data-view="ship"], [data-view="walk"]) {
   width: 100%;
   height: 100%;
 }
-.gatac-boot .logo-piece,
+.gatac-boot .mark-parts,
 .gatac-boot .logo-final {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
   pointer-events: none;
   user-select: none;
 }
-.gatac-boot .logo-piece.glyph {
-  clip-path: inset(0 0 61% 0);
+.gatac-boot .mark-parts {
+  display: block;
+  overflow: visible;
 }
-.gatac-boot .logo-piece.fins {
-  clip-path: inset(39% 0 0 0);
-  transform-origin: 50% 20%;
+.gatac-boot .logo-fragment {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
 }
 .gatac-boot .logo-final {
+  object-fit: contain;
   opacity: 0;
 }
 .gatac-boot .caption {
