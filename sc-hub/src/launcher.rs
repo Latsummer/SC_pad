@@ -42,6 +42,10 @@ impl ServiceState {
 pub fn run(state: Arc<ServiceState>, stop: oneshot::Sender<()>) -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
+            .with_icon(
+                eframe::icon_data::from_png_bytes(include_bytes!("../icons/sc-hub.png"))
+                    .expect("invalid SC Hub icon"),
+            )
             .with_inner_size([420.0, 180.0])
             .with_resizable(false),
         ..Default::default()

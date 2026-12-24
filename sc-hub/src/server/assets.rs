@@ -18,6 +18,10 @@ const ORIGIN_CSS: &str = include_str!("../../web/themes/origin.css");
 const RSI_MK2_CSS: &str = include_str!("../../web/themes/rsi-mk2.css");
 const WALK_HOLO_CSS: &str = include_str!("../../web/themes/walk-holo.css");
 const RSI_REVEAL_CSS: &str = include_str!("../../web/rsi-reveal.css");
+const SDR_GAMUT_CSS: &str = include_str!("../../web/themes/sdr-wide-gamut.css");
+const SCREEN_WAKE_JS: &str = include_str!("../../web/screen-wake.js");
+const SCREEN_WAKE_MP4: &[u8] = include_bytes!("../../web/assets/screen-wake.mp4");
+const SCREEN_WAKE_WEBM: &[u8] = include_bytes!("../../web/assets/screen-wake.webm");
 const ORIGIN_LOGO_SVG: &str = include_str!("../../web/assets/origin-logo.svg");
 const RSI_LOGO_SVG: &str = include_str!("../../web/assets/rsi-logo.svg");
 const RSI_THREE_CORE_JS: &str = include_str!("../../web/vendor/three.core.js");
@@ -68,9 +72,13 @@ pub(super) async fn try_serve(
         | "/theme-init.js"
         | "/ship-presentation.js"
         | "/rsi-reveal.js"
+        | "/aegis-sequences.js"
+        | "/aegis-field.js"
+        | "/aegis-reveal.js"
         | "/drake-reveal.js"
         | "/origin-reveal.js"
         | "/quantum-flight.js"
+        | "/screen-wake.js"
             if surface == Surface::Display =>
         {
             write_response(
@@ -82,9 +90,13 @@ pub(super) async fn try_serve(
                     "/ship-presentation.js" => include_bytes!("../../web/ship-presentation.js"),
                     "/quantum-flight.js" => include_bytes!("../../web/quantum-flight.js"),
                     "/rsi-reveal.js" => include_bytes!("../../web/rsi-reveal.js"),
+                    "/aegis-sequences.js" => include_bytes!("../../web/aegis-sequences.js"),
+                    "/aegis-field.js" => include_bytes!("../../web/aegis-field.js"),
+                    "/aegis-reveal.js" => include_bytes!("../../web/aegis-reveal.js"),
                     "/drake-reveal.js" => include_bytes!("../../web/drake-reveal.js"),
                     "/origin-reveal.js" => include_bytes!("../../web/origin-reveal.js"),
                     "/origin-glass.js" => include_bytes!("../../web/origin-glass.js"),
+                    "/screen-wake.js" => SCREEN_WAKE_JS.as_bytes(),
                     _ => RSI_APP_JS.as_bytes(),
                 },
                 true,
@@ -102,10 +114,12 @@ pub(super) async fn try_serve(
             .await?;
         }
         "/themes/rsi.css"
+        | "/themes/aegis.css"
         | "/themes/drake.css"
         | "/themes/origin.css"
         | "/themes/rsi-mk2.css"
         | "/themes/walk-holo.css"
+        | "/themes/sdr-wide-gamut.css"
         | "/rsi-reveal.css"
         | "/drake-reveal.css"
         | "/origin-reveal.css"
@@ -116,6 +130,7 @@ pub(super) async fn try_serve(
                 "200 OK",
                 "text/css; charset=utf-8",
                 match path {
+                    "/themes/aegis.css" => include_str!("../../web/themes/aegis.css"),
                     "/themes/drake.css" => include_str!("../../web/themes/drake.css"),
                     "/themes/origin.css" => ORIGIN_CSS,
                     "/themes/rsi-mk2.css" => RSI_MK2_CSS,
@@ -123,6 +138,7 @@ pub(super) async fn try_serve(
                     "/rsi-reveal.css" => RSI_REVEAL_CSS,
                     "/drake-reveal.css" => include_str!("../../web/drake-reveal.css"),
                     "/origin-reveal.css" => include_str!("../../web/origin-reveal.css"),
+                    "/themes/sdr-wide-gamut.css" => SDR_GAMUT_CSS,
                     _ => RSI_THEME_CSS,
                 }
                 .as_bytes(),
@@ -131,6 +147,7 @@ pub(super) async fn try_serve(
             .await?;
         }
         "/assets/shared-icons.svg"
+        | "/assets/sc-logo-aegis.svg"
         | "/assets/drake-mark.svg"
         | "/assets/origin-logo.svg"
         | "/assets/rsi-logo.svg"
@@ -144,6 +161,9 @@ pub(super) async fn try_serve(
                     "/assets/shared-icons.svg" => {
                         include_bytes!("../../web/assets/shared-icons.svg")
                     }
+                    "/assets/sc-logo-aegis.svg" => {
+                        include_bytes!("../../web/assets/sc-logo-aegis.svg")
+                    }
                     "/assets/drake-mark.svg" => {
                         include_bytes!("../../web/assets/drake-mark.svg")
                     }
@@ -153,6 +173,12 @@ pub(super) async fn try_serve(
                 false,
             )
             .await?;
+        }
+        "/assets/screen-wake.mp4" if surface == Surface::Display => {
+            write_response(stream, "200 OK", "video/mp4", SCREEN_WAKE_MP4, false).await?;
+        }
+        "/assets/screen-wake.webm" if surface == Surface::Display => {
+            write_response(stream, "200 OK", "video/webm", SCREEN_WAKE_WEBM, false).await?;
         }
         "/assets/rsi-logo-revealed.svg" if surface == Surface::Display => {
             let revealed_logo = RSI_LOGO_SVG.replace("fill:#808285", "fill:#e7f1fa");

@@ -29,6 +29,7 @@ python3 -m http.server 8080 -d sc-hub/web
 - `/?theme=drake&demo=1&boot=1` 预览黑弯刀与启动自检。去掉 `boot=1` 可直接查看仪表。
 - `/?theme=drake`、`/?theme=origin` 和 `/?theme=rsi-mk2` 可强制预览外观，仍接入服务当前的数据源和控制接口。
 - `/?theme=origin&demo=1` 使用页面内的 600i 示例，支持模拟受损、量子航行和按键操作。此模式不连接遥测，不发送游戏控制指令。
+- 在控制面顶部打开「SDR 广色域」后刷新展示页生效，预览时可用 `/?gamut=wide` 或 `/?gamut=srgb` 强制切换。
 
 最近应用的主题保存在浏览器本地存储中，默认按飞船自动匹配，未知飞船每次重新载入时随机回落。飞船页可以手动选择主题，选择结果会立即持久化，并播放对应厂商的入场动画；换船、上船或下船时仍会自动切换到当前飞船对应的风格。
 
@@ -45,5 +46,9 @@ python3 -m http.server 8080 -d sc-hub/web
 - Origin：约 8 秒的液态玻璃过场，光源先在黑暗中建立，Logo 的轨道、字母等独立部件依次以折射玻璃形态生长，随后凝成黑色静态标志并过渡到毛玻璃飞船界面。
 
 平板上点击右上角全屏按钮可调用 Fullscreen API 隐藏浏览器地址栏、标签页和系统状态栏；再次点击退出。iPad Safari 若不支持文档全屏，可通过“添加到主屏幕”以独立窗口打开。
+
+展示页会尝试通过 Screen Wake Lock API 保持屏幕常亮，并在页面切回前台时自动重新申请。局域网 `http://` 页面通常不具备安全上下文，浏览器会隐藏 Wake Lock，此时页面会在首次触摸或按键后播放隐藏的静音循环视频作为兜底。浏览器若限制自动播放，需要先在页面内点一下。
+
+SDR 广色域使用浏览器广色域（`display-p3`）和 Canvas/WebGL 色彩与高光层次增强，仍属于 SDR，不依赖 WebGPU，适合局域网 HTTP 下的平板访问。关闭后使用标准 sRGB；不支持 `display-p3` 的浏览器会自动退回 sRGB 色彩。
 
 飞船和步行页共用的图标来自 [SharedIcons](https://github.com/The-Star-Citizen-Wikis/SharedIcons/tree/c21ca07f7bb0a2fc1fb4de93fd7982d0e83622d8/icons)。`assets/shared-icons.svg` 中的符号 ID 对应上游 `sc-icon-{id}.svg`，颜色跟随界面状态。

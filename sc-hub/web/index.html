@@ -3,16 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <script src="./theme-init.js?v=theme-5"></script>
+  <script src="./theme-init.js?v=theme-7"></script>
   <title>SC Pad · RSI 飞船控制台</title>
   <link rel="stylesheet" href="./styles.css?v=fullscreen-2" />
-  <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-9" />
-  <link rel="stylesheet" href="./themes/walk-holo.css?v=holo-walk-15" />
+  <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-10" />
+  <link rel="stylesheet" href="./themes/walk-holo.css?v=holo-walk-16" />
   <link rel="stylesheet" href="./rsi-reveal.css" />
   <link rel="stylesheet" href="./origin-reveal.css" />
   <link rel="stylesheet" href="./themes/origin.css?v=origin-6" />
-  <link rel="stylesheet" href="./themes/drake.css" />
+  <link rel="stylesheet" href="./themes/drake.css?v=drake-2" />
   <link rel="stylesheet" href="./drake-reveal.css" />
+  <link rel="stylesheet" href="./themes/aegis.css" />
+  <link rel="stylesheet" href="./themes/sdr-wide-gamut.css" />
 </head>
 <body>
   <svg class="origin-silk" aria-hidden="true" width="0" height="0" viewBox="0 0 1600 1000" preserveAspectRatio="none">
@@ -55,6 +57,7 @@
     <header class="topbar">
       <div class="brand">
         <button class="brand-mark" type="button" aria-label="切换飞船主题" aria-expanded="false" aria-controls="theme-picker">
+          <img class="aegis-mark" src="./assets/sc-logo-aegis.svg" alt="Aegis Dynamics" />
           <img class="drake-mark" src="./assets/drake-mark.svg" alt="Drake Interplanetary" />
           <img class="origin-mark" src="./assets/origin-logo.svg" alt="Origin Jumpworks" />
           <img src="./assets/rsi-logo.svg" alt="Roberts Space Industries" />
@@ -63,6 +66,7 @@
           <button type="button" data-ship-theme="rsi-mk2"><img src="./assets/rsi-logo.svg" alt="">RSI</button>
           <button type="button" data-ship-theme="origin"><img src="./assets/origin-logo.svg" alt="">Origin</button>
           <button type="button" data-ship-theme="drake"><img src="./assets/drake-mark.svg" alt="">Drake</button>
+          <button type="button" data-ship-theme="aegis"><img src="./assets/sc-logo-aegis.svg" alt="">Aegis</button>
         </div>
         <div class="brand-copy">
           <span class="eyebrow" id="console-eyebrow">ROBERTS SPACE INDUSTRIES</span>

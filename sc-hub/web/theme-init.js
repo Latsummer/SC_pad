@@ -4,7 +4,7 @@ const shipTheme = (() => {
   const params = new URLSearchParams(location.search);
   const preview = params.get('theme');
   const demo = params.get('demo') === '1';
-  const valid = value => value === 'drake' || value === 'origin' || value === 'rsi-mk2';
+  const valid = value => value === 'aegis' || value === 'drake' || value === 'origin' || value === 'rsi-mk2';
   const key = 'ship-theme-v2-' + (demo ? 'demo' : 'live') + '-' + (preview || 'auto');
   const root = document.documentElement;
   const initial = valid(preview) ? preview : root.dataset.theme;
@@ -66,4 +66,20 @@ const shipTheme = (() => {
       return persist();
     },
   };
+})();
+
+// Resolve the optional SDR wide-gamut enhancement before first paint. The hub
+// injects the saved control-pane setting; ?gamut=wide/srgb overrides previews.
+(() => {
+  const params = new URLSearchParams(location.search);
+  const override = params.get('gamut');
+  const root = document.documentElement;
+  const configured = document.querySelector('meta[name="sc-sdr-wide-gamut"]')?.content === '1';
+  let enabled = configured;
+  if (override === 'wide') enabled = true;
+  else if (override === 'srgb' || override === 'standard' || override === 'off') enabled = false;
+  root.dataset.sdrGamut = enabled ? 'wide' : 'srgb';
+  if (typeof matchMedia === 'function') {
+    root.dataset.colorGamut = matchMedia('(color-gamut: p3)').matches ? 'p3' : 'srgb';
+  }
 })();

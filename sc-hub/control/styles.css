@@ -101,7 +101,7 @@ input[type="range"] {
 
 .display-access {
   display: grid;
-  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr) auto;
   gap: 10px;
   margin-bottom: 12px;
 }
@@ -165,6 +165,72 @@ input[type="range"] {
 .access-item button:disabled {
   opacity: 0.4;
   cursor: default;
+}
+
+.access-item.is-sdr {
+  grid-template-columns: auto minmax(0, 1fr);
+  min-width: 196px;
+}
+
+.sdr-control {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.access-item .sdr-switch {
+  position: relative;
+  width: 42px;
+  height: 24px;
+  min-height: 24px;
+  padding: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: #0a0d10;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.access-item .sdr-switch:hover {
+  border-color: var(--gold);
+  background: #101314;
+}
+
+.sdr-switch i {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #777469;
+  box-shadow: 0 1px 3px #000;
+  transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.access-item .sdr-switch[aria-checked="true"] {
+  border-color: rgba(244, 189, 53, 0.75);
+  background: rgba(244, 189, 53, 0.18);
+}
+
+.access-item .sdr-switch[aria-checked="true"] i {
+  transform: translateX(18px);
+  background: var(--gold);
+  box-shadow: 0 0 8px rgba(244, 189, 53, 0.85);
+}
+
+.access-item .sdr-switch:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.sdr-state {
+  min-width: 28px;
+  color: var(--muted);
+  font: 600 11px "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+}
+
+.sdr-state.is-on {
+  color: #ffdda0;
 }
 
 .control-statusbar {

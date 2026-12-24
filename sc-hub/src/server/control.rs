@@ -101,27 +101,42 @@ pub(super) async fn try_handle(
                 }
             };
             let (reply, result) = tokio::sync::oneshot::channel();
-            if let Err(error) = hub.send_control(ControlCommand::UpdateSettings { settings, reply })
-            {
+            finish_settings_update(
+                stream,
+                hub,
+                ControlCommand::UpdateSettings { settings, reply },
+                result,
+            )
+            .await?;
+        }
+        "/api/settings/sdr-wide-gamut" if method == "POST" => {
+            if !request.json_content {
                 send_json(
                     stream,
-                    "503 Service Unavailable",
-                    &json!({"ok": false, "error": error}),
+                    "415 Unsupported Media Type",
+                    &json!({"ok": false, "error": "需要 JSON 请求"}),
                 )
                 .await?;
                 return Ok(true);
             }
-            let response = match timeout(Duration::from_secs(3), result).await {
-                Ok(Ok(Ok(()))) => json!({"ok": true}),
-                Ok(Ok(Err(error))) => json!({"ok": false, "error": error}),
-                _ => json!({"ok": false, "error": "配置应用超时"}),
+            let input = request_json(request);
+            let Some(enabled) = input.get("enabled").and_then(Value::as_bool) else {
+                send_json(
+                    stream,
+                    "400 Bad Request",
+                    &json!({"ok": false, "error": "enabled 必须是布尔值"}),
+                )
+                .await?;
+                return Ok(true);
             };
-            let status = if response["ok"] == true {
-                "200 OK"
-            } else {
-                "400 Bad Request"
-            };
-            send_json(stream, status, &response).await?;
+            let (reply, result) = tokio::sync::oneshot::channel();
+            finish_settings_update(
+                stream,
+                hub,
+                ControlCommand::SetWideGamut { enabled, reply },
+                result,
+            )
+            .await?;
         }
         "/api/serial/ports" if method == "GET" => match serialport::available_ports() {
             Ok(ports) => {
@@ -222,4 +237,32 @@ pub(super) async fn try_handle(
         _ => return Ok(false),
     }
     Ok(true)
+}
+
+async fn finish_settings_update(
+    stream: &mut TcpStream,
+    hub: &UiHub,
+    command: ControlCommand,
+    result: tokio::sync::oneshot::Receiver<Result<(), String>>,
+) -> io::Result<()> {
+    if let Err(error) = hub.send_control(command) {
+        send_json(
+            stream,
+            "503 Service Unavailable",
+            &json!({"ok": false, "error": error}),
+        )
+        .await?;
+        return Ok(());
+    }
+    let response = match timeout(Duration::from_secs(3), result).await {
+        Ok(Ok(Ok(()))) => json!({"ok": true}),
+        Ok(Ok(Err(error))) => json!({"ok": false, "error": error}),
+        _ => json!({"ok": false, "error": "配置应用超时"}),
+    };
+    let status = if response["ok"] == true {
+        "200 OK"
+    } else {
+        "400 Bad Request"
+    };
+    send_json(stream, status, &response).await
 }

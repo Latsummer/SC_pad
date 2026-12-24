@@ -49,12 +49,12 @@ html[data-theme="drake"] {
     border: 1px solid #555547; border-radius: 3px;
     background: var(--panel); box-shadow: inset 0 0 18px #0008;
   }
-  .status-panel .module-head {
+  :is(.status-panel,.walk-dashboard) .module-head {
     margin: 0; padding: 0 var(--pad);
     background: linear-gradient(#32332c, #282923);
     border-block: 1px solid; border-color: #ffffff13 #000 #090a08;
   }
-  .status-panel .module-head h2 {
+  :is(.status-panel,.walk-dashboard) .module-head h2 {
     display: flex; align-items: center; gap: .75em;
     font-weight: 700; letter-spacing: .08em;
   }
@@ -63,7 +63,7 @@ html[data-theme="drake"] {
     --rim: clamp(6px, .75vw, 13px);
     background: var(--steel-panel);
   }
-  .shield-stage, .flight-grid {
+  .shield-stage, .flight-grid, .walk-dashboard :is(.contract-body,.contract-empty,.personnel-body) {
     position: relative;
     margin: var(--rim);
     border: 2px solid #080905;
@@ -73,7 +73,7 @@ html[data-theme="drake"] {
       0 -2px 1px #080906, 0 2px 1px #777463, 0 0 0 4px #24251f,
       0 0 0 5px #13140f, inset 0 4px 12px #000b;
   }
-  .shield-stage::after, .flight-grid::after {
+  .shield-stage::after, .flight-grid::after, .walk-dashboard :is(.contract-body,.contract-empty,.personnel-body)::after {
     content: "";
     position: absolute; inset: 0; pointer-events: none;
     border-radius: inherit;
@@ -103,6 +103,30 @@ html[data-theme="drake"] {
   .hull-meter { width: min(40cqw, 150px); }
   .shield-label small, .hull-core small, .flight-label, .fuel-label span { color: #d3ba8d; }
   .fuel-strip { margin: 0 clamp(18px, 2vw, 36px) clamp(16px, 2.5vh, 30px) 0; }
+  /* The two vertical gauges use the live fuel levels from the shared fuel strip. */
+  @media (min-width: 911px) {
+    .status-panel { --fuel-width: clamp(72px,6vw,100px); }
+    .shield-stage { margin-right: var(--fuel-width); }
+    .fuel-strip {
+      place-self: center end; width: var(--fuel-width); gap: 0;
+      grid-template-columns: 1fr 1fr; margin: clamp(33px,5vh,50px) 0 0;
+      padding: 0 4px; text-align: center;
+    }
+    .fuel-item { justify-items: center; gap: 7px; }
+    .fuel-label b { font-size: clamp(10px,.85vw,14px); }
+    .fuel-bar {
+      display: flex; align-items: flex-end; grid-row: 1;
+      width: clamp(12px,1vw,18px); height: clamp(80px,18vh,200px);
+      border: 2px solid #0c0b08; border-radius: 2px;
+      background: #493921; box-shadow: 0 1px #888065,0 -1px #090905;
+    }
+    .fuel-bar i {
+      width: 100%; height: var(--level); transition: height .32s ease;
+      background: linear-gradient(90deg,#de8d31,#ffd38b,#f7b452);
+      box-shadow: 0 0 6px #f09734aa;
+    }
+    .fuel-bar::after { background: repeating-linear-gradient(0deg,#171007 0 2px,transparent 2px 5%); }
+  }
   .flight-grid { padding: 0 clamp(8px, 1.1vw, 20px); gap: 0; }
   .flight-metric + .flight-metric { border-top: 1px solid #eeb05b30; }
   .flight-metric b {
@@ -613,5 +637,39 @@ html[data-theme="drake"] {
   }
   @media (max-width: 760px) {
     .status-footer::before, .control-grid .control-card::before { display: none; }
+  }
+}
+
+html[data-theme="drake"][data-view="walk"] {
+  .walk-dashboard .walk-card { --rim: clamp(6px,.65vw,10px); background: var(--steel-panel); }
+  .contract-objective-block {
+    background: linear-gradient(110deg,#ffae441f,#ffc36305);
+    border: 1px solid #c48e495e; border-left: 3px solid var(--cyan); border-radius: 2px;
+  }
+  .contract-progress-track {
+    height: 9px; border-radius: 1px; background: #493921;
+    mask: repeating-linear-gradient(90deg,black 0 calc(4% - 2px),transparent 0 4%);
+  }
+  .contract-progress-track i { background: var(--amber); box-shadow: none; }
+  .contract-time-block b,.wallet-value strong { color: var(--amber); text-shadow: 0 0 10px #fa9b2540; }
+  .location-tags span { border-radius: 2px; background: #392916; border-color: #90642e; }
+  .vital-ring { width: 100%; }
+  .vital-ring-dial {
+    width: 87%; height: 85%; border-radius: 2px; gap: 3px;
+    background: linear-gradient(110deg,#ffb86010,transparent);
+    box-shadow: inset 0 0 0 1px #99733d5c;
+    padding-right: 15%;
+  }
+  .vital-ring-dial::before {
+    inset: 9% 8% 9% auto; width: 12%; border-radius: 0;
+    background: linear-gradient(to top,var(--ring-color) var(--value),#564126 var(--value));
+    mask: repeating-linear-gradient(to top,black 0 calc(10% - 1px),transparent 0 10%);
+  }
+  .vital-ring-dial::after { display: none; }
+  .vital-ring-reading strong { font-size: clamp(16px,3.1vh,36px); }
+  .vital-ring-label { font-size: clamp(10px,1.4vh,14px); }
+  .environment-card:not(.is-hazard) .atmosphere-state,
+  .environment-card:not(.is-hazard) .atmosphere-icon {
+    background: #2d2416; border-radius: 2px; border-color: #79552e;
   }
 }
