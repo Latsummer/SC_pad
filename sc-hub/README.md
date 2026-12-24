@@ -47,6 +47,13 @@ cargo build --release --locked --manifest-path sc-hub/Cargo.toml
 
 产物位于 `sc-hub/target/release/sc-hub`，Windows 上为 `sc-hub\target\release\sc-hub.exe`。前端资源修改后必须重新编译二进制。正式 Windows 包建议在 Windows 机器或 Windows CI 上构建，macOS 默认产物不是 Windows EXE。
 
+原生窗口使用内嵌的 `icons/sc-hub.png`。构建 Windows 目标时，`build.rs` 还会把多尺寸的 `icons/sc-hub.ico` 写入 EXE，发布时无需另带图标文件。只有修改图标源文件后，才需要在 `sc-hub/` 下用 librsvg 和 ImageMagick 重新生成并一同提交这两个文件。
+
+```sh
+rsvg-convert icons/sc-hub.svg -o icons/sc-hub.png
+magick icons/sc-hub.png -define icon:auto-resize=256,128,64,48,32,24,16 icons/sc-hub.ico
+```
+
 程序不带参数时启动控制面、原生小窗口和已启用的服务，Windows 可直接双击 `sc-hub.exe`，不会弹出黑框。发布包只需要可执行文件；录制文件默认写入启动目录下的 `recordings/`，口令和服务配置保存在当前用户的 sc-hub 配置目录中。
 
 仓库提供 `.github/workflows/release-sc-hub.yml` 自动发布 Windows 包。可以在 GitHub 的 **Actions → Release sc-hub → Run workflow** 中输入版本 tag（例如 `sc-hub-v0.1.0`）运行，也可以推送同名 tag 触发：
