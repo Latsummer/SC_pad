@@ -72,7 +72,6 @@ pub(super) async fn try_serve(
         | "/theme-init.js"
         | "/ship-presentation.js"
         | "/rsi-reveal.js"
-        | "/aegis-sequences.js"
         | "/aegis-field.js"
         | "/aegis-reveal.js"
         | "/gatac-engrave.js"
@@ -92,7 +91,6 @@ pub(super) async fn try_serve(
                     "/ship-presentation.js" => include_bytes!("../../web/ship-presentation.js"),
                     "/quantum-flight.js" => include_bytes!("../../web/quantum-flight.js"),
                     "/rsi-reveal.js" => include_bytes!("../../web/rsi-reveal.js"),
-                    "/aegis-sequences.js" => include_bytes!("../../web/aegis-sequences.js"),
                     "/aegis-field.js" => include_bytes!("../../web/aegis-field.js"),
                     "/aegis-reveal.js" => include_bytes!("../../web/aegis-reveal.js"),
                     "/gatac-engrave.js" => include_bytes!("../../web/gatac-engrave.js"),

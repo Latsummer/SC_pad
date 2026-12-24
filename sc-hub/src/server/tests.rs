@@ -253,7 +253,6 @@ async fn control_and_display_surfaces_expose_separate_routes() {
     assert!(body.contains(r#"data-theme="gatac" data-view="ship""#));
     assert!(body.contains("速伦 Syulen"));
     for path in [
-        "/aegis-sequences.js",
         "/aegis-field.js",
         "/aegis-reveal.js",
         "/gatac-engrave.js",
@@ -273,6 +272,9 @@ async fn control_and_display_surfaces_expose_separate_routes() {
     ] {
         assert_eq!(request(display_addr, "GET", path, "").await.0, 200);
         assert_eq!(request(control_addr, "GET", path, "").await.0, 404);
+    }
+    for path in ["/aegis-sequences.js", "/archive/intros/aegis-intercept.js"] {
+        assert_eq!(request(display_addr, "GET", path, "").await.0, 404);
     }
     let (status, _) = request(display_addr, "POST", "/api/source/forget", "{}").await;
     assert_eq!(status, 404);

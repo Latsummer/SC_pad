@@ -1,14 +1,4 @@
 import { drawField } from './aegis-field.js';
-import { intercept } from './aegis-sequences.js';
-
-const variants = { field: drawField, intercept };
-const names = Object.keys(variants);
-
-function selectVariant() {
-  const preview = new URLSearchParams(location.search).get('aegisIntro');
-  if (Object.hasOwn(variants, preview)) return preview;
-  return names[Math.floor(Math.random() * names.length)];
-}
 
 const INTRO_MS = 8000;
 const LOGO_AT_MS = INTRO_MS - 2000;
@@ -33,7 +23,6 @@ function animate(node, frames, delay, duration, easing = 'ease-in-out') {
 }
 
 function film(stage, clock) {
-  const draw = variants[stage.dataset.intro];
   const canvas = stage.querySelector('canvas');
   const ctx = canvas.getContext('2d');
   const mark = stage.querySelector('.assembly');
@@ -55,7 +44,7 @@ function film(stage, clock) {
       }
       ctx.setTransform(ratio,0,0,ratio,0,0);
       ctx.clearRect(0,0,w,h);
-      draw(ctx, t, w, h, mark.getBoundingClientRect().width);
+      drawField(ctx, t, w, h, mark.getBoundingClientRect().width);
     }
     if (t < 5.22) frame = requestAnimationFrame(paint);
   }
@@ -66,7 +55,6 @@ export function play(parts) {
   cancel();
   overlay = document.createElement('div');
   overlay.className = 'aegis-boot';
-  overlay.dataset.intro = selectVariant();
   overlay.setAttribute('aria-hidden', 'true');
   overlay.innerHTML = `
     <div class="scene"><canvas></canvas></div>

@@ -23,7 +23,7 @@ cargo run --locked --manifest-path sc-hub/Cargo.toml
 
 选择控制面「游戏遥测」中的「使用模拟源」即可连接官方 SDK 模拟遥测，无需启动参数。「交互 Demo」则是浏览器本地交互演示，切换会断开遥测并停止录制或回放，每台设备独立模拟，不向游戏发送指令。单个展示页仍可用 `?demo=1` 独立预览，不受控制面切换影响。
 
-Aegis 预览页 `/?demo=1&theme=aegis&boot=1` 每次播放时随机选择一套开机动画。追加 `&aegisIntro=field`（磁力护盾）或 `&aegisIntro=intercept`（战术拦截）可固定预览。
+Aegis 预览页 `/?demo=1&theme=aegis&boot=1` 播放磁力护盾开机动画。战术拦截已存入[动画备选稿](archive/README.md)。
 
 Gatac 预览页 `/?demo=1&theme=gatac&boot=1` 播放悬浮三角重力仪开机动画。
 
