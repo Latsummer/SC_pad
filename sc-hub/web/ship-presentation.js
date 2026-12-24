@@ -1,11 +1,17 @@
 import * as rsiReveal from './rsi-reveal.js';
 import * as originReveal from './origin-reveal.js';
 import * as drakeReveal from './drake-reveal.js';
+import * as aegisReveal from './aegis-reveal.js';
 
 const themes = {
   'rsi-mk2': {
     name: 'RSI', manufacturer: 'ROBERTS SPACE INDUSTRIES', demoShip: '宙斯 Mk II ES',
     shield: [0.37, 0.65, 1], shieldBrightness: 1.24, hullSegments: 20, reveal: rsiReveal,
+  },
+  aegis: {
+    name: 'Aegis', manufacturer: 'AEGIS DYNAMICS', demoShip: '短剑 Gladius',
+    shield: [0.33, 1, 0.57], shieldBrightness: 1.18, shieldText: '#afffca',
+    shieldCaption: '#78cfa0', hullSegments: 16, barScale: .65, reveal: aegisReveal,
   },
   drake: {
     name: 'Drake', manufacturer: 'DRAKE INTERPLANETARY', demoShip: '黑弯刀',
@@ -59,7 +65,7 @@ const previewTheme = displayOptions.get('theme');
 const themeTrigger = document.querySelector('.brand-mark');
 const themePicker = document.querySelector('#theme-picker');
 const demo = displayOptions.get('demo') === '1';
-const themeIds = Object.keys(themes);
+const themeIds = Object.keys(themes).filter(id => id !== 'aegis'); // Preview only
 let shipClass = '';
 let usePreview = true;
 let fallbackTheme = shipTheme.initialFallback ? shipTheme.initial : null;

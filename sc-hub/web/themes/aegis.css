@@ -1,0 +1,132 @@
+.brand-mark .aegis-mark { display: none; }
+html[data-theme="aegis"] {
+  .brand-mark img { display: none; }
+  .brand-mark .aegis-mark { display: block; width: auto; height: clamp(52px,8vh,78px); margin: auto; filter: brightness(0) invert(1); }
+  #theme-picker { background: #0a1611; border-radius: 3px; }
+}
+html[data-theme="aegis"][data-view="ship"] {
+  --bg: #040907;
+  --panel: #08110e;
+  --text: #e0ede6;
+  --text-soft: #afc8bb;
+  --muted: #8ba698;
+  --dim: #43594f;
+  --line: #273e34;
+  --line-strong: #476953;
+  --green: #82ffab;
+  --cyan: var(--green);
+  --quantum: var(--green);
+  --amber: #ffbd52;
+  --red: #ff5359;
+  --num: var(--mono);
+  --cut: polygon(0 0,calc(100% - 13px) 0,100% 13px,100% 100%,13px 100%,0 calc(100% - 13px));
+  .eyebrow, .module-head h2::before, .view-switch button.is-active { color: var(--green); }
+  .view-switch button.is-active::after { background: var(--green); box-shadow: 0 0 10px #59ff9880; }
+  .status-panel { border-radius: 2px; }
+  .module-head h2::before { content: '▰'; margin-right: 8px; font-size: .75em; }
+  .module-head { border-bottom: 1px solid var(--line); }
+  .shield-stage, .quantum-control.is-off {
+    background:
+      linear-gradient(#74ffab09 1px,transparent 1px) center / 30px 30px,
+      linear-gradient(90deg,#74ffab09 1px,transparent 1px) center / 30px 30px,
+      radial-gradient(ellipse,#102d20,#06100c 73%);
+  }
+  .shield-visual::before {
+    background: repeating-conic-gradient(#93ffb7 0 .48deg,transparent .48deg 15deg),
+      repeating-conic-gradient(#75d49c99 0 .24deg,transparent .24deg 3deg);
+    mask: radial-gradient(closest-side, transparent 93%, black 94% 98%, transparent 99%);
+  }
+  .shield-visual::before {
+    mask: radial-gradient(closest-side, transparent 93%, black 94% 98%, transparent 99%),
+      repeating-conic-gradient(transparent 0 13deg, black 14deg 76deg, transparent 77deg 90deg);
+    mask-composite: intersect;
+  }
+  .shield-visual::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(transparent 0 3px,#0002 3px 4px),
+      repeating-radial-gradient(circle,transparent 0 13cqh,#7effa820 13cqh calc(13cqh + 1px));
+    mask: radial-gradient(circle, transparent 20%,black 45%,transparent 82%);
+  }
+  #shield-canvas { filter: drop-shadow(0 0 8px #48ff8f32); }
+  .flight-metric + .flight-metric { border-top: 1px solid #253d30; }
+  .flight-metric b { color: #aaffc3; text-shadow: 0 0 10px #65ff9544; }
+  .quantum-control { border-radius: 0; clip-path: var(--cut); border-color: #42674e; }
+  .quantum-control .orbit-art { color: var(--green); filter: hue-rotate(-78deg); }
+  .orbit-art g { color: #9ec3ff; }
+  .quantum-idle-label::after {
+    content: 'QD   /   MASTER DRIVE'; display: block; margin-top: 8px;
+    font: 11px var(--mono); letter-spacing: .14em; color: var(--green);
+  }
+  .control-grid, .controls-content { gap: clamp(6px,1.2vh,13px); }
+  .control-grid .control-card, .power-primary .power-toggle {
+    clip-path: var(--cut); border: 1px solid #34483e; border-radius: 0;
+    background: linear-gradient(155deg,#202e28,#0d1713 75%);
+    box-shadow: inset 0 1px #ffffff19,inset 0 -3px #020805;
+    color: #c4d6cc;
+  }
+  .control-grid .control-card::before, .power-toggle::before {
+    background: linear-gradient(115deg,#37ed781f,transparent 85%),
+      radial-gradient(ellipse at 0 0,#63ff9742,transparent 60%);
+  }
+  .control-grid .control-card.is-active, .power-primary .power-toggle.is-on {
+    color: #a0ffba; border-color: #65c887;
+    text-shadow: 0 0 9px #55ff9180;
+    box-shadow: inset 0 0 18px #58ff8310,inset 0 -3px #051708;
+  }
+  .control-grid .control-card::after, .power-toggle::after {
+    inset: 10% auto auto var(--pad); width: 33px; height: 4px; border-radius: 0;
+    background: #07100b; box-shadow: 0 1px #ffffff1a;
+    mask: repeating-linear-gradient(110deg,black 0 8px,transparent 8px 11px);
+  }
+  @media (max-height: 700px), (max-width: 910px) {
+    .control-grid .control-card::after { inset: 6px auto auto var(--pad); height: 3px; }
+    .control-grid .control-card-main, button.control-card { gap: 3px; padding-top: 7px; }
+  }
+  .control-grid .control-card.is-active::after, .power-toggle.is-on::after {
+    background: var(--green); box-shadow: none;
+  }
+  .control-grid .control-card .control-accessory { background: #04090755; color: var(--text-soft); }
+  .control-grid .control-accessory:is(.is-locked,.is-on) {
+    color: var(--green); box-shadow: inset 0 -3px var(--green);
+  }
+  .control-grid .control-card:active, .power-primary .power-toggle:active {
+    transform: translateY(2px) scale(.98); filter: brightness(1.32); transition: transform .06s;
+  }
+  .control-grid .control-icon, .power-toggle.is-on svg { color: inherit; filter: none; }
+  .power-toggle::after { left: 50%; transform: translateX(-50%); }
+  .power-secondary .power-mini { font-size: clamp(10px,.85vw,14px); }
+  .power-mini::before { width: 9px; height: 5px; border-radius: 0; }
+  .annunciator-grid { gap: 4px; padding-block: 10px; }
+  .annunciator-grid .annunciator {
+    --lamp: #85ffac;
+    height: 100%; border-radius: 2px; font-weight: 650; letter-spacing: .08em;
+    color: var(--lamp); border: 1px solid color-mix(in srgb,var(--lamp) 45%,#07100b);
+    background: radial-gradient(ellipse,color-mix(in srgb,var(--lamp) 16%,#050b08),#050b08);
+    box-shadow: inset 0 1px 4px #000; text-shadow: 0 0 8px currentColor;
+  }
+  .annunciator-grid .annunciator::before, .annunciator-grid .annunciator::after { display: none; }
+  .annunciator-grid .annunciator.minor { --lamp: var(--amber); }
+  .annunciator-grid .annunciator.major { --lamp: var(--red); }
+  .annunciator-grid .annunciator.off { --lamp: #769081; text-shadow: none; background: #09110e; opacity: .72; }
+  .annunciator-grid .annunciator.flashing { opacity: calc(.48 + var(--signal,1) * .52); }
+}
+
+/* Each moving piece samples the same 192 × 192 source as the header. */
+.aegis-boot {
+  position: fixed; inset: 0; z-index: 1000; overflow: hidden;
+  display: grid; place-items: center;
+  background: radial-gradient(ellipse at center,#0c211a,#030a08 50%,#010403);
+  .assembly { position: relative; width: min(49vmin, 420px); aspect-ratio: 1; }
+  .tracks, .piece, .bloom { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .tracks { overflow: visible; fill: none; stroke: #6fffb2; stroke-width: .32; }
+  .tracks .trace { stroke-width: .85; stroke: #ceffe1; filter: drop-shadow(0 0 2px #43ff95); }
+  .piece {
+    mask: url('../assets/sc-logo-aegis.svg') center / contain no-repeat;
+    background: linear-gradient(#f5fff9 19%,#adffd2 54%,#eefff5 64%);
+  }
+  .port { clip-path: polygon(0 0,49.38% 0,49.38% 39%,47% 39%,47% 57%,0 57%); }
+  .starboard { clip-path: polygon(49.36% 0,100% 0,100% 57%,52% 57%,52% 39%,49.36% 39%); }
+  .axis { clip-path: inset(39% 48% 43% 47%); background: #e4ffed; }
+  .signature { background: #ff5652; }
+  .bloom { background: radial-gradient(ellipse 50% 19% at 49.4% 39%,#98ffc75e,transparent); }
+}

@@ -29,6 +29,7 @@ fn random_fallback_theme() -> &'static str {
 // The boolean reports whether the theme came from the random unknown-ship fallback.
 pub(super) fn initial_theme(query: &str, state: &Value) -> (&'static str, bool) {
     match query_value(query, "theme").as_deref() {
+        Some("aegis") => return ("aegis", false),
         Some("origin") => return ("origin", false),
         Some("drake") => return ("drake", false),
         Some("rsi-mk2") => return ("rsi-mk2", false),
@@ -80,6 +81,7 @@ pub(super) async fn serve_index(
     let mut html = String::from(RSI_INDEX_HTML);
     if theme != "rsi-mk2" {
         let (brand, ship) = match theme {
+            "aegis" => ("Aegis", "短剑 Gladius"),
             "drake" => ("Drake", "黑弯刀"),
             _ => ("Origin", "600i"),
         };

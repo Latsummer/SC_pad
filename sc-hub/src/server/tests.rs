@@ -198,7 +198,13 @@ async fn control_and_display_surfaces_expose_separate_routes() {
     assert_eq!(initial_theme("demo=1", &json!({})), ("rsi-mk2", false));
     let (_, body) = request(display_addr, "GET", "/?theme=drake&demo=1", "").await;
     assert!(body.contains(r#"data-theme="drake" data-view="ship""#));
+    let (_, body) = request(display_addr, "GET", "/?theme=aegis&demo=1", "").await;
+    assert!(body.contains(r#"data-theme="aegis" data-view="ship""#));
+    assert!(body.contains("短剑 Gladius"));
     for path in [
+        "/aegis-reveal.js",
+        "/themes/aegis.css",
+        "/assets/sc-logo-aegis.svg",
         "/drake-reveal.js",
         "/drake-reveal.css",
         "/themes/drake.css",
