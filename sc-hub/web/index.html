@@ -58,7 +58,7 @@
     <header class="topbar">
       <div class="brand">
         <button class="brand-mark" type="button" aria-label="切换飞船主题" aria-expanded="false" aria-controls="theme-picker">
-          <img class="gatac-mark" src="./assets/sc-logo-gatac.svg" alt="Gatac Manufacture" />
+          <img class="gatac-mark" src="./assets/sc-logo-gatac.svg#compact" alt="Gatac Manufacture" />
           <img class="aegis-mark" src="./assets/sc-logo-aegis.svg" alt="Aegis Dynamics" />
           <img class="drake-mark" src="./assets/drake-mark.svg" alt="Drake Interplanetary" />
           <img class="origin-mark" src="./assets/origin-logo.svg" alt="Origin Jumpworks" />
@@ -69,7 +69,7 @@
           <button type="button" data-ship-theme="origin"><img src="./assets/origin-logo.svg" alt="">Origin</button>
           <button type="button" data-ship-theme="drake"><img src="./assets/drake-mark.svg" alt="">Drake</button>
           <button type="button" data-ship-theme="aegis"><img src="./assets/sc-logo-aegis.svg" alt="">Aegis</button>
-          <button type="button" data-ship-theme="gatac"><img src="./assets/sc-logo-gatac.svg" alt="">Gatac</button>
+          <button type="button" data-ship-theme="gatac"><img src="./assets/sc-logo-gatac.svg#compact" alt="">Gatac</button>
         </div>
         <div class="brand-copy">
           <span class="eyebrow" id="console-eyebrow">ROBERTS SPACE INDUSTRIES</span>
@@ -116,6 +116,22 @@
               <div class="shield-stage">
                 <div class="shield-visual">
                   <div class="shield-arcs">
+                    <svg class="gatac-projection" aria-hidden="true" viewBox="-320 -270 640 540" fill="none" stroke="currentColor">
+                      <defs>
+                        <g id="gatac-bearing">
+                          <path opacity=".45" d="M-86 -195H86L195 -86V86L86 195H-86L-195 86V-86Z" stroke-dasharray="2 6"/>
+                          <path d="M82 -205 99 -205 205 -99 205 -82 M-82 205H-99L-205 99V82"/>
+                          <path stroke-width="3" d="M123 -189 139 -173 M173 -139 189 -123 M-123 189 -139 173 M-173 139 -189 123"/>
+                          <path fill="currentColor" d="M151 -157 157 -151 151 -145 145 -151Z M-151 157 -157 151 -151 145 -145 151Z"/>
+                        </g>
+                      </defs>
+                      <g opacity=".58">
+                        <use href="#gatac-bearing"/>
+                        <use href="#gatac-bearing" transform="rotate(90)"/>
+                        <circle r="134" stroke-dasharray="1 6"/>
+                        <path opacity=".45" d="M-123 -91H123L0 122Z M-112 -85H112L0 111Z M-137 -47H137 M0 -149V-122 M-130 -12H130"/>
+                      </g>
+                    </svg>
                     <canvas id="shield-canvas" aria-label="四象限护盾"></canvas>
                   </div>
                   <div class="shield-label front"><small>前方</small><b id="front">100%</b></div>
@@ -268,6 +284,7 @@
           <div class="control-grid" id="control-grid">
             <button class="control-card" data-control="gear" data-control-action="gear" type="button">
               <span class="control-icon" aria-hidden="true">
+                <svg class="gatac-glyph" viewBox="0 0 24 24"><path d="M10 3 6 10l6 4 6-4-4-7 M6 14l6 4 6-4 M4 21h16"/></svg>
                 <svg viewBox="0 0 24 24"><path d="M12 3v11"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>
               </span>
               <span class="control-copy"><b>起落架</b></span>
@@ -276,6 +293,7 @@
             <div class="control-card" data-control="doors">
               <button class="control-card-main" data-control-action="doors" type="button">
                 <span class="control-icon" aria-hidden="true">
+                  <svg class="gatac-glyph" viewBox="0 0 24 24"><path d="M10 3 3 8v8l7 5 M14 3l7 5v8l-7 5 M9 9l-3 3 3 3 M15 9l3 3-3 3"/></svg>
                   <svg aria-hidden="true"><use href="./assets/shared-icons.svg#door" fill="currentColor" stroke="none"/></svg>
                 </span>
                 <span class="control-copy"><b>舱门</b></span>
@@ -289,6 +307,7 @@
             <div class="control-card" data-control="coupled">
               <button class="control-card-main" data-control-action="coupled" type="button">
                 <span class="control-icon" aria-hidden="true">
+                  <svg class="gatac-glyph" viewBox="0 0 24 24"><path d="M8 5 2 12l6 7 M12 5 6 12 M16 5l6 7-6 7 M12 19l6-7 M10 12h4"/></svg>
                   <svg viewBox="0 0 24 24"><path d="M5 8h14"></path><path d="m15 4 4 4-4 4"></path><path d="M19 16H5"></path><path d="m9 12-4 4 4 4"></path></svg>
                 </span>
                 <span class="control-copy"><b>耦合</b></span>
@@ -300,6 +319,7 @@
 
             <button class="control-card" data-control="extraction" data-control-action="extraction" type="button">
               <span class="control-icon" aria-hidden="true">
+                <svg class="gatac-glyph" viewBox="0 0 24 24"><path d="M4 3l7 4-4 7-4-7 M10 12l10 6 M12 9l6 4 M9 16l6 4 M20 15l2 4-5 3"/></svg>
                 <svg aria-hidden="true"><use href="./assets/shared-icons.svg#mininglaser" fill="currentColor" stroke="none"/></svg>
               </span>
               <span class="control-copy"><b>采矿 / 打捞</b></span>
@@ -308,6 +328,7 @@
             <div class="control-card" data-control="lights">
               <button class="control-card-main" data-control-action="lights" type="button">
                 <span class="control-icon" aria-hidden="true">
+                  <svg class="gatac-glyph" viewBox="0 0 24 24"><path d="M12 2 6 9l6 4 6-4-6-7 M5 13l7 4 7-4 M9 20l3 2 3-2"/></svg>
                   <svg viewBox="0 0 24 24"><path d="M4 7h10"></path><path d="M4 12h16"></path><path d="M4 17h12"></path></svg>
                 </span>
                 <span class="control-copy"><b>灯光</b></span>
@@ -319,6 +340,7 @@
 
             <button class="control-card" data-control="missile" data-control-action="missile" type="button">
               <span class="control-icon" aria-hidden="true">
+                <svg class="gatac-glyph" viewBox="0 0 24 24"><path d="M5 16 12 3l7 13 M8 18l4-7 4 7 M5 21l7-4 7 4"/></svg>
                 <svg aria-hidden="true"><use href="./assets/shared-icons.svg#missile" fill="currentColor" stroke="none"/></svg>
               </span>
               <span class="control-copy"><b>导弹模式</b></span>
@@ -326,6 +348,7 @@
 
             <button class="control-card" data-control="scan" data-control-action="scan" type="button">
               <span class="control-icon" aria-hidden="true">
+                <svg class="gatac-glyph" viewBox="0 0 24 24"><path d="M8 3 3 8v8l5 5 M16 3l5 5v8l-5 5 M10 7l-4 5 4 5 M14 7l4 5-4 5 M12 11v2"/></svg>
                 <svg aria-hidden="true"><use href="./assets/shared-icons.svg#scanner" fill="currentColor" stroke="none"/></svg>
               </span>
               <span class="control-copy"><b>扫描模式</b></span>
@@ -333,6 +356,7 @@
 
             <button class="control-card is-command" data-control="atc" data-control-action="atc" type="button">
               <span class="control-icon" aria-hidden="true">
+                <svg class="gatac-glyph" viewBox="0 0 24 24"><path d="M2 11l10-8 10 8 M5 12l7-5 7 5 M5 15v5h4 M19 15v5h-4 M12 12v8"/></svg>
                 <svg viewBox="0 0 24 24"><path d="m4 11 8-7 8 7"></path><path d="M6 10v10h12V10"></path><path d="M10 20v-5h4v5"></path></svg>
               </span>
               <span class="control-copy"><b>请求机库</b></span>

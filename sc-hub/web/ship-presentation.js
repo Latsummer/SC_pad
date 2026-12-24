@@ -16,7 +16,8 @@ const themes = {
   },
   gatac: {
     name: 'Gatac', manufacturer: 'GATAC MANUFACTURE', demoShip: '速伦 Syulen',
-    shield: [0.68, 0.54, 1], shieldBrightness: 1.14, shieldText: '#f3edff',
+    shieldThickness: .60, hullOffset: -.56, hullScale: .78, hullWeight: 400,
+    shield: [0.65, 0.54, 1], shieldBrightness: 1.26, shieldText: '#f3edff',
     shieldCaption: '#b6a3d8', hullSegments: 12, barScale: .56, reveal: gatacReveal,
   },
   drake: {
