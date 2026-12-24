@@ -178,9 +178,30 @@ async fn control_and_display_surfaces_expose_separate_routes() {
     let (_, body) = request(display_addr, "GET", "/", "").await;
     assert!(body.contains(r#"data-theme="origin""#));
     assert!(!body.contains(r#"name="sc-theme-fallback""#));
+    hub.publish_snapshot(
+        json!({"vehicle":{"class_name":"AEGS_Gladius"}}),
+        json!({}),
+        json!({}),
+    )
+    .await;
+    let (_, body) = request(display_addr, "GET", "/", "").await;
+    assert!(body.contains(r#"data-theme="aegis""#));
+    assert!(body.contains("Aegis 飞船控制台"));
+    assert!(!body.contains(r#"name="sc-theme-fallback""#));
     let (_, body) = request(display_addr, "GET", "/?theme=rsi-mk2", "").await;
     assert!(body.contains(r#"data-theme="rsi-mk2""#));
     assert!(!body.contains(r#"name="sc-theme-fallback""#));
+    for vehicle in [
+        json!({"class_name":"AEGS_Gladius"}),
+        json!({"manufacturer":"AEGIS DYNAMICS"}),
+        json!({"manufacturer":"Aegis Dynamics"}),
+        json!({"manufacturer":"圣盾动力"}),
+    ] {
+        assert_eq!(
+            initial_theme("", &json!({"vehicle":vehicle})),
+            ("aegis", false)
+        );
+    }
     for vehicle in [
         json!({"class_name":"DRAK_Cutlass_Black"}),
         json!({"manufacturer":"Drake Interplanetary"}),
@@ -199,6 +220,7 @@ async fn control_and_display_surfaces_expose_separate_routes() {
         assert!(DISPLAY_THEMES.contains(&theme));
         assert!(fallback);
     }
+    assert!(DISPLAY_THEMES.contains(&"aegis"));
     assert_eq!(initial_theme("demo=1", &json!({})), ("rsi-mk2", false));
     let (_, body) = request(display_addr, "GET", "/?theme=drake&demo=1", "").await;
     assert!(body.contains(r#"data-theme="drake" data-view="ship""#));

@@ -65,7 +65,7 @@ const previewTheme = displayOptions.get('theme');
 const themeTrigger = document.querySelector('.brand-mark');
 const themePicker = document.querySelector('#theme-picker');
 const demo = displayOptions.get('demo') === '1';
-const themeIds = Object.keys(themes).filter(id => id !== 'aegis'); // Preview only
+const themeIds = Object.keys(themes);
 let shipClass = '';
 let usePreview = true;
 let fallbackTheme = shipTheme.initialFallback ? shipTheme.initial : null;
@@ -84,6 +84,8 @@ function matchedTheme(vehicle) {
   if (demo || (usePreview && Object.hasOwn(themes, previewTheme))) return shipTheme.initial;
   const manufacturer = vehicle?.manufacturer?.trim();
   const className = vehicle?.class_name;
+  if (/^(?:aegis(?:$|[ _-]|dynamics)|圣盾)/i.test(manufacturer) ||
+      /^(?:aegs|aegis)_/i.test(className)) return 'aegis';
   if (/^(?:drak(?:e)?(?:$|[ _-]|interplanetary)|德雷克)/i.test(manufacturer) ||
       /^drake?_/i.test(className)) return 'drake';
   if (/^(?:orig(?:in)?(?:$|[ _-]|jumpworks)|起源)/i.test(manufacturer) ||
