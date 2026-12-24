@@ -126,6 +126,13 @@ function film(stage, clock) {
     SCENE_MS,
     'linear',
   );
+  // Keep the mark aligned with the frames until they fade, then lower its visual centre.
+  animate(
+    assembly,
+    [{ transform: 'translateY(0)' }, { transform: 'translateY(5%)' }],
+    SCENE_MS - 400,
+    900,
+  );
   if (!ctx) return;
 
   const drawEngraving = createEngraving();
@@ -185,7 +192,6 @@ export function play(parts) {
         </svg>
         <img class="logo-final" src="./assets/sc-logo-gatac.svg" alt="Gatac Manufacture" draggable="false" />
       </div>
-      <div class="caption">GATAC MANUFACTURE</div>
     </div>`;
   document.body.append(overlay);
 
@@ -250,16 +256,6 @@ export function play(parts) {
     5900,
     2100,
     'ease-in-out',
-  );
-  animate(
-    overlay.querySelector('.caption'),
-    [
-      { opacity: 0, clipPath: 'inset(0 100% 0 0)', transform: 'translate3d(-50%,6px,0)' },
-      { opacity: 1, clipPath: 'inset(0 0 0 0)', transform: 'translate3d(-50%,0,0)' },
-    ],
-    5740,
-    720,
-    'cubic-bezier(.22,.61,.36,1)',
   );
 
   const arrival = [

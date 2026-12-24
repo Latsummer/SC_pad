@@ -727,15 +727,3 @@ html[data-theme="gatac"]:is([data-view="ship"], [data-view="walk"]) {
   object-fit: contain;
   opacity: 0;
 }
-.gatac-boot .caption {
-  position: absolute;
-  left: 50%;
-  bottom: 1%;
-  transform: translateX(-50%);
-  color: #bda9df;
-  font: 500 clamp(8px, 0.88vw, 11px) / 1 var(--mono, monospace);
-  letter-spacing: 0.34em;
-  text-indent: 0.34em;
-  white-space: nowrap;
-  text-shadow: 0 0 12px #a97aff55;
-}
