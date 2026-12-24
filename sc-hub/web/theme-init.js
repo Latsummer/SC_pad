@@ -4,7 +4,7 @@ const shipTheme = (() => {
   const params = new URLSearchParams(location.search);
   const preview = params.get('theme');
   const demo = params.get('demo') === '1';
-  const valid = value => value === 'aegis' || value === 'drake' || value === 'origin' || value === 'rsi-mk2';
+  const valid = value => value === 'aegis' || value === 'drake' || value === 'gatac' || value === 'origin' || value === 'rsi-mk2';
   const key = 'ship-theme-v2-' + (demo ? 'demo' : 'live') + '-' + (preview || 'auto');
   const root = document.documentElement;
   const initial = valid(preview) ? preview : root.dataset.theme;

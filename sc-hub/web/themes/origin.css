@@ -1,5 +1,8 @@
 /* Origin Jumpworks · pearl glass over a continuous silk backdrop. */
 .origin-silk, .origin-mark, .origin-lens { display: none; }
+#theme-picker [data-ship-theme="origin"] img {
+  filter: brightness(0) invert(1);
+}
 html[data-theme="origin"] {
   --line: #e3f5ff26;
   --text: #f7fcff;

@@ -354,7 +354,7 @@ function sampleSegmentLayout(angle, ratio) {
   const span = SHIELD_MAX_SPAN * strength;
   if (span < 1) return null;
 
-  const thickness = 1 - (1 - strength) ** 2;
+  const thickness = (1 - (1 - strength) ** 2) * (presentation.current().shieldThickness ?? 1);
   const centerRadius = (SHIELD_OUTER_RADIUS + SHIELD_INNER_RADIUS) / 2;
   const halfWidth = (SHIELD_OUTER_RADIUS - SHIELD_INNER_RADIUS) / 2 * thickness;
   const halfDepth = SHIELD_DEPTH / 2 * thickness;
@@ -869,6 +869,8 @@ function updateSceneHealthLabels(ratios, pulses = {}) {
   const hullRatio = clamp(ratios.hull, 0, 1);
   const hullPulse = pulses.hull;
   const theme = presentation.current();
+  hullHealthLabel.group.position.y = theme.hullOffset ?? 0;
+  hullHealthLabel.group.scale.setScalar(theme.hullScale ?? 1);
   hullHealthLabel.barGroup.scale.y = theme.barScale ?? 1;
   const label = hullHealthLabel.value.userData;
   const font = `${theme.hullWeight ?? 600} 207px Arial, sans-serif`;

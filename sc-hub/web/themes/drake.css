@@ -1,4 +1,7 @@
-#theme-picker [data-ship-theme="drake"] img { object-fit: cover; }
+#theme-picker [data-ship-theme="drake"] img {
+  object-fit: cover;
+  filter: invert(72%) sepia(80%) saturate(880%) hue-rotate(332deg) brightness(1.05);
+}
 .drake-mark { display: none; }
 html[data-theme="drake"] {
   --bg: #10110f;

@@ -1,5 +1,8 @@
 // Only the plotter timeline is scaled. The dashboard takes another 1792 ms.
 const DRAFT_MS = 6208;
+// The solid mark takes over from the plotting guides at this point.
+const LOGO_FILL_START = 4780;
+const GUIDE_SETTLE_MS = 560;
 
 document.body.insertAdjacentHTML('beforeend', `
   <div class="manufacturer-reveal" id="manufacturer-reveal" aria-hidden="true" hidden>
@@ -61,6 +64,19 @@ function revealProgress(time, delay, duration, easing) {
   return easing((time - delay) / duration);
 }
 
+function guideMotionTime(time) {
+  const steadyUntil = LOGO_FILL_START - GUIDE_SETTLE_MS;
+  if (time <= steadyUntil) return time;
+  const settle = Math.min(1, (time - steadyUntil) / GUIDE_SETTLE_MS);
+  // Start at the same speed and ease the phase to a stop at LOGO_FILL_START.
+  return steadyUntil + GUIDE_SETTLE_MS * (settle - settle ** 3 + (settle ** 4) / 2);
+}
+
+function guideMotionEnergy(time) {
+  const settleStart = LOGO_FILL_START - GUIDE_SETTLE_MS;
+  return Math.max(0, 1 - Math.max(0, (time - settleStart) / GUIDE_SETTLE_MS));
+}
+
 function buildDraftCanvas(overlay) {
   const canvas = overlay.querySelector('#draft-canvas');
   const width = Math.max(1, overlay.clientWidth || window.innerWidth);
@@ -84,60 +100,132 @@ function buildDraftCanvas(overlay) {
   const mapX = (x) => stageLeft + x * stageScale;
   const mapY = (y) => stageTop + (y - 42) * stageScale;
 
-  const straight = [];
-  const addStraight = (axis, position, isNotation, delay, duration) =>
-    straight.push({ axis, position, isNotation, delay, duration });
-  addStraight('h', top, false, 0, 460);
-  addStraight('h', bottom, false, 70, 460);
-  addStraight('v', left, false, 140, 500);
-  addStraight('v', right, false, 210, 500);
-  addStraight('h', mapY(127.9), false, 360, 560);
-  addStraight('v', mapX(96), false, 460, 620);
-  [50.84, 58, 68.7, 74.95, 86.75, 94.7, 109.91, 143].forEach((y, index) => {
-    addStraight('h', mapY(y), true, 140 + index * 90, 520);
-  });
-  [8, 27.61, 37.11, 66.44, 88, 109.5, 139.34, 149.83, 165.42, 184].forEach((x, index) => {
-    addStraight('v', mapX(x), true, 140 + (index + 8) * 90, 520);
-  });
-  straight.forEach((guide, index) => {
-    guide.exitStart = 6000 + index * 6;
-  });
-
-  const dashed = [];
-  [[60, 7], [94, 41], [117, 64], [143, 90], [176, 123]].forEach(([startX, endX], index) => {
-    dashed.push({
+  // Every guide is derived from RSI's own SVG path coordinates. The datum
+  // lines run through shared cap, waist, counter and baseline levels; the
+  // axes follow the centres of the actual strokes they help construct.
+  const guides = [];
+  const attachPulse = (guide, pathLength, pulse) => {
+    if (!pulse) return;
+    guide.pulseLength = Math.min(128, Math.max(34, pathLength * 0.22));
+    guide.pulseGap = Math.max(0, pathLength - guide.pulseLength);
+    guide.pulseDuration = pulse.duration;
+    guide.pulseOffset = pulse.offset;
+  };
+  const addGuide = (x1, y1, x2, y2, tone, delay, duration, pulse) => {
+    const guide = {
       kind: 'line',
-      x1: mapX(startX),
-      y1: mapY(45),
-      x2: mapX(endX),
-      y2: mapY(148),
-      isNotation: true,
-      delay: [260, 560, 860, 1160, 1460][index],
-      duration: 620,
-    });
-  });
-  const curved = [
-    { kind: 'circle', x: 49, y: 82, radius: 18 },
-    { kind: 'circle', x: 126, y: 91, radius: 24 },
-    { kind: 'arc', x: 49, y: 82, radius: 33, start: -165, end: -12 },
-    { kind: 'arc', x: 126, y: 94, radius: 40, start: -155, end: 110 },
-    { kind: 'arc', x: 96, y: 112, radius: 72, start: 190, end: 350 },
-    { kind: 'arc', x: 96, y: 116, radius: 88, start: 198, end: 342 },
-  ];
-  const curvedTiming = [[680, 360], [760, 660], [800, 780], [900, 980], [1000, 1240], [1060, 1420]];
-  curved.forEach((guide, index) => {
-    dashed.push({
-      ...guide,
-      cx: mapX(guide.x),
-      cy: mapY(guide.y),
-      radius: guide.radius * stageScale,
-      isNotation: false,
-      delay: curvedTiming[index][1],
-      duration: curvedTiming[index][0],
-    });
-  });
-  dashed.forEach((guide, index) => {
-    guide.exitStart = 6010 + index * 8;
+      x1: mapX(x1),
+      y1: mapY(y1),
+      x2: mapX(x2),
+      y2: mapY(y2),
+      tone,
+      delay,
+      duration,
+    };
+    const pathLength = Math.hypot(guide.x2 - guide.x1, guide.y2 - guide.y1);
+    attachPulse(guide, pathLength, pulse);
+    guides.push(guide);
+  };
+  const addCircle = (cx, cy, radius, start, direction, delay, duration, pulse) => {
+    const guide = {
+      kind: 'circle',
+      cx: mapX(cx),
+      cy: mapY(cy),
+      radius: radius * stageScale,
+      startAngle: start * Math.PI / 180,
+      direction,
+      tone: 'arc',
+      delay,
+      duration,
+    };
+    attachPulse(guide, Math.PI * 2 * guide.radius, pulse);
+    guides.push(guide);
+  };
+  const leftUnit = (left - stageLeft) / stageScale;
+  const rightUnit = (right - stageLeft) / stageScale;
+  const topUnit = 42 + (top - stageTop) / stageScale;
+  const bottomUnit = 42 + (bottom - stageTop) / stageScale;
+  const addDatum = (y, tone, delay, duration) =>
+    addGuide(leftUnit, y, rightUnit, y, tone, delay, duration);
+  addDatum(50.84, 'major', 0, 900);
+  addDatum(68.74, 'minor', 300, 820);
+  addDatum(86.75, 'minor', 520, 780);
+  addDatum(109.91, 'minor', 780, 840);
+  addDatum(127.86, 'major', 180, 960);
+
+  const xOnSlant = (topX, bottomX, y) =>
+    topX + (bottomX - topX) * (y - 50.84) / (127.84 - 50.84);
+  const addStrokeAxis = (topX, bottomX, delay, duration, pulse) => {
+    addGuide(
+      xOnSlant(topX, bottomX, topUnit),
+      topUnit,
+      xOnSlant(topX, bottomX, bottomUnit),
+      bottomUnit,
+      'axis',
+      delay,
+      duration,
+      pulse,
+    );
+  };
+  // R's left stem and I's upright, centred between each stroke's two edges.
+  addStrokeAxis(36.93, 17.31, 80, 950, { duration: 3300, offset: 0.06 });
+  addStrokeAxis(174.675, 154.885, 2760, 820, { duration: 3300, offset: 0.72 });
+  // Extend R's bowl axis to the left edge and S's axis to the right edge.
+  const rAxisEndY = Math.min(bottomUnit, (230.18 - leftUnit) / 2);
+  addGuide(
+    94.18, 68,
+    230.18 - 2 * rAxisEndY, rAxisEndY,
+    'axis', 480, 820, { duration: 3000, offset: 0.28 },
+  );
+  const sAxisEndY = Math.min(bottomUnit, 79.555 + (rightUnit - 100.68) / 1.506);
+  addGuide(
+    90.8, 73,
+    100.68 + 1.506 * (sAxisEndY - 79.555), sAxisEndY,
+    'axis', 1680, 980, { duration: 3200, offset: 0.48 },
+  );
+  // Extend straight SVG edges past their contact points with the rounded
+  // corners. Keep short tangents local and stop long ones at the rulers.
+  const addTangent = (x1, y1, x2, y2, before, after, delay) => {
+    const length = Math.hypot(x2 - x1, y2 - y1);
+    const dx = (x2 - x1) / length;
+    const dy = (y2 - y1) / length;
+    const from = Math.max(-before, ((dx > 0 ? leftUnit : rightUnit) - x1) / dx,
+      (topUnit - y1) / dy);
+    const to = Math.min(length + after, ((dx > 0 ? rightUnit : leftUnit) - x1) / dx,
+      (bottomUnit - y1) / dy);
+    if (from >= to) return;
+    addGuide(x1 + dx * from, y1 + dy * from, x1 + dx * to, y1 + dy * to,
+      'tangent', delay, 840);
+  };
+  // R: stem, counter, bowl and leg. All edges run top to bottom.
+  addTangent(27.61, 50.84, 8, 127.84, 36, 36, 120);
+  addTangent(41.7, 68.7, 37.11, 86.75, 42, 70, 320);
+  addTangent(87.22, 59.41, 82.31, 78.2, 42, 34, 540);
+  addTangent(62.48, 74.04, 37.11, 86.75, 32, 68, 720);
+  addTangent(74.89, 87.49, 60.59, 94.58, 30, 82, 940);
+  addTangent(43.9, 102.89, 48.39, 121.47, 28, 44, 1060);
+  addTangent(60.59, 94.58, 63.73, 107.83, 24, 54, 1220);
+  // S: sloping shoulders and the two parallel sides of the diagonal.
+  addTangent(92.28, 57.24, 88, 74.14, 40, 30, 1720);
+  addTangent(109.5, 74.95, 139.34, 94.68, 36, 88, 1920);
+  addTangent(91.86, 84.16, 121.91, 104.19, 30, 78, 2100);
+  addTangent(143.53, 50.82, 138.94, 68.7, 38, 34, 2280);
+  addTangent(143.2, 104.73, 138.92, 121.53, 32, 42, 2480);
+  addTangent(97.59, 109.95, 93, 127.9, 32, 38, 2640);
+  // I: flank the moving centre line.
+  addTangent(165.35, 50.84, 145.5, 127.86, 36, 36, 2820);
+  addTangent(184, 50.84, 164.27, 127.86, 36, 36, 2980);
+
+  // Large inscribed circles inside R's bowl, R's foot and S's four bends.
+  // Three carry the same travelling scan segment as the stroke axes.
+  addCircle(74.50, 62.30, 11.53, -90.0, 1, 140, 620, { duration: 2800, offset: 0.18 });
+  addCircle(58.10, 117.30, 10.42, 100.0, -1, 1100, 680);
+  addCircle(101.90, 61.30, 10.41, -90.0, -1, 2150, 660);
+  addCircle(97.90, 76.00, 10.13, -169.0, -1, 2300, 680, { duration: 2600, offset: 0.44 });
+  addCircle(129.00, 117.30, 10.54, 90.0, -1, 2880, 680, { duration: 2700, offset: 0.66 });
+  addCircle(133.10, 102.80, 10.16, 10.9, -1, 3040, 660);
+  guides.forEach((guide, index) => {
+    guide.exitStart = 6000 + index * 126 / (guides.length - 1);
   });
 
   const step = width < 1000 ? 10 : 12;
@@ -182,8 +270,7 @@ function buildDraftCanvas(overlay) {
     stageWidth,
     stageHeight,
     stageScale,
-    straight,
-    dashed,
+    guides,
     tickLines,
     tickLabels,
     ink: readPaths('.draft-ink path'),
@@ -213,14 +300,54 @@ function drawDraftFrame(scene, time) {
   ctx.lineCap = 'butt';
   ctx.lineJoin = 'miter';
 
+  const motionTime = guideMotionTime(time);
+  const motionEnergy = guideMotionEnergy(time);
   const enter = (guide) => revealProgress(time, guide.delay, guide.duration, revealEasing.standard);
   const leave = (guide) => revealProgress(time, guide.exitStart, 560, revealEasing.in);
-  const guideStyle = (isNotation) => {
-    ctx.strokeStyle = isNotation ? 'rgba(124, 168, 203, 0.31)' : 'rgba(139, 184, 219, 0.62)';
-    ctx.lineWidth = isNotation ? 1 : 1.15;
+  const guideStyle = (tone) => {
+    if (tone === 'axis') {
+      ctx.strokeStyle = 'rgba(143, 199, 235, 0.58)';
+      ctx.lineWidth = 1.15;
+    } else if (tone === 'tangent') {
+      ctx.strokeStyle = 'rgba(135, 194, 231, 0.36)';
+      ctx.lineWidth = 1;
+    } else if (tone === 'arc') {
+      ctx.strokeStyle = 'rgba(141, 213, 250, 0.42)';
+      ctx.lineWidth = 1.05;
+    } else if (tone === 'major') {
+      ctx.strokeStyle = 'rgba(139, 184, 219, 0.58)';
+      ctx.lineWidth = 1.15;
+    } else {
+      ctx.strokeStyle = 'rgba(124, 168, 203, 0.28)';
+      ctx.lineWidth = 1;
+    }
+  };
+  const strokePulse = (guide, drawn) => {
+    if (!guide.pulseDuration || motionEnergy <= 0 || drawn <= 0.03) return;
+    const appear = revealProgress(
+      time,
+      guide.delay + guide.duration * 0.6,
+      guide.duration * 0.4,
+      revealEasing.standard,
+    );
+    const energy = motionEnergy * appear;
+    if (energy <= 0.01) return;
+    const phase = ((motionTime / guide.pulseDuration + guide.pulseOffset) % 1 + 1) % 1;
+    ctx.setLineDash([guide.pulseLength, guide.pulseGap]);
+    ctx.lineDashOffset = -phase * (guide.pulseLength + guide.pulseGap);
+    ctx.strokeStyle = 'rgba(112, 190, 242, 0.18)';
+    ctx.lineWidth = 3.4;
+    ctx.globalAlpha = energy;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(205, 236, 255, 0.86)';
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
   };
 
-  for (const guide of scene.straight) {
+  for (const guide of scene.guides) {
     const drawn = enter(guide);
     if (drawn <= 0) continue;
     let start = 0;
@@ -230,54 +357,41 @@ function drawDraftFrame(scene, time) {
       if (start >= 1) continue;
       end = 1;
     }
-    guideStyle(guide.isNotation);
+    guideStyle(guide.tone);
     ctx.beginPath();
-    if (guide.axis === 'h') {
-      ctx.moveTo(left + (right - left) * start, guide.position);
-      ctx.lineTo(left + (right - left) * end, guide.position);
-    } else {
-      ctx.moveTo(guide.position, top + (bottom - top) * start);
-      ctx.lineTo(guide.position, top + (bottom - top) * end);
-    }
-    ctx.stroke();
-  }
-
-  for (const guide of scene.dashed) {
-    const drawn = enter(guide);
-    if (drawn <= 0) continue;
-    let start = 0;
-    let end = drawn;
-    if (time >= guide.exitStart) {
-      start = leave(guide);
-      if (start >= 1) continue;
-      end = 1;
-    }
-    guideStyle(guide.isNotation);
-    ctx.beginPath();
-    if (guide.kind === 'line') {
-      ctx.moveTo(guide.x1 + (guide.x2 - guide.x1) * start, guide.y1 + (guide.y2 - guide.y1) * start);
-      ctx.lineTo(guide.x1 + (guide.x2 - guide.x1) * end, guide.y1 + (guide.y2 - guide.y1) * end);
-    } else if (guide.kind === 'circle') {
-      const circleStart = -Math.PI / 2;
+    if (guide.kind === 'circle') {
+      const turn = Math.PI * 2;
       ctx.arc(
         guide.cx,
         guide.cy,
         guide.radius,
-        circleStart + Math.PI * 2 * start,
-        circleStart + Math.PI * 2 * end,
+        guide.startAngle + guide.direction * turn * start,
+        guide.startAngle + guide.direction * turn * end,
+        guide.direction < 0,
       );
-    } else {
-      const arcStart = (guide.start * Math.PI) / 180;
-      const arcEnd = (guide.end * Math.PI) / 180;
-      ctx.arc(
-        guide.cx,
-        guide.cy,
-        guide.radius,
-        arcStart + (arcEnd - arcStart) * start,
-        arcStart + (arcEnd - arcStart) * end,
-      );
+      ctx.stroke();
+      if (time < guide.exitStart) strokePulse(guide, drawn);
+      const markAlpha = Math.min(1, drawn * 2) * (time >= guide.exitStart ? 1 - start : 1);
+      if (markAlpha > 0.01) {
+        const arm = Math.max(2.4, stageScale * 0.9);
+        ctx.save();
+        ctx.globalAlpha = markAlpha;
+        ctx.strokeStyle = 'rgba(141, 213, 250, 0.56)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(guide.cx - arm, guide.cy);
+        ctx.lineTo(guide.cx + arm, guide.cy);
+        ctx.moveTo(guide.cx, guide.cy - arm);
+        ctx.lineTo(guide.cx, guide.cy + arm);
+        ctx.stroke();
+        ctx.restore();
+      }
+      continue;
     }
+    ctx.moveTo(guide.x1 + (guide.x2 - guide.x1) * start, guide.y1 + (guide.y2 - guide.y1) * start);
+    ctx.lineTo(guide.x1 + (guide.x2 - guide.x1) * end, guide.y1 + (guide.y2 - guide.y1) * end);
     ctx.stroke();
+    if (time < guide.exitStart) strokePulse(guide, drawn);
   }
 
   let tickAlpha = revealProgress(time, 120, 700, revealEasing.out) * 0.88;
@@ -301,8 +415,8 @@ function drawDraftFrame(scene, time) {
     ctx.restore();
   }
 
-  // Guides and the RSI strokes start together. The guides sweep ahead while
-  // the mark keeps moving at a steady pen speed over the finished plot.
+  // Guides and the RSI strokes start together. Their scan traces stay in
+  // motion until the solid fill takes over at the end of the outline pass.
   const logoReady = scene.logo.complete && scene.logo.naturalWidth > 0;
   const inkFade = logoReady ? 1 - revealProgress(time, 5400, 500, revealEasing.in) : 1;
   if (inkFade > 0) {
@@ -339,7 +453,7 @@ function drawDraftFrame(scene, time) {
     ctx.restore();
   }
 
-  const logoAlpha = revealProgress(time, 4780, 780, revealEasing.out);
+  const logoAlpha = revealProgress(time, LOGO_FILL_START, 780, revealEasing.out);
   if (logoAlpha > 0 && logoReady) {
     ctx.save();
     ctx.globalAlpha = logoAlpha;

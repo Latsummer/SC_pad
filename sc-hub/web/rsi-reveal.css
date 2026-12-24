@@ -18,8 +18,8 @@
   inset: 0;
   background-color: #02060d;
   background-image:
-    linear-gradient(rgba(131, 166, 201, 0.075) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(131, 166, 201, 0.075) 1px, transparent 1px),
+    linear-gradient(rgba(131, 166, 201, 0.095) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(131, 166, 201, 0.095) 1px, transparent 1px),
     radial-gradient(ellipse at 50% 48%, #0a1a2b 0, #030a15 46%, #02060d 74%);
   background-size: 32px 32px, 32px 32px, 100% 100%;
 }
