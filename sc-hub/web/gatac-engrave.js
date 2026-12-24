@@ -35,17 +35,17 @@ const dust = Array.from({ length: 42 }, (_, index) => {
   };
 });
 
-const frames = [
+const frameSpecs = [
   {
-    radius: 0.8,
+    radius: 0.85,
     delay: 0.46,
     lift: 0.6,
     target: { x: 0.06, y: -0.1, z: 0 },
     drift: { x: 0.13, y: 0.19, z: 0.045 },
     speed: 0.74,
     phase: 0.3,
-    opacity: 0.56,
-    weight: 0.0031,
+    opacity: 0.22,
+    weight: 0.0016,
     color: '#cbb0ff',
     segments: [[0.055, 0.475], [0.525, 0.945]],
     ticks: [0.14, 0.24, 0.34, 0.42, 0.58, 0.66, 0.76, 0.86],
@@ -53,31 +53,45 @@ const frames = [
     outer: true,
   },
   {
-    radius: 0.69,
-    delay: 0.68,
-    lift: 0.48,
-    target: { x: -0.16, y: 0.12, z: -0.045 },
-    drift: { x: 0.15, y: 0.14, z: 0.06 },
-    speed: 0.66,
-    phase: 2.1,
-    opacity: 0.39,
-    weight: 0.0023,
-    color: '#b493ee',
-    segments: [[0.07, 0.305], [0.36, 0.64], [0.70, 0.93]],
-    ticks: [0.15, 0.27, 0.41, 0.59, 0.73, 0.85],
-    majorTicks: [0.27, 0.73],
-    outer: false,
+    radius: 0.74,
+    delay: 0.61,
+    lift: 0.54,
+    target: { x: 0.09, y: 0.15, z: 0.04 },
+    drift: { x: 0.14, y: 0.17, z: 0.05 },
+    speed: 0.71,
+    phase: 1.2,
+    opacity: 0.28,
+    weight: 0.0018,
+    color: '#ae93ea',
+    segments: [[0.06, 0.38], [0.62, 0.94]],
+    ticks: [0.19, 0.32, 0.68, 0.81],
+    majorTicks: [0.19, 0.81],
   },
   {
-    radius: 0.58,
+    radius: 0.645,
+    delay: 0.75,
+    lift: 0.44,
+    target: { x: -0.08, y: -0.14, z: -0.03 },
+    drift: { x: 0.15, y: 0.12, z: 0.055 },
+    speed: 0.78,
+    phase: 3,
+    opacity: 0.43,
+    weight: 0.0025,
+    color: '#c3a7ff',
+    segments: [[0.09, 0.46], [0.54, 0.91]],
+    ticks: [0.17, 0.28, 0.39, 0.61, 0.72, 0.83],
+    majorTicks: [0.28, 0.72],
+  },
+  {
+    radius: 0.56,
     delay: 0.9,
     lift: 0.4,
     target: { x: 0.13, y: 0.09, z: 0.05 },
     drift: { x: 0.12, y: 0.16, z: 0.07 },
     speed: 0.82,
     phase: 3.9,
-    opacity: 0.29,
-    weight: 0.0019,
+    opacity: 0.54,
+    weight: 0.003,
     color: '#dac6ff',
     segments: [[0.08, 0.43], [0.57, 0.92]],
     ticks: [0.2, 0.37, 0.63, 0.8],
@@ -86,16 +100,34 @@ const frames = [
   },
 ];
 
-const pulseSpecs = [
-  { at: 1.84, duration: 1.65, strength: 0.72 },
-  { at: 2.54, duration: 1.72, strength: 0.9 },
-  { at: 3.24, duration: 1.8, strength: 1 },
-  { at: 4.5, duration: 1.55, strength: 0.55 },
-];
+// The logo's top edge spans x=16..176 at y=32.33 in its 192-unit viewBox.
+const logoCenterOffset = (32.33 + 80 / Math.sqrt(3) - 96) / 192;
+const layerAngle = 5 * Math.PI / 180;
+const finalTurn = { start: 4.86, duration: 0.5 };
+const alignment = time => easeInOutCubic((time - finalTurn.start) / finalTurn.duration);
+
+// Sample once per playback so shard launches and landings follow the same spin.
+export function createEngraving() {
+  const frames = frameSpecs.map((spec, index) => {
+    const direction = Math.random() < 0.5 ? -1 : 1;
+    const turns = Array.from({ length: 4 }, (_, step) => ({
+      start: spec.delay + 0.4 + step * 0.94 + Math.random() * 0.14,
+      duration: 0.28 + Math.random() * 0.1,
+      angle: direction * (0.32 + index * 0.34 / (frameSpecs.length - 1) + Math.random() * 0.24),
+    }));
+    // A 120-degree turn preserves the outline. Take the shortest final turn.
+    const spin = turns.reduce((sum, turn) => sum + turn.angle, spec.target.z);
+    const offset = (frameSpecs.length - 1 - index) * layerAngle;
+    const alignedAngle = offset + Math.round((spin - offset) / (TAU / 3)) * (TAU / 3);
+    return { ...spec, turns, alignedAngle };
+  });
+  return (ctx, time, width, height, size) => drawEngraving(frames, ctx, time, width, height, size);
+}
 
 const shardTints = ['214,187,255', '183,203,255', '198,145,255', '232,216,255'];
 
-const shards = Array.from({ length: 30 }, (_, index) => {
+const shardsPerArm = 12;
+const shards = Array.from({ length: 3 * shardsPerArm }, (_, index) => {
   const arm = index % 3;
   const lane = Math.floor(index / 3);
   const first = fraction(Math.sin((index + 2) * 15.17 + 0.4) * 43758.5453);
@@ -104,7 +136,7 @@ const shards = Array.from({ length: 30 }, (_, index) => {
   const fourth = fraction(Math.sin((index + 11) * 29.71 + 9.4) * 32491.763);
   return {
     arm,
-    startMix: clamp01(0.1 + (lane + 0.5) / 10 * 0.8 + (first - 0.5) * 0.05),
+    startMix: clamp01(0.1 + (lane + 0.5) / shardsPerArm * 0.8 + (first - 0.5) * 0.05),
     release: 1.78 + arm * 0.16 + (lane % 5) * 0.11 + first * 0.16,
     dock: 4.12 + arm * 0.12 + lane * 0.04 + second * 0.18,
     orbitRadius: 0.29 + third * 0.19,
@@ -156,10 +188,9 @@ function project3D(point, centerX, centerY, size, perspective = 3.8) {
   };
 }
 
-function triangleVertices(radius, pointDown = true, rotation = 0) {
-  const startAngle = (pointDown ? Math.PI / 2 : -Math.PI / 2) + rotation;
+function triangleVertices(radius) {
   return Array.from({ length: 3 }, (_, index) => {
-    const angle = startAngle + index * TAU / 3;
+    const angle = Math.PI / 2 + index * TAU / 3;
     return {
       x: Math.cos(angle) * radius,
       y: Math.sin(angle) * radius,
@@ -169,13 +200,23 @@ function triangleVertices(radius, pointDown = true, rotation = 0) {
 }
 
 function frameRotation(frame, time) {
-  const settled = ramp(time, 4.05, 5.55);
-  const loosen = 1 - settled * 0.88;
-  const wave = time * frame.speed;
+  // Advance the tilt on the same clock as the turn so it also stops between steps.
+  let steps = 0;
+  let spin = 0;
+  for (const turn of frame.turns) {
+    if (time < turn.start) break;
+    const progress = easeInOutCubic((time - turn.start) / turn.duration);
+    steps += progress;
+    spin += turn.angle * progress;
+  }
+  const align = alignment(time);
+  const loosen = 1 - ramp(steps, 3, 5) * 0.88;
+  const wave = steps * frame.speed;
   return {
-    x: frame.target.x + loosen * frame.drift.x * Math.sin(wave + frame.phase),
-    y: frame.target.y + loosen * frame.drift.y * Math.cos(wave * 0.83 + frame.phase),
-    z: frame.target.z + loosen * frame.drift.z * Math.sin(wave * 0.71 + frame.phase * 1.3),
+    x: (1 - align) * (frame.target.x + loosen * frame.drift.x * Math.sin(wave + frame.phase)),
+    y: (1 - align) * (frame.target.y + loosen * frame.drift.y * Math.cos(wave * 0.83 + frame.phase)),
+    z: mix(frame.target.z + spin + loosen * frame.drift.z * Math.sin(wave * 0.71 + frame.phase * 1.3),
+      frame.alignedAngle, align),
   };
 }
 
@@ -183,64 +224,13 @@ function frameLift(frame, time, size) {
   const rise = ramp(time, frame.delay, frame.delay + 1.75);
   const settle = 1 - easeOutBack(rise);
   const hover = Math.sin(time * 1.06 + frame.phase) * size * 0.007 * ramp(time, 3.6, 4.8);
-  return settle * frame.lift * size + hover;
+  return mix(settle * frame.lift * size + hover, logoCenterOffset * size, alignment(time));
 }
 
-function pulseStates(time, centerX, centerY, size) {
-  return pulseSpecs
-    .map(spec => {
-      const age = time - spec.at;
-      if (age < 0 || age >= spec.duration) return null;
-      const progress = clamp01(age / spec.duration);
-      const expand = easeOutCubic(progress);
-      const appear = ramp(age, 0, 0.14);
-      return {
-        x: centerX,
-        y: centerY + size * (0.38 - 0.46 * expand),
-        radius: size * (0.08 + 0.82 * expand),
-        strength: spec.strength,
-        alpha: appear * (1 - progress) ** 1.35 * spec.strength,
-        force: appear * (1 - progress) ** 0.72 * spec.strength,
-        progress,
-        rotation: -0.04 + progress * 0.08,
-      };
-    })
-    .filter(Boolean);
-}
-
-function deflectPoint(point, pulses, size) {
-  let shiftX = 0;
-  let shiftY = 0;
-  let energy = 0;
-  const bandWidth = size * 0.052;
-  for (const pulse of pulses) {
-    const deltaX = point.x - pulse.x;
-    const deltaY = point.y - pulse.y;
-    const distance = Math.hypot(deltaX, deltaY) || 1;
-    const offset = distance - pulse.radius;
-    const influence = Math.exp(-(offset * offset) / (2 * bandWidth * bandWidth)) * pulse.force;
-    if (influence <= 0.003) continue;
-    const directionX = deltaX / distance;
-    const directionY = deltaY / distance;
-    const displacement = influence * size * 0.052;
-    shiftX += directionX * displacement * 0.65;
-    shiftY += (directionY * 0.72 - 0.34) * displacement;
-    energy += influence;
-  }
-  return {
-    x: point.x + shiftX,
-    y: point.y + shiftY,
-    z: point.z,
-    scale: point.scale,
-    energy: Math.min(1, energy),
-  };
-}
-
-function projectedLocalPoint(localPoint, rotation, offsetY, centerX, centerY, size, pulses) {
+function projectedLocalPoint(localPoint, rotation, offsetY, centerX, centerY, size) {
   const rotated = rotate3D(localPoint, rotation);
   rotated.y += offsetY;
-  const projected = project3D(rotated, centerX, centerY, size);
-  return deflectPoint(projected, pulses, size);
+  return project3D(rotated, centerX, centerY, size);
 }
 
 function drawDust(ctx, time, width, height, opacity) {
@@ -329,17 +319,39 @@ function drawNode(ctx, point, size, alpha, energy) {
   }
 }
 
-function drawFrame(ctx, frame, time, centerX, centerY, size, pulses) {
+function drawRipple(ctx, frame, time, vertices, centerX, centerY, size) {
+  const duration = 0.55;
+  const turn = frame.turns.find(step => step.start + step.duration > time - duration) ?? finalTurn;
+  const age = (time - turn.start - turn.duration) / duration;
+  if (age < 0 || age >= 1) return;
+  const scale = 1 + 0.23 * easeOutCubic(age);
+  const points = vertices.map(point => ({
+    x: centerX + (point.x - centerX) * scale,
+    y: centerY + (point.y - centerY) * scale,
+  }));
+  ctx.save();
+  ctx.beginPath();
+  traceBrokenTriangle(ctx, points, 0.055, 0.025);
+  ctx.strokeStyle = frame.color;
+  ctx.globalAlpha = 0.18 * ramp(age, 0, 0.1) * (1 - age) ** 1.5;
+  ctx.lineWidth = Math.max(1, size * 0.0025);
+  ctx.shadowColor = frame.color;
+  ctx.shadowBlur = 5;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawFrame(ctx, frame, time, centerX, centerY, size) {
   const visibility = ramp(time, frame.delay, frame.delay + 0.45);
   if (visibility <= 0.001) return;
   const rotation = frameRotation(frame, time);
   const offsetY = frameLift(frame, time, size);
-  const localVertices = triangleVertices(frame.radius * size, true);
+  const localVertices = triangleVertices(frame.radius * size);
   const projectedVertices = localVertices.map(localPoint =>
-    projectedLocalPoint(localPoint, rotation, offsetY, centerX, centerY, size, pulses),
+    projectedLocalPoint(localPoint, rotation, offsetY, centerX, centerY, size),
   );
-  const meanEnergy = projectedVertices.reduce((sum, point) => sum + point.energy, 0) / 3;
-  const baseAlpha = visibility * frame.opacity * (0.78 + meanEnergy * 0.38);
+  const baseAlpha = visibility * frame.opacity * 0.78;
+  if (frame.outer) drawRipple(ctx, frame, time, projectedVertices, centerX, centerY + offsetY, size);
 
   for (let side = 0; side < 3; side += 1) {
     const from = localVertices[side];
@@ -351,25 +363,10 @@ function drawFrame(ctx, frame, time, centerX, centerY, size, pulses) {
     const alpha = baseAlpha * (0.58 + depth * 0.42);
     const width = Math.max(0.8, size * frame.weight * (0.82 + depth * 0.35));
     for (const [start, end] of frame.segments) {
-      const points = [];
-      for (let step = 0; step <= 6; step += 1) {
-        const progress = mix(start, end, step / 6);
-        points.push(
-          projectedLocalPoint(
-            {
-              x: mix(from.x, to.x, progress),
-              y: mix(from.y, to.y, progress),
-              z: 0,
-            },
-            rotation,
-            offsetY,
-            centerX,
-            centerY,
-            size,
-            pulses,
-          ),
-        );
-      }
+      const points = [start, end].map(progress => projectedLocalPoint(
+        { x: mix(from.x, to.x, progress), y: mix(from.y, to.y, progress), z: 0 },
+        rotation, offsetY, centerX, centerY, size,
+      ));
       strokePoints(ctx, points, frame.color, alpha, width);
     }
 
@@ -393,7 +390,6 @@ function drawFrame(ctx, frame, time, centerX, centerY, size, pulses) {
         centerX,
         centerY,
         size,
-        pulses,
       );
       const second = projectedLocalPoint(
         { x: center.x - normalX * halfLength, y: center.y - normalY * halfLength, z: 0 },
@@ -402,7 +398,6 @@ function drawFrame(ctx, frame, time, centerX, centerY, size, pulses) {
         centerX,
         centerY,
         size,
-        pulses,
       );
       ctx.save();
       ctx.strokeStyle = frame.color;
@@ -416,60 +411,15 @@ function drawFrame(ctx, frame, time, centerX, centerY, size, pulses) {
     });
   }
 
-  projectedVertices.forEach((vertex, index) => {
-    const boost = frame.outer ? 1 : 0.55;
+  projectedVertices.forEach(vertex => {
     drawNode(
       ctx,
       vertex,
       size,
       baseAlpha * (frame.outer ? 1.05 : 0.72),
-      clamp01(vertex.energy * boost + (frame.outer ? 0.08 : 0)),
+      frame.outer ? 0.08 : 0,
     );
   });
-}
-
-function drawPulse(ctx, pulse, size) {
-  if (pulse.alpha <= 0.002) return;
-  const echoVertices = triangleVertices(
-    pulse.radius * 0.93,
-    true,
-    pulse.rotation + 0.018,
-  ).map(point => ({
-    x: pulse.x + point.x,
-    y: pulse.y + point.y,
-  }));
-  const localVertices = triangleVertices(pulse.radius, true, pulse.rotation);
-  const vertices = localVertices.map(point => ({
-    x: pulse.x + point.x,
-    y: pulse.y + point.y,
-  }));
-  ctx.save();
-  ctx.beginPath();
-  traceBrokenTriangle(ctx, echoVertices, 0.055, 0.055);
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = '#a9c0ff';
-  ctx.globalAlpha = pulse.alpha * 0.46;
-  ctx.lineWidth = Math.max(0.85, size * 0.0017);
-  ctx.stroke();
-  ctx.restore();
-  ctx.save();
-  ctx.beginPath();
-  traceBrokenTriangle(ctx, vertices, 0.048, 0.045);
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = '#9db4ff';
-  ctx.globalAlpha = pulse.alpha * 0.28;
-  ctx.lineWidth = Math.max(5, size * 0.013);
-  ctx.stroke();
-  ctx.strokeStyle = '#e6eeff';
-  ctx.globalAlpha = Math.min(1, pulse.alpha);
-  ctx.lineWidth = Math.max(1, size * 0.0026);
-  ctx.stroke();
-  ctx.restore();
-  for (const vertex of vertices) {
-    drawNode(ctx, vertex, size, pulse.alpha * 0.7, pulse.alpha * 0.5);
-  }
 }
 
 function drawBackgroundField(ctx, time, centerX, centerY, size) {
@@ -572,14 +522,13 @@ function drawEmitter(ctx, time, centerX, centerY, size) {
   });
 }
 
-function outerFramePoint(localPoint, time, centerX, centerY, size, pulses) {
-  const frame = frames[0];
+function outerFramePoint(frame, localPoint, time, centerX, centerY, size) {
   const rotation = frameRotation(frame, time);
   const offsetY = frameLift(frame, time, size);
-  return projectedLocalPoint(localPoint, rotation, offsetY, centerX, centerY, size, pulses);
+  return projectedLocalPoint(localPoint, rotation, offsetY, centerX, centerY, size);
 }
 
-function shardState(shard, time, startPoint, centerX, centerY, size, pulses, outerVertices) {
+function shardState(shard, time, startPoint, centerX, centerY, size, frame, outerVertices) {
   const hoverAngle = (
     Math.PI / 2
     + shard.arm * TAU / 3
@@ -599,12 +548,12 @@ function shardState(shard, time, startPoint, centerX, centerY, size, pulses, out
   const releaseProgress = easeOutCubic(ramp(time, shard.release, shard.release + 1.08));
   const dockProgress = easeInOutCubic(ramp(time, shard.dock, shard.dock + 0.9));
   const dock = outerFramePoint(
+    frame,
     outerVertices[shard.arm],
     time,
     centerX,
     centerY,
     size,
-    pulses,
   );
   let x = mix(startPoint.x, hover.x, releaseProgress);
   let y = mix(startPoint.y, hover.y, releaseProgress);
@@ -617,12 +566,13 @@ function shardState(shard, time, startPoint, centerX, centerY, size, pulses, out
   return { x, y, z, scale, opacity, dockProgress, releaseProgress };
 }
 
-function drawShards(ctx, time, centerX, centerY, size, pulses) {
-  const outerVertices = triangleVertices(frames[0].radius * size, true);
+function drawShards(ctx, time, centerX, centerY, size, frame) {
+  const outerVertices = triangleVertices(frame.radius * size);
   const startPoints = shards.map(shard => {
     const from = outerVertices[shard.arm];
     const to = outerVertices[(shard.arm + 1) % 3];
     return outerFramePoint(
+      frame,
       {
         x: mix(from.x, to.x, shard.startMix),
         y: mix(from.y, to.y, shard.startMix),
@@ -632,7 +582,6 @@ function drawShards(ctx, time, centerX, centerY, size, pulses) {
       centerX,
       centerY,
       size,
-      pulseStates(shard.release, centerX, centerY, size),
     );
   });
   const active = [];
@@ -645,7 +594,7 @@ function drawShards(ctx, time, centerX, centerY, size, pulses) {
       centerX,
       centerY,
       size,
-      pulses,
+      frame,
       outerVertices,
     );
     const previous = shardState(
@@ -655,7 +604,7 @@ function drawShards(ctx, time, centerX, centerY, size, pulses) {
       centerX,
       centerY,
       size,
-      pulses,
+      frame,
       outerVertices,
     );
     if (current.opacity > 0.002) active.push({ shard, current, previous });
@@ -682,7 +631,7 @@ function drawShards(ctx, time, centerX, centerY, size, pulses) {
       y: time * shard.spinY,
       z: time * shard.spinZ,
     };
-    const vertices = triangleVertices(size * shard.pointSize, true).map(localPoint => {
+    const vertices = triangleVertices(size * shard.pointSize).map(localPoint => {
       const rotated = rotate3D(localPoint, orientation);
       return {
         x: current.x + rotated.x * current.scale,
@@ -707,7 +656,7 @@ function drawShards(ctx, time, centerX, centerY, size, pulses) {
   }
 }
 
-export function drawEngraving(ctx, time, width, height, size) {
+function drawEngraving(frames, ctx, time, width, height, size) {
   const centerX = width / 2;
   const centerY = height / 2;
   const sceneOpacity = ramp(time, 0.02, 0.62) * (1 - ramp(time, 5.92, 6.44));
@@ -720,12 +669,8 @@ export function drawEngraving(ctx, time, width, height, size) {
 
   drawBackgroundField(ctx, time, centerX, centerY, size);
   drawEmitter(ctx, time, centerX, centerY, size);
-  const pulses = pulseStates(time, centerX, centerY, size);
-  for (const frame of [...frames].reverse()) {
-    drawFrame(ctx, frame, time, centerX, centerY, size, pulses);
+  for (const frame of frames) {
+    drawFrame(ctx, frame, time, centerX, centerY, size);
   }
-  for (const pulse of pulses) {
-    drawPulse(ctx, pulse, size);
-  }
-  drawShards(ctx, time, centerX, centerY, size, pulses);
+  drawShards(ctx, time, centerX, centerY, size, frames[0]);
 }

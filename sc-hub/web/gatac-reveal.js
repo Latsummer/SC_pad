@@ -1,4 +1,4 @@
-import { drawEngraving } from './gatac-engrave.js';
+import { createEngraving } from './gatac-engrave.js';
 
 const INTRO_MS = 8000;
 const HANDOFF_MS = 1475;
@@ -128,6 +128,7 @@ function film(stage, clock) {
   );
   if (!ctx) return;
 
+  const drawEngraving = createEngraving();
   function paint() {
     const time = (clock.currentTime ?? 0) / 1000;
     const width = stage.clientWidth;
