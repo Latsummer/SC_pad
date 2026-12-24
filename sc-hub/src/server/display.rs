@@ -13,7 +13,7 @@ use super::{
 };
 use crate::hub::UiHub;
 
-pub(super) const DISPLAY_THEMES: [&str; 3] = ["rsi-mk2", "origin", "drake"];
+pub(super) const DISPLAY_THEMES: [&str; 4] = ["rsi-mk2", "aegis", "origin", "drake"];
 
 fn random_fallback_theme() -> &'static str {
     let nanos = SystemTime::now()
@@ -54,7 +54,12 @@ pub(super) fn initial_theme(query: &str, state: &Value) -> (&'static str, bool) 
             tail.is_empty() || tail.starts_with([' ', '_', '-']) || tail.starts_with(suffix)
         })
     };
-    if maker.starts_with("德雷克")
+    if maker.starts_with("圣盾")
+        || matches_maker("aegis", "dynamics")
+        || matches!(prefix, Some("aegs" | "aegis"))
+    {
+        ("aegis", false)
+    } else if maker.starts_with("德雷克")
         || matches_maker("drake", "interplanetary")
         || matches_maker("drak", "interplanetary")
         || matches!(prefix, Some("drak" | "drake"))

@@ -24,7 +24,7 @@ python3 -m http.server 8080 -d sc-hub/web
 
 ## 页面主题
 
-飞船页根据遥测中的厂商名称或载具类名前缀识别 Origin 和 Drake；其他无法识别的飞船会从 RSI Mk II、Origin、Drake 三套主题中随机回落，同一载具在本次页面会话中保持稳定。步行页沿用当前飞船主题的界面风格：RSI 使用 Mk II 仪表面板，Origin 使用珍珠玻璃面板，Drake 使用琥珀色工业面板，三套外观共用遥测、控制动作和护盾模型。
+飞船页根据遥测中的厂商名称或载具类名前缀识别 Aegis、Origin 和 Drake；其他无法识别的飞船会从 RSI Mk II、Aegis、Origin、Drake 四套主题中随机回落，同一载具在本次页面会话中保持稳定。步行页沿用当前飞船主题的界面风格：RSI 使用 Mk II 仪表面板，Aegis 使用银灰装甲面板，Origin 使用珍珠玻璃面板，Drake 使用琥珀色工业面板，四套外观共用遥测、控制动作和护盾模型。
 
 - `/?theme=drake&demo=1&boot=1` 预览黑弯刀与启动自检。去掉 `boot=1` 可直接查看仪表。
 - `/?theme=drake`、`/?theme=origin` 和 `/?theme=rsi-mk2` 可强制预览外观，仍接入服务当前的数据源和控制接口。
