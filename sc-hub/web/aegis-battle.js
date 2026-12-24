@@ -81,9 +81,10 @@ export function drawBattle(ctx,t,w,h) {
   ctx.save();
   ctx.globalAlpha = .36*fade;
   ctx.fillStyle = '#9cb3cf';
+  const rush = ramp(t,.25,1.5)*(1-ramp(t,3.1,4.35));
   for (let i=1; i<=95; i++) {
     const speed = .06 + (i%9)*.046;
-    ctx.fillRect(w*(i*.618%1),h*((i*.427+t*speed)%1),1,1+speed**3*92);
+    ctx.fillRect(w*(i*.618%1),h*((i*.427+t*speed)%1),1,1+speed**3*(92+155*rush));
   }
   horizon(ctx,w,h,t);
   skirmish(ctx,t,w,h);

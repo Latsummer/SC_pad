@@ -10,25 +10,6 @@ export const ink = {
   dark: '#0b1320', panel: '#152336', accent: '#ff484b',
 };
 
-function hull(points) {
-  const sorted = points.slice().sort((a,b) => a[0]-b[0] || a[1]-b[1]);
-  const chain = [];
-  for (let pass = 0; pass < 2; pass++) {
-    const start = chain.length;
-    for (const p of sorted) {
-      while (chain.length >= start + 2) {
-        const a = chain.at(-2), b = chain.at(-1);
-        if ((b[0]-a[0])*(p[1]-a[1]) > (b[1]-a[1])*(p[0]-a[0])) break;
-        chain.pop();
-      }
-      chain.push(p);
-    }
-    chain.pop();
-    sorted.reverse();
-  }
-  return chain;
-}
-
 export function pen(ctx, { x, y, pitch, bank, roll, unit, distance }, projection, t) {
   const cp = Math.cos(pitch), sp = Math.sin(pitch);
   const cb = Math.cos(bank), sb = Math.sin(bank);
@@ -93,24 +74,6 @@ export function pen(ctx, { x, y, pitch, bank, roll, unit, distance }, projection
     path(points.map(project), color, width, fill, true);
   }
 
-  // Profile points define the silhouette. Only marked joints get a visible
-  // seam, clipped to the camera-facing half of the cross section.
-  function loft(cx, cz, profile, flatten = 1, fill = ink.dark) {
-    const rings = profile.map(([v,r]) => Array.from({length: 16}, (_,i) => {
-      const angle = i * Math.PI / 8;
-      return project([cx + r*Math.sin(angle), v, cz + r*flatten*Math.cos(angle)]);
-    }));
-    const outline = hull(rings.flat());
-    path(outline, null, 0, fill, true);
-    profile.forEach(([, , joint], index) => {
-      if (!joint) return;
-      const ring = rings[index];
-      const first = Math.round(-bank * 8 / Math.PI) - 4;
-      const arc = Array.from({length: 9}, (_,i) => ring[(first + i + 16) % 16]);
-      path(arc, joint, 1.05);
-    });
-    path(outline, ink.edge, 1.42, null, true);
-  }
   function detail(opacity, render) {
     if (opacity <= 0) return;
     ctx.save();
@@ -118,5 +81,5 @@ export function pen(ctx, { x, y, pitch, bank, roll, unit, distance }, projection
     render();
     ctx.restore();
   }
-  return { line, plate, loft, detail, trail };
+  return { line, plate, detail, trail };
 }

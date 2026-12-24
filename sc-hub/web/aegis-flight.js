@@ -11,24 +11,21 @@ function noise(time, seed) {
 }
 
 function camera(t, w, h, size, seed) {
-  const rush = ramp(t,.28,1.1)*(1-ramp(t,3.65,4.36));
-  const buffet = rush*(.55 + .55*Math.exp(-((t-2.2)**2)/.26)
-    + .4*Math.exp(-((t-3.36)**2)/.05));
-  const shake = axis => buffet*(noise(t*9,seed+axis) + .38*noise(t*21,seed+axis+5));
-  const entry = ramp(t, 0, 1.22);
-  const chase = ramp(t, .83, 2.25);
-  const turn = ramp(t, 1.98, 3.47);
-  const level = 1 - ramp(t, 3.28, 4.73);
-  const settle = ramp(t, 4.11, 5.37);
-  const span = 103 - 26*chase + 32*ramp(t, 1.72, 2.42) + 21*ramp(t, 2.42, 3.76);
-  const unit = mix(Math.min(w,h)/span, size/192, settle);
+  const jump = 1 - (1-ramp(t,.14,.83))**2;
+  const recoil = ramp(t,.42,.66) - 1.16*ramp(t,.66,1.18) + .16*ramp(t,1.18,1.68);
+  const climb = ramp(t,.54,3.42);
+  const bank = ramp(t,.85,2.87)*(1-ramp(t,2.87,4.66));
+  const settle = ramp(t,4.11,5.37);
+  const drift = noise(t*1.6,seed)*bank;
+  const span = 137 - 24*ramp(t,.65,2.25) + 17*ramp(t,2.25,4.08);
+  const unit = mix(Math.min(w,h)/span*(1.13-.13*jump),size/192,settle);
   return {
-    unit, distance: 186 + 75*turn,
-    pitch: (-.24 - .72*chase + .41*turn)*level,
-    bank: (.28 + .56*chase - 1.42*turn)*level + .024*shake(1),
-    roll: (.11 - .51*chase + .62*turn)*level + .012*shake(2),
-    x: w/2 + unit*mix(8*(1-entry) - 7*chase + 10*turn, -1.2, settle) + unit*.58*shake(3),
-    y: h/2 - unit*mix(3 - (1-entry)*(h/(2*unit)+38), 25.48, settle) + unit*.46*shake(4),
+    unit, distance: 205 + 56*climb,
+    pitch: (-1.03 + .68*climb + .07*recoil)*(1-ramp(t,3.4,4.73)),
+    bank: -.33*bank + .006*drift,
+    roll: .115*bank,
+    x: w/2 + unit*mix(-2.4*bank, -1.2, settle),
+    y: mix(h*(.72+.48*(1-jump)-.25*climb+.027*recoil),h/2-unit*25.48,settle),
   };
 }
 
@@ -43,21 +40,11 @@ function plume(draw, x, y, z, power, t) {
   }
 }
 
-function fins(draw, side, fold) {
-  const x = side * (14-10*fold);
-  const y = -24-6*fold;
-  draw.plate([[side*3,-11,0],[x,y,0],[x,y-4,0],[side*3,-26,0]]);
-  draw.line([[side*4,-17,0],[x,y-2,0]],ink.fine);
-}
-
 // The outer spar, intake and tail close onto the three slopes of each
 // half of the supplied 192-unit crest. The centre of the emblem is (94.8,70.52).
-function wing(draw, side, sweep, seal) {
-  const hinge = 1.49*(1-sweep);
+function wing(draw, side, seal, wake) {
   function point(x,y,z,tx,ty) {
-    const reach = Math.max(0,x-5);
-    const span = Math.min(x,5)+reach*Math.cos(hinge);
-    return [side*mix(span,tx,seal), mix(y-.56*reach*Math.sin(hinge),ty,seal),z*(1-seal)];
+    return [side*mix(x,tx,seal), mix(y,ty,seal),z*(1-seal)];
   }
   const a = point(0,33,0,0,34.34);
   const b = point(4,25,1,6.67,34.34);
@@ -72,6 +59,14 @@ function wing(draw, side, sweep, seal) {
   const j = point(0,19,2,0,22.9);
   const h = point(4,16,3,5.56,18.04);
   const l = point(15,9,2,10.82,8.44);
+  // Light trails peel off the leading edges and vanish as the camera catches up.
+  draw.detail(wake, () => {
+    for (const p of [shoulder,c]) {
+      const [x,y,z] = p;
+      draw.trail(p,[x,y-36*wake,z],1.2);
+    }
+    draw.line([b,shoulder,c],ink.edge,2);
+  });
   draw.plate([a,b,shoulder,c,d,notch,flap,e,f,g,h,j],ink.dark);
   draw.detail(1-ramp(seal,.15,.84), () => {
     draw.plate([shoulder,c,point(43,-13,0,44,-28),l],ink.panel,null);
@@ -83,30 +78,22 @@ function wing(draw, side, sweep, seal) {
     point(19,-28,9,5.64,-34.33),point(9,-20,3,5.64,-34.33)],ink.panel,ink.seam);
 }
 
-function fuselage(draw, split, seal) {
+function fuselage(draw, seal) {
   const r = 1-seal;
-  const body = [[34,.12],[28,2.1],[20,3.7,ink.seam],[17,3.8],[13,3.8],[2,4],
-    [-10,4],[-17,4],[-22,4,ink.seam],[-26,3.7],[-31,3.1]];
-  draw.detail(1-ramp(split,.18,.55), () => {
-    draw.loft(0,0,body.map(([y,width,joint]) => [y,width*(1+.32*split),joint]));
-  });
-  const k = split*r;
-  draw.detail(ramp(split,.12,.54), () => {
-    const pt = (x,y,z) => [x*k, y*r, z*k];
-    const tip = pt(0,33,0), tail = pt(0,-25,2);
-    for (const side of [-1,1]) {
-      const a = pt(4*side,19,2), b = pt(8*side,2,2);
-      const c = pt(5*side,-18,3), ridge = pt(0,-6,6);
-      draw.plate([tip,a,b,c,tail,ridge],ink.dark,ink.seam,1.18);
-      draw.plate([b,c,tail,ridge],ink.panel,ink.fine,.84);
-    }
-    const front = pt(0,22,3), apex = pt(0,11,8), base = pt(0,-2,5);
-    const cheek = side => pt(side*3.7,12,5);
-    const rear = side => pt(side*3.1,2,5.7);
-    draw.plate([front,cheek(1),rear(1),base,rear(-1),cheek(-1)],ink.panel,ink.edge,1.2);
-    draw.line([cheek(-1),apex,cheek(1)],ink.seam,.92);
-    draw.line([front,apex,base],ink.fine,.85);
-  });
+  const pt = (x,y,z) => [x*r, y*r, z*r];
+  const tip = pt(0,33,0), tail = pt(0,-25,2);
+  for (const side of [-1,1]) {
+    const a = pt(4*side,19,2), b = pt(8*side,2,2);
+    const c = pt(5*side,-18,3), ridge = pt(0,-6,6);
+    draw.plate([tip,a,b,c,tail,ridge],ink.dark,ink.seam,1.18);
+    draw.plate([b,c,tail,ridge],ink.panel,ink.fine,.84);
+  }
+  const front = pt(0,22,3), apex = pt(0,11,8), base = pt(0,-2,5);
+  const cheek = side => pt(side*3.7,12,5);
+  const rear = side => pt(side*3.1,2,5.7);
+  draw.plate([front,cheek(1),rear(1),base,rear(-1),cheek(-1)],ink.panel,ink.edge,1.2);
+  draw.line([cheek(-1),apex,cheek(1)],ink.seam,.92);
+  draw.line([front,apex,base],ink.fine,.85);
 }
 
 function pod(draw, x, power, t) {
@@ -128,52 +115,38 @@ function pod(draw, x, power, t) {
 }
 
 // The pointed nose flattens into the 13.36-unit cap of the SVG crest.
-function nose(draw, split, seal) {
-  const top = mix(34-split, 34.34, seal);
+function nose(draw, seal) {
+  const top = mix(33, 34.34, seal);
   const span = mix(.1, 6.68, seal);
-  const shoulder = mix(2.1+split, 9.14, seal);
+  const shoulder = mix(3.1, 9.14, seal);
   const base = top - mix(6, 3.94, seal);
   draw.plate([[-span,top],[span,top],[shoulder,base],[-shoulder,base]],
     ink.accent, ink.accent, 1.5);
 }
 
 export function drawFlight(ctx, t, w, h, size, seed = 0, projection) {
+  if (t <= .14) return;
   const view = camera(t,w,h,size,seed);
   projection?.begin(w,h,t,view);
   const draw = pen(ctx,view,projection,t);
-  const split = ramp(t,1.52,2.63);
-  const spread = ramp(t,1.76,3.38);
   const seal = ramp(t,4.08,5.3);
-  const sides = view.bank > 0 ? [1,-1] : [-1,1];
+  const wake = ramp(t,.22,.41)*(1-ramp(t,.41,.87));
+  ctx.save();
   ctx.lineJoin = 'bevel';
   ctx.lineCap = 'butt';
-  ctx.save();
-  ctx.globalAlpha = 1-ramp(seal,.41,.97);
-  draw.detail(1-ramp(split,.14,.50), () => {
-    for (const side of sides) fins(draw,side,split);
+  for (const side of [-1,1]) wing(draw,side,seal,wake);
+  draw.detail(1-ramp(seal,.32,.85), () => {
+    pod(draw,-12,1-seal,t);
+    fuselage(draw,seal);
+    pod(draw,12,1-seal,t);
   });
-  plume(draw,0,-31,0,1-ramp(split,.16,.52),t);
-  ctx.restore();
-  if (split > 0) {
-    ctx.save();
-    ctx.globalAlpha = ramp(split,0,.55);
-    for (const side of sides) wing(draw,side,spread,seal);
-    ctx.restore();
-  }
-  ctx.save();
-  ctx.globalAlpha = 1-ramp(seal,.32,.85);
-  const power = split*(1-seal);
-  const x = mix(3.4,12,split);
-  pod(draw,sides[0]*x,power,t);
-  fuselage(draw,split,seal);
-  pod(draw,sides[1]*x,power,t);
-  ctx.restore();
   if (seal > 0) {
     ctx.save();
     ctx.globalAlpha = seal;
     draw.plate([[-2.77,-34.33],[-2.77,-10.21],[0,-9.27],[2.77,-10.21],[2.77,-34.33]],ink.panel);
     ctx.restore();
   }
-  nose(draw,split,seal);
+  nose(draw,seal);
+  ctx.restore();
   projection?.render();
 }
