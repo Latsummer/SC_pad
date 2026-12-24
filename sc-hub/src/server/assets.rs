@@ -67,7 +67,19 @@ pub(super) async fn try_serve(
             )
             .await?;
         }
+        path if surface == Surface::Display
+            && path.starts_with("/assets/ships/")
+            && path.ends_with(".webp") =>
+        {
+            let Some(bytes) = ship_asset(path) else {
+                return Ok(false);
+            };
+            write_response(stream, "200 OK", "image/webp", bytes, true).await?;
+        }
         "/app.js"
+        | "/ship-model.js"
+        | "/ship-projection.js"
+        | "/assets/ships/catalog.js"
         | "/origin-glass.js"
         | "/theme-init.js"
         | "/ship-presentation.js"
@@ -87,6 +99,11 @@ pub(super) async fn try_serve(
                 "200 OK",
                 "text/javascript; charset=utf-8",
                 match path {
+                    "/ship-model.js" => include_bytes!("../../web/ship-model.js"),
+                    "/ship-projection.js" => include_bytes!("../../web/ship-projection.js"),
+                    "/assets/ships/catalog.js" => {
+                        include_bytes!("../../web/assets/ships/catalog.js")
+                    }
                     "/theme-init.js" => include_bytes!("../../web/theme-init.js"),
                     "/ship-presentation.js" => include_bytes!("../../web/ship-presentation.js"),
                     "/quantum-flight.js" => include_bytes!("../../web/quantum-flight.js"),
@@ -253,3 +270,5 @@ pub(super) async fn try_serve(
     }
     Ok(true)
 }
+
+include!(concat!(env!("OUT_DIR"), "/ship_assets.rs"));

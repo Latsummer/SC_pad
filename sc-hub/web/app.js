@@ -1,3 +1,4 @@
+import { createShipProjection } from './ship-projection.js';
 import { setQuantumFlight } from './quantum-flight.js';
 import * as presentation from './ship-presentation.js';
 import { initializeScreenWake } from './screen-wake.js';
@@ -222,6 +223,7 @@ let shieldRenderer = null;
 let shieldScene = null;
 let shieldCamera = null;
 let shipGroup = null;
+let shipProjection = null;
 let shieldRenderPending = false;
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -869,8 +871,7 @@ function updateSceneHealthLabels(ratios, pulses = {}) {
   const hullRatio = clamp(ratios.hull, 0, 1);
   const hullPulse = pulses.hull;
   const theme = presentation.current();
-  hullHealthLabel.group.position.y = theme.hullOffset ?? 0;
-  hullHealthLabel.group.scale.setScalar(theme.hullScale ?? 1);
+  shipProjection.update(hullRatio, hullHealthLabel, theme);
   hullHealthLabel.barGroup.scale.y = theme.barScale ?? 1;
   const label = hullHealthLabel.value.userData;
   const font = `${theme.hullWeight ?? 600} 207px Arial, sans-serif`;
@@ -942,6 +943,8 @@ function createShieldScene() {
   shieldScene.add(shipGroup);
   SHIELD_SEGMENTS.forEach(createShieldSegment);
   createShieldHealthLabels();
+  shipProjection = createShipProjection(shipGroup, () => renderHealth());
+  if (!liveTelemetry) shipProjection.select(presentation.demoVehicle);
   if (document.fonts) {
     Promise.all([
       document.fonts.load('700 150px "IBM Plex Mono"'),
@@ -1076,6 +1079,7 @@ function renderHealth(ratios = healthDisplayState, pulses = {}) {
   hullBar.style.background = hullColor;
   hullBar.style.boxShadow = `0 0 8px ${hullColor}`;
   updateSceneHealthLabels(ratios, pulses);
+  requestShieldRender();
 }
 
 function pulseValue(element, delta) {
@@ -2836,6 +2840,7 @@ function applyTelemetryState() {
   } else if (walkState.occupancy === 'ship' && previous !== 'ship') {
     shipIdentityKnown = false;
   }
+  shipProjection?.select(walkState.occupancy === 'walk' ? null : vehicle);
   presentation.sync(vehicle, previous !== walkState.occupancy, shipIdentityKnown);
   mapTelemetryQuantum(actor?.state, vehicle);
   updateQuantumShieldDrain(dashboardState.quantumActive);
@@ -2902,6 +2907,7 @@ function syncDisplayMode() {
   if (liveTelemetry === useTelemetry) return;
   stopQuantumShieldDrain();
   liveTelemetry = useTelemetry;
+  shipProjection?.select(demo ? presentation.demoVehicle : null);
   renderedSourceMode = '';
   presentation.leave();
   renderedValues.clear();

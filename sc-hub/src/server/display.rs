@@ -102,7 +102,7 @@ pub(super) async fn serve_index(
             "aegis" => ("Aegis", "短剑 Gladius"),
             "gatac" => ("Gatac", "速伦 Syulen"),
             "drake" => ("Drake", "黑弯刀"),
-            _ => ("Origin", "600i"),
+            _ => ("Origin", "600i 旅行版"),
         };
         html = html
             .replacen(

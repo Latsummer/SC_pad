@@ -7,26 +7,31 @@ import * as gatacReveal from './gatac-reveal.js';
 const themes = {
   'rsi-mk2': {
     name: 'RSI', manufacturer: 'ROBERTS SPACE INDUSTRIES', demoShip: '宙斯 Mk II ES',
+    demoClass: 'RSI_Zeus_ES',
     shield: [0.37, 0.65, 1], shieldBrightness: 1.24, hullSegments: 20, reveal: rsiReveal,
   },
   aegis: {
     name: 'Aegis', manufacturer: 'AEGIS DYNAMICS', demoShip: '短剑 Gladius',
+    demoClass: 'AEGS_Gladius',
     shield: [0.42, 0.85, 0.87], shieldBrightness: 1.1, shieldText: '#edfaff',
     shieldCaption: '#9fbfc7', hullSegments: 16, barScale: .65, reveal: aegisReveal,
   },
   gatac: {
     name: 'Gatac', manufacturer: 'GATAC MANUFACTURE', demoShip: '速伦 Syulen',
+    demoClass: 'GAMA_Syulen',
     shieldThickness: .60, hullOffset: -.56, hullScale: .78, hullWeight: 400,
     shield: [0.65, 0.54, 1], shieldBrightness: 1.26, shieldText: '#f3edff',
     shieldCaption: '#b6a3d8', hullSegments: 12, barScale: .56, reveal: gatacReveal,
   },
   drake: {
     name: 'Drake', manufacturer: 'DRAKE INTERPLANETARY', demoShip: '黑弯刀',
+    demoClass: 'DRAK_Cutlass_Black',
     shieldText: "#ffedc8", shieldCaption: "#d3ba8d",
     shield: [1, 0.61, 0.18], reveal: drakeReveal,
   },
   origin: {
-    name: 'Origin', manufacturer: 'ORIGIN', demoShip: '600i',
+    name: 'Origin', manufacturer: 'ORIGIN', demoShip: '600i 旅行版',
+    demoClass: 'ORIG_600i_Touring',
     shield: [0.55, 0.96, 1], shieldBrightness: 1.18, hullWeight: 400, barScale: 0.45, reveal: originReveal,
     activate: () => import('./origin-glass.js').then(module => module.refreshGlass()).catch(console.warn),
   },
@@ -37,6 +42,7 @@ export function current() {
 }
 
 export const demoShip = themes[shipTheme.initial].demoShip;
+export const demoVehicle = { class_name: themes[shipTheme.initial].demoClass };
 
 // All animations receive the same dashboard elements, independent of layout selectors.
 function dashboardParts() {
