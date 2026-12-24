@@ -1,5 +1,6 @@
 import { setQuantumFlight } from './quantum-flight.js';
 import * as presentation from './ship-presentation.js';
+import { initializeScreenWake } from './screen-wake.js';
 import * as THREE from './vendor/three.module.min.js';
 
 let shipIdentityKnown = false;
@@ -3093,6 +3094,7 @@ initializeDashboard();
 initializeWalk();
 createShieldScene();
 initializeScreenToggle();
+initializeScreenWake();
 presentation.initialize({
   feedback: showTelemetryFeedback,
   redraw() {

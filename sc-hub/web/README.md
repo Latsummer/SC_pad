@@ -46,4 +46,6 @@ python3 -m http.server 8080 -d sc-hub/web
 
 平板上点击右上角全屏按钮可调用 Fullscreen API 隐藏浏览器地址栏、标签页和系统状态栏；再次点击退出。iPad Safari 若不支持文档全屏，可通过“添加到主屏幕”以独立窗口打开。
 
+展示页会尝试通过 Screen Wake Lock API 保持屏幕常亮，并在页面切回前台时自动重新申请。局域网 `http://` 页面通常不具备安全上下文，浏览器会隐藏 Wake Lock，此时页面会在首次触摸或按键后播放隐藏的静音循环视频作为兜底。浏览器若限制自动播放，需要先在页面内点一下。
+
 飞船和步行页共用的图标来自 [SharedIcons](https://github.com/The-Star-Citizen-Wikis/SharedIcons/tree/c21ca07f7bb0a2fc1fb4de93fd7982d0e83622d8/icons)。`assets/shared-icons.svg` 中的符号 ID 对应上游 `sc-icon-{id}.svg`，颜色跟随界面状态。
