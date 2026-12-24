@@ -111,22 +111,17 @@ html[data-theme="aegis"][data-view="ship"] {
   .annunciator-grid .annunciator.flashing { opacity: calc(.48 + var(--signal,1) * .52); }
 }
 
-/* Each moving piece samples the same 192 × 192 source as the header. */
 .aegis-boot {
   position: fixed; inset: 0; z-index: 1000; overflow: hidden;
   display: grid; place-items: center;
-  background: radial-gradient(ellipse at center,#0c211a,#030a08 50%,#010403);
-  .assembly { position: relative; width: min(49vmin, 420px); aspect-ratio: 1; }
-  .tracks, .piece, .bloom { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .tracks { overflow: visible; fill: none; stroke: #6fffb2; stroke-width: .32; }
-  .tracks .trace { stroke-width: .85; stroke: #ceffe1; filter: drop-shadow(0 0 2px #43ff95); }
-  .piece {
+  background: radial-gradient(ellipse at 50% 46%,#101d30,#050b14 62%,#020409);
+  .scene, canvas, .assembly > div { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .assembly { position: relative; width: min(54vmin, 490px); aspect-ratio: 1; }
+  .assembly > div {
     mask: url('../assets/sc-logo-aegis.svg') center / contain no-repeat;
-    background: linear-gradient(#f5fff9 19%,#adffd2 54%,#eefff5 64%);
+    background: linear-gradient(#fff,#c3cfdf);
   }
-  .port { clip-path: polygon(0 0,49.38% 0,49.38% 39%,47% 39%,47% 57%,0 57%); }
-  .starboard { clip-path: polygon(49.36% 0,100% 0,100% 57%,52% 57%,52% 39%,49.36% 39%); }
-  .axis { clip-path: inset(39% 48% 43% 47%); background: #e4ffed; }
-  .signature { background: #ff5652; }
-  .bloom { background: radial-gradient(ellipse 50% 19% at 49.4% 39%,#98ffc75e,transparent); }
+  .crest { clip-path: inset(0 0 43%); }
+  .assembly .signature { clip-path: inset(76% 0 0); background: #ff484b; }
+  .assembly .signal { mask: none; background: #ff484b; }
 }
