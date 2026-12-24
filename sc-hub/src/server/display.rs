@@ -13,7 +13,7 @@ use super::{
 };
 use crate::hub::UiHub;
 
-pub(super) const DISPLAY_THEMES: [&str; 4] = ["rsi-mk2", "aegis", "origin", "drake"];
+pub(super) const DISPLAY_THEMES: [&str; 5] = ["rsi-mk2", "aegis", "gatac", "origin", "drake"];
 
 fn random_fallback_theme() -> &'static str {
     let nanos = SystemTime::now()
@@ -30,6 +30,7 @@ fn random_fallback_theme() -> &'static str {
 pub(super) fn initial_theme(query: &str, state: &Value) -> (&'static str, bool) {
     match query_value(query, "theme").as_deref() {
         Some("aegis") => return ("aegis", false),
+        Some("gatac") => return ("gatac", false),
         Some("origin") => return ("origin", false),
         Some("drake") => return ("drake", false),
         Some("rsi-mk2") => return ("rsi-mk2", false),
@@ -59,6 +60,11 @@ pub(super) fn initial_theme(query: &str, state: &Value) -> (&'static str, bool) 
         || matches!(prefix, Some("aegs" | "aegis"))
     {
         ("aegis", false)
+    } else if maker.starts_with("盖塔克")
+        || matches_maker("gatac", "manufacture")
+        || matches!(prefix, Some("gama" | "gatac"))
+    {
+        ("gatac", false)
     } else if maker.starts_with("德雷克")
         || matches_maker("drake", "interplanetary")
         || matches_maker("drak", "interplanetary")
@@ -87,6 +93,7 @@ pub(super) async fn serve_index(
     if theme != "rsi-mk2" {
         let (brand, ship) = match theme {
             "aegis" => ("Aegis", "短剑 Gladius"),
+            "gatac" => ("Gatac", "速伦 Syulen"),
             "drake" => ("Drake", "黑弯刀"),
             _ => ("Origin", "600i"),
         };

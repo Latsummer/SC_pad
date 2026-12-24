@@ -188,6 +188,16 @@ async fn control_and_display_surfaces_expose_separate_routes() {
     assert!(body.contains(r#"data-theme="aegis""#));
     assert!(body.contains("Aegis 飞船控制台"));
     assert!(!body.contains(r#"name="sc-theme-fallback""#));
+    hub.publish_snapshot(
+        json!({"vehicle":{"class_name":"GAMA_Syulen"}}),
+        json!({}),
+        json!({}),
+    )
+    .await;
+    let (_, body) = request(display_addr, "GET", "/", "").await;
+    assert!(body.contains(r#"data-theme="gatac""#));
+    assert!(body.contains("Gatac 飞船控制台"));
+    assert!(!body.contains(r#"name="sc-theme-fallback""#));
     let (_, body) = request(display_addr, "GET", "/?theme=rsi-mk2", "").await;
     assert!(body.contains(r#"data-theme="rsi-mk2""#));
     assert!(!body.contains(r#"name="sc-theme-fallback""#));
@@ -200,6 +210,17 @@ async fn control_and_display_surfaces_expose_separate_routes() {
         assert_eq!(
             initial_theme("", &json!({"vehicle":vehicle})),
             ("aegis", false)
+        );
+    }
+    for vehicle in [
+        json!({"class_name":"GAMA_Syulen"}),
+        json!({"manufacturer":"Gatac Manufacture"}),
+        json!({"manufacturer":"Gatac"}),
+        json!({"manufacturer":"盖塔克制造"}),
+    ] {
+        assert_eq!(
+            initial_theme("", &json!({"vehicle":vehicle})),
+            ("gatac", false)
         );
     }
     for vehicle in [
@@ -221,22 +242,30 @@ async fn control_and_display_surfaces_expose_separate_routes() {
         assert!(fallback);
     }
     assert!(DISPLAY_THEMES.contains(&"aegis"));
+    assert!(DISPLAY_THEMES.contains(&"gatac"));
     assert_eq!(initial_theme("demo=1", &json!({})), ("rsi-mk2", false));
     let (_, body) = request(display_addr, "GET", "/?theme=drake&demo=1", "").await;
     assert!(body.contains(r#"data-theme="drake" data-view="ship""#));
     let (_, body) = request(display_addr, "GET", "/?theme=aegis&demo=1", "").await;
     assert!(body.contains(r#"data-theme="aegis" data-view="ship""#));
     assert!(body.contains("短剑 Gladius"));
+    let (_, body) = request(display_addr, "GET", "/?theme=gatac&demo=1", "").await;
+    assert!(body.contains(r#"data-theme="gatac" data-view="ship""#));
+    assert!(body.contains("速伦 Syulen"));
     for path in [
         "/aegis-sequences.js",
         "/aegis-field.js",
         "/aegis-reveal.js",
+        "/gatac-engrave.js",
+        "/gatac-reveal.js",
         "/screen-wake.js",
         "/assets/screen-wake.mp4",
         "/assets/screen-wake.webm",
         "/themes/aegis.css",
+        "/themes/gatac.css",
         "/themes/sdr-wide-gamut.css",
         "/assets/sc-logo-aegis.svg",
+        "/assets/sc-logo-gatac.svg",
         "/drake-reveal.js",
         "/drake-reveal.css",
         "/themes/drake.css",

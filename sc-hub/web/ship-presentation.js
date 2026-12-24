@@ -2,6 +2,7 @@ import * as rsiReveal from './rsi-reveal.js';
 import * as originReveal from './origin-reveal.js';
 import * as drakeReveal from './drake-reveal.js';
 import * as aegisReveal from './aegis-reveal.js';
+import * as gatacReveal from './gatac-reveal.js';
 
 const themes = {
   'rsi-mk2': {
@@ -12,6 +13,11 @@ const themes = {
     name: 'Aegis', manufacturer: 'AEGIS DYNAMICS', demoShip: '短剑 Gladius',
     shield: [0.42, 0.85, 0.87], shieldBrightness: 1.1, shieldText: '#edfaff',
     shieldCaption: '#9fbfc7', hullSegments: 16, barScale: .65, reveal: aegisReveal,
+  },
+  gatac: {
+    name: 'Gatac', manufacturer: 'GATAC MANUFACTURE', demoShip: '速伦 Syulen',
+    shield: [0.68, 0.54, 1], shieldBrightness: 1.14, shieldText: '#f3edff',
+    shieldCaption: '#b6a3d8', hullSegments: 12, barScale: .56, reveal: gatacReveal,
   },
   drake: {
     name: 'Drake', manufacturer: 'DRAKE INTERPLANETARY', demoShip: '黑弯刀',
@@ -86,6 +92,8 @@ function matchedTheme(vehicle) {
   const className = vehicle?.class_name;
   if (/^(?:aegis(?:$|[ _-]|dynamics)|圣盾)/i.test(manufacturer) ||
       /^(?:aegs|aegis)_/i.test(className)) return 'aegis';
+  if (/^(?:gatac(?:$|[ _-]|manufacture)|盖塔克)/i.test(manufacturer) ||
+      /^(?:gama|gatac)_/i.test(className)) return 'gatac';
   if (/^(?:drak(?:e)?(?:$|[ _-]|interplanetary)|德雷克)/i.test(manufacturer) ||
       /^drake?_/i.test(className)) return 'drake';
   if (/^(?:orig(?:in)?(?:$|[ _-]|jumpworks)|起源)/i.test(manufacturer) ||
