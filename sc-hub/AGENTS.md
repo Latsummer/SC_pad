@@ -52,9 +52,30 @@
 ## 前端交互
 
 - 目标设备以触摸屏为主。按钮的主要反馈放在 `:active` 和松开后的回弹，不依赖鼠标 hover。
-- 修改某个主题时保持 RSI、Origin、Drake 各自风格独立，不把一个主题的材质或光效混入另一个主题。
+- 厂商样式放在 `web/themes/`，用 `html[data-theme="…"][data-view="ship"]` 限定飞船页。共享 DOM 中的专属图标默认隐藏，切换厂商和步行页时检查有无残留。
 - 保持展示页的大屏自适应和小屏布局。新增固定尺寸前先检查窄屏和常见平板分辨率。
 - 修改 JavaScript 后执行 `node --check`，修改样式后检查至少一个实际页面或截图。
+
+### 船厂主题与自动匹配
+
+- 首屏由 `src/server/display.rs` 的 `initial_theme` 选择，`web/theme-init.js` 在首次绘制前处理预览和已保存的选择，随后由 `web/ship-presentation.js` 的 `sync` 和 `matchedTheme` 跟随遥测。遇到首屏闪错主题，按这个顺序排查。
+- 新增船厂时对齐后端 `DISPLAY_THEMES`、前端 `valid`、`themes` 和 `web/index.html` 的主题菜单。前后端都要检查中英文 `manufacturer` 和 `class_name` 前缀。RSI 虽是 HTML 默认值，也要显式匹配，否则会落入随机分支。
+- 验证自动匹配时使用无 `demo`、无 `theme` 参数的展示页和干净的浏览器上下文，配合遥测或回放。检查已知型号、未知型号连续多帧、手动选主题后换船。未知型号应沿用首屏随机结果，换船后重新匹配，允许随机抽到相同主题。
+- 首屏通过字符串替换修改 HTML。改动根节点属性、标题或 `theme-init.js` 标签后，检查实际服务返回的 HTML 中 `data-theme`、`sc-theme-fallback` 和广色域标记是否按条件生效。
+
+### 视觉与动画调试
+
+在仓库根目录启动静态预览，端口占用时换一个空闲端口。
+
+```sh
+python3 -m http.server 18765 --bind 127.0.0.1 --directory sc-hub/web
+```
+
+- 用 `http://127.0.0.1:18765/?demo=1&theme=gatac` 调整界面，追加 `&boot=1` 重播开机动画。可替换为 `rsi-mk2`、`aegis`、`origin`、`drake`。若预览与参数不符，先检查该预览保存的手动选择。
+- 可用 1366×900 和 1024×768 对照截图。点亮供能和控制键，切换“模拟受损”和“恢复正常”，检查标题换行、触控区域、告警亮灭两帧和文字对比度。告警灯沿用网格的 `--signal`，避免遥测刷新时重建灯或重启闪烁。
+- 护盾和船体读数由 `web/app.js` 中的 Three.js 场景绘制。若改 CSS 后读数没动，检查 `sampleSegmentLayout`、`updateSceneHealthLabels` 和主题参数。切换主题时即使护盾数值未变，也要让缓存的几何体按新主题重绘。
+- 动画检查入场、拼合、定格和仪表盘接管，随机效果多播几次。播放中切换主题，确认 `cancel()` 停止动画帧并清理旧图层。备选稿放在 `archive/intros/`，恢复方法写在 `archive/README.md`，不注册到发布资源。
+- 静态预览不会执行 Rust 首屏逻辑，也无法发现漏嵌资源。若静态页正常而发布页异常，重新构建并重启服务，再从展示端口检查资源响应和浏览器控制台。
 
 ## 安全与配置
 
