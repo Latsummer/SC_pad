@@ -10,8 +10,8 @@ const themes = {
   },
   aegis: {
     name: 'Aegis', manufacturer: 'AEGIS DYNAMICS', demoShip: '短剑 Gladius',
-    shield: [0.33, 1, 0.57], shieldBrightness: 1.18, shieldText: '#afffca',
-    shieldCaption: '#78cfa0', hullSegments: 16, barScale: .65, reveal: aegisReveal,
+    shield: [0.42, 0.85, 0.87], shieldBrightness: 1.1, shieldText: '#edfaff',
+    shieldCaption: '#9fbfc7', hullSegments: 16, barScale: .65, reveal: aegisReveal,
   },
   drake: {
     name: 'Drake', manufacturer: 'DRAKE INTERPLANETARY', demoShip: '黑弯刀',
