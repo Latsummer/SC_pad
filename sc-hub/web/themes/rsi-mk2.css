@@ -574,7 +574,10 @@ button.brand-mark:active { transform: scale(.94); }
   display: flex; align-items: center; width: 100%; gap: 14px; height: 50px; padding: 0 12px;
   cursor: pointer; color: var(--text); background: transparent; border: 0; border-radius: 11px;
 }
-#theme-picker img { width: 48px; height: 26px; object-fit: contain; filter: brightness(0) invert(1); }
+#theme-picker img { width: 48px; height: 26px; object-fit: contain; }
+#theme-picker [data-ship-theme="rsi-mk2"] img {
+  filter: brightness(1.9) saturate(1.5);
+}
 #theme-picker button[aria-pressed="true"] { background: #c6e7ff22; }
 #theme-picker button[aria-pressed="true"]::after { content: "✓"; color: var(--cyan); margin-left: auto; }
 
