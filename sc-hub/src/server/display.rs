@@ -77,6 +77,13 @@ pub(super) fn initial_theme(query: &str, state: &Value) -> (&'static str, bool) 
         || matches!(prefix, Some("orig" | "origin"))
     {
         ("origin", false)
+    } else if maker.starts_with("罗伯茨")
+        || maker == "rsi"
+        || maker.starts_with("rsi ")
+        || matches_maker("roberts", "spaceindustries")
+        || prefix == Some("rsi")
+    {
+        ("rsi-mk2", false)
     } else {
         (random_fallback_theme(), true)
     }

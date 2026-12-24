@@ -98,6 +98,8 @@ function matchedTheme(vehicle) {
       /^drake?_/i.test(className)) return 'drake';
   if (/^(?:orig(?:in)?(?:$|[ _-]|jumpworks)|起源)/i.test(manufacturer) ||
       /^orig(?:in)?_/i.test(className)) return 'origin';
+  if (/^(?:rsi(?:$| )|roberts(?:$|[ _-]|spaceindustries)|罗伯茨)/i.test(manufacturer) ||
+      /^rsi_/i.test(className)) return 'rsi-mk2';
   if (!fallbackTheme) fallbackTheme = randomFallbackTheme();
   fallbackThemeUsed = true;
   return fallbackTheme;

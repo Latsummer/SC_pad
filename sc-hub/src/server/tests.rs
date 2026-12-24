@@ -232,6 +232,17 @@ async fn control_and_display_surfaces_expose_separate_routes() {
             ("drake", false)
         );
     }
+    for vehicle in [
+        json!({"class_name":"RSI_Zeus_MkII_ES"}),
+        json!({"manufacturer":"RSI"}),
+        json!({"manufacturer":"Roberts Space Industries"}),
+        json!({"manufacturer":"罗伯茨太空工业"}),
+    ] {
+        assert_eq!(
+            initial_theme("", &json!({"vehicle":vehicle})),
+            ("rsi-mk2", false)
+        );
+    }
     for state in [
         json!({}),
         json!({"vehicle":{"class_name":"ANVL_Arrow"}}),
@@ -241,8 +252,9 @@ async fn control_and_display_surfaces_expose_separate_routes() {
         assert!(DISPLAY_THEMES.contains(&theme));
         assert!(fallback);
     }
-    assert!(DISPLAY_THEMES.contains(&"aegis"));
-    assert!(DISPLAY_THEMES.contains(&"gatac"));
+    for theme in ["rsi-mk2", "aegis", "gatac", "origin", "drake"] {
+        assert!(DISPLAY_THEMES.contains(&theme));
+    }
     assert_eq!(initial_theme("demo=1", &json!({})), ("rsi-mk2", false));
     let (_, body) = request(display_addr, "GET", "/?theme=drake&demo=1", "").await;
     assert!(body.contains(r#"data-theme="drake" data-view="ship""#));

@@ -24,7 +24,7 @@ python3 -m http.server 8080 -d sc-hub/web
 
 ## 页面主题
 
-飞船页根据遥测中的厂商名称或载具类名前缀识别 Aegis、Gatac、Origin 和 Drake；其他无法识别的飞船会从 RSI Mk II、Aegis、Gatac、Origin、Drake 五套主题中随机回落，同一载具在本次页面会话中保持稳定。步行页沿用当前飞船主题的界面风格：RSI 使用 Mk II 仪表面板，Aegis 使用银灰装甲面板，Gatac 使用深紫仪盘面板，Origin 使用珍珠玻璃面板，Drake 使用琥珀色工业面板，五套外观共用遥测、控制动作和护盾模型。
+飞船页根据遥测中的厂商名称或载具类名前缀识别 RSI、Aegis、Gatac、Origin 和 Drake；其他无法识别的飞船会从 RSI Mk II、Aegis、Gatac、Origin、Drake 五套主题中随机回落，同一载具在本次页面会话中保持稳定。步行页沿用当前飞船主题的界面风格：RSI 使用 Mk II 仪表面板，Aegis 使用银灰装甲面板，Gatac 使用深紫仪盘面板，Origin 使用珍珠玻璃面板，Drake 使用琥珀色工业面板，五套外观共用遥测、控制动作和护盾模型。
 
 - `/?theme=drake&demo=1&boot=1` 预览黑弯刀与启动自检。去掉 `boot=1` 可直接查看仪表。
 - `/?theme=drake`、`/?theme=origin` 和 `/?theme=rsi-mk2` 可强制预览外观，仍接入服务当前的数据源和控制接口。
@@ -40,12 +40,13 @@ python3 -m http.server 8080 -d sc-hub/web
 
 主题和动画成套选择。`ship-presentation.js` 的 `themes` 表负责配对，`dashboardParts()` 统一查找仪表节点。`app.js` 只在状态变化时同步主题、触发入场或取消播放，各套界面共用遥测和操作逻辑。
 
-外观样式在 `themes/`，Origin 的背景折射由 `origin-glass.js` 处理。动画使用独立的 `drake-reveal.js` / `rsi-reveal.js` / `origin-reveal.js` 和各自同名的 CSS。每个动画模块提供 `play(parts)` 和 `cancel()`，自行管理画布、时间轴和清理。修改动画无需改飞船逻辑。新增静态文件时需在 `src/server.rs` 的展示页路由中嵌入，并重新编译。
+外观样式在 `themes/`，Origin 的背景折射由 `origin-glass.js` 处理。各厂商的动画入口为对应的 `*-reveal.js`。每个动画模块提供 `play(parts)` 和 `cancel()`，自行管理画布、时间轴和清理。修改动画无需改飞船逻辑。新增静态文件时需在 `src/server/assets.rs` 的展示页路由中嵌入，并重新编译。
 
 - Drake：约 8 秒的绿屏终端启动，逐行打印橙色标志，仪表扫屏、按键分组落位。自检为过场视觉效果，不代表实际设备连接状态。
 - RSI：约 8 秒的制图台过场，辅助线与 RSI 标志同步起笔，辅助线先完成并退场，随后进入飞船界面。
 - Origin：约 8 秒的液态玻璃过场，光源先在黑暗中建立，Logo 的轨道、字母等独立部件依次以折射玻璃形态生长，随后凝成黑色静态标志并过渡到毛玻璃飞船界面。
-- Gatac：约 8 秒的悬浮三角重力仪过场，三组断开三角框架从重力场中升起，三角脉冲穿过阵列并推弯线框，悬浮薄片脱离后在三个顶点归位，五个角形字标部件与底部四枚紫色三角片从不同方向旋转浮入并拼成完整 SVG 标志，再过渡到深紫仪盘界面。
+- Aegis：磁力护盾收拢成圣盾徽标，随后显示品牌字标。战术拦截已收入[动画备选稿](../archive/README.md)。
+- Gatac：四层三角框分段旋转，36 枚碎片悬浮后归位。字标拼合时，三角框逐层错开 5°，淡出后只保留标志。
 
 平板上点击右上角全屏按钮可调用 Fullscreen API 隐藏浏览器地址栏、标签页和系统状态栏；再次点击退出。iPad Safari 若不支持文档全屏，可通过“添加到主屏幕”以独立窗口打开。
 
