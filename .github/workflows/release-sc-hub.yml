@@ -57,16 +57,17 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $package = 'dist/sc-hub-windows-x64'
+          $package = "dist/$($env:RELEASE_TAG)-windows-x64"
+          $archive = "$package.zip"
           New-Item -ItemType Directory -Force $package | Out-Null
           Copy-Item 'sc-hub/target/release/sc-hub.exe' $package
           Copy-Item 'sc-hub/README.md' $package
-          Compress-Archive -Path "$package/*" -DestinationPath 'dist/sc-hub-windows-x64.zip' -Force
+          Compress-Archive -Path "$package/*" -DestinationPath $archive -Force
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: sc-hub-windows-x64-${{ env.RELEASE_TAG }}
-          path: dist/sc-hub-windows-x64.zip
+          name: ${{ env.RELEASE_TAG }}-windows-x64
+          path: dist/${{ env.RELEASE_TAG }}-windows-x64.zip
           if-no-files-found: error
           retention-days: 30
       - name: Generate sc-hub release notes
@@ -83,7 +84,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $tag = $env:RELEASE_TAG
-          $asset = 'dist/sc-hub-windows-x64.zip'
+          $asset = "dist/$tag-windows-x64.zip"
           gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release edit $tag `
