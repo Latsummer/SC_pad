@@ -206,10 +206,7 @@ async fn control_and_display_surfaces_expose_separate_routes() {
     assert!(body.contains(r#"data-theme="aegis" data-view="ship""#));
     assert!(body.contains("短剑 Gladius"));
     for path in [
-        "/aegis-hologram.js",
-        "/aegis-vector.js",
-        "/aegis-battle.js",
-        "/aegis-flight.js",
+        "/aegis-field.js",
         "/aegis-reveal.js",
         "/screen-wake.js",
         "/assets/screen-wake.mp4",
