@@ -1310,3 +1310,51 @@ html[data-view="walk"][data-theme="origin"] .footer-actions button {
   html[data-view="walk"] .personnel-card { min-height: 610px; }
   html[data-view="walk"] .walk-bottom { height: 112px; }
 }
+
+html[data-view="walk"][data-theme="rsi-mk2"] {
+  .walk-dashboard .module-head h2::before { content: ""; }
+  .contract-objective-block {
+    background: linear-gradient(120deg,#26395357,transparent 72%),
+      linear-gradient(#80b6ff08 1px,transparent 1px) center / 32px 32px,
+      linear-gradient(90deg,#80b6ff08 1px,transparent 1px) center / 32px 32px,#0a1421;
+    border-radius: 2px; border-color: #37465c; border-left-color: var(--amber);
+  }
+  .contract-progress-track {
+    height: 7px; border-radius: 0;
+    mask: repeating-linear-gradient(90deg,black 0 calc(2% - 2px),transparent 0 2%);
+  }
+  .vital-ring-dial::before {
+    mask: radial-gradient(farthest-side,transparent 86%,black 88%),
+      repeating-conic-gradient(black 0 86deg,transparent 86deg 90deg);
+    mask-composite: intersect;
+  }
+  .vital-ring-dial::after {
+    background: repeating-conic-gradient(#99c1f4 0 1deg,transparent 1deg 15deg);
+    mask: radial-gradient(farthest-side,transparent calc(100% - 3px),black calc(100% - 2px));
+  }
+  .vital-ring:not(.is-warning,.is-danger) .vital-ring-reading strong { color: var(--text); }
+  .contract-time-block b,.wallet-value strong { font-variant-numeric: tabular-nums; }
+}
+
+/* Leave room for all four environmental readings on short displays. */
+html[data-view="walk"]:is([data-theme="rsi-mk2"],[data-theme="drake"]) {
+  @media (min-width: 911px) and (max-height: 820px) {
+    .environment-body { padding-block: 4px; gap: 2px; }
+    .environment-reading,.environment-secondary > div { padding-block: 2px; gap: 2px; }
+    .atmosphere-state { margin: 0; padding-block: 4px; }
+    .environment-reading b,.environment-secondary b { font-size: clamp(17px,3vh,23px); }
+  }
+  @media (min-width: 911px) and (max-height: 680px) {
+    .vital-secondary .vital-stat { padding-block: 4px; gap: 2px; }
+    .vital-secondary .vital-stat b { font-size: 18px; }
+    .vital-ring-dial { gap: 1px; }
+    .atmosphere-icon { width: 24px; height: 24px; }
+    .wallet-value strong { font-size: 26px; }
+    .location-english { display: none; }
+  }
+  @media (max-width: 760px) {
+    .walk-bottom { grid-template-columns: 1fr; grid-template-rows: 134px 100px; height: auto; }
+    .location-body { flex-wrap: wrap; gap: 6px 12px; align-content: center; }
+    .location-path { flex-basis: 100%; border: 0; }
+  }
+}

@@ -21,15 +21,25 @@ document.body.insertAdjacentHTML('beforeend', `
               <path pathLength="1" d="M149.83 50.84h-.07v-.02h-3.21l-.02.02-4.56 17.86-.03.07h3.23l.03-.07z"/>
             </g>
       </svg>
-      <img class="draft-logo-final" src="./assets/rsi-logo-revealed.svg" alt="" draggable="false" />
+      <img class="draft-logo-final" alt="" draggable="false" />
     </div>
   </div>
 `);
 const overlay = document.querySelector('#manufacturer-reveal');
-const draftLogoPreload = overlay.querySelector('.draft-logo-final');
-if (typeof draftLogoPreload?.decode === 'function') {
-  void draftLogoPreload.decode().catch(() => {});
+// Static previews and the embedded server both ship the original two-colour SVG.
+async function preloadLogo(image) {
+  const source = './assets/rsi-logo.svg';
+  try {
+    const response = await fetch(source);
+    if (!response.ok) throw new Error(response.statusText);
+    const svg = (await response.text()).replace('fill:#808285', 'fill:#e7f1fa');
+    image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    await image.decode?.();
+  } catch {
+    image.src = source;
+  }
 }
+void preloadLogo(overlay.querySelector('.draft-logo-final'));
 
 let revealToken = 0;
 let revealAnimations = [];
@@ -293,7 +303,8 @@ function drawDraftFrame(scene, time) {
 
   // Guides and the RSI strokes start together. The guides sweep ahead while
   // the mark keeps moving at a steady pen speed over the finished plot.
-  const inkFade = 1 - revealProgress(time, 5400, 500, revealEasing.in);
+  const logoReady = scene.logo.complete && scene.logo.naturalWidth > 0;
+  const inkFade = logoReady ? 1 - revealProgress(time, 5400, 500, revealEasing.in) : 1;
   if (inkFade > 0) {
     ctx.save();
     ctx.setTransform(
@@ -329,7 +340,7 @@ function drawDraftFrame(scene, time) {
   }
 
   const logoAlpha = revealProgress(time, 4780, 780, revealEasing.out);
-  if (logoAlpha > 0 && scene.logo.complete && scene.logo.naturalWidth > 0) {
+  if (logoAlpha > 0 && logoReady) {
     ctx.save();
     ctx.globalAlpha = logoAlpha;
     ctx.drawImage(scene.logo, stageLeft, stageTop, stageWidth, stageHeight);
