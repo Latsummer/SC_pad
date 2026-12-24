@@ -72,6 +72,11 @@ pub(super) async fn try_serve(
         | "/theme-init.js"
         | "/ship-presentation.js"
         | "/rsi-reveal.js"
+        | "/aegis-sequences.js"
+        | "/aegis-vector.js"
+        | "/aegis-battle.js"
+        | "/aegis-flight.js"
+        | "/aegis-hologram.js"
         | "/aegis-field.js"
         | "/aegis-reveal.js"
         | "/drake-reveal.js"
@@ -89,6 +94,11 @@ pub(super) async fn try_serve(
                     "/ship-presentation.js" => include_bytes!("../../web/ship-presentation.js"),
                     "/quantum-flight.js" => include_bytes!("../../web/quantum-flight.js"),
                     "/rsi-reveal.js" => include_bytes!("../../web/rsi-reveal.js"),
+                    "/aegis-sequences.js" => include_bytes!("../../web/aegis-sequences.js"),
+                    "/aegis-vector.js" => include_bytes!("../../web/aegis-vector.js"),
+                    "/aegis-battle.js" => include_bytes!("../../web/aegis-battle.js"),
+                    "/aegis-flight.js" => include_bytes!("../../web/aegis-flight.js"),
+                    "/aegis-hologram.js" => include_bytes!("../../web/aegis-hologram.js"),
                     "/aegis-field.js" => include_bytes!("../../web/aegis-field.js"),
                     "/aegis-reveal.js" => include_bytes!("../../web/aegis-reveal.js"),
                     "/drake-reveal.js" => include_bytes!("../../web/drake-reveal.js"),

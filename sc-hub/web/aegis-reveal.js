@@ -1,4 +1,31 @@
+import { hologram } from './aegis-hologram.js';
+import { drawBattle } from './aegis-battle.js';
+import { drawFlight } from './aegis-flight.js';
+import { ramp } from './aegis-vector.js';
 import { drawField } from './aegis-field.js';
+import { grating, intercept, fold } from './aegis-sequences.js';
+
+const variants = { field: drawField, grating, intercept, fold, fighter };
+let projection;
+let seed;
+
+function fighter(ctx, elapsed, w, h, size) {
+  const t = elapsed + 0.31 * ramp(elapsed, 0, 3.4);
+  drawBattle(ctx, t, w, h);
+  if (projection?.lost()) {
+    projection.dispose();
+    projection = null;
+  }
+  drawFlight(ctx, t, w, h, size, seed, projection);
+}
+
+const names = Object.keys(variants);
+
+function selectVariant() {
+  const preview = new URLSearchParams(location.search).get('aegisIntro');
+  if (Object.hasOwn(variants, preview)) return preview;
+  return names[Math.floor(Math.random() * names.length)];
+}
 
 const INTRO_MS = 8000;
 const LOGO_AT_MS = INTRO_MS - 2000;
@@ -10,6 +37,8 @@ let frame;
 
 export function cancel() {
   cancelAnimationFrame(frame);
+  projection?.dispose();
+  projection = null;
   for (const animation of sequence) animation.cancel();
   sequence = [];
   overlay?.remove();
@@ -23,6 +52,7 @@ function animate(node, frames, delay, duration, easing = 'ease-in-out') {
 }
 
 function film(stage, clock) {
+  const draw = variants[stage.dataset.intro];
   const canvas = stage.querySelector('canvas');
   const ctx = canvas.getContext('2d');
   const mark = stage.querySelector('.assembly');
@@ -31,6 +61,12 @@ function film(stage, clock) {
   ], 0, 5220, 'linear');
   animate(mark, [{ opacity: 0 }, { opacity: 1 }], 4870, 290);
   if (!ctx) return;
+  const light = draw === fighter ? document.createElement('canvas') : null;
+  if (light) {
+    canvas.after(light);
+    seed = Math.random() * 1000;
+    projection = hologram(light);
+  }
 
   function paint() {
     const t = (clock.currentTime ?? 0) / 1000;
@@ -41,10 +77,14 @@ function film(stage, clock) {
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
         canvas.height = height;
+        if (light) {
+          light.width = width;
+          light.height = height;
+        }
       }
       ctx.setTransform(ratio,0,0,ratio,0,0);
       ctx.clearRect(0,0,w,h);
-      drawField(ctx, t, w, h, mark.getBoundingClientRect().width);
+      draw(ctx, t, w, h, mark.getBoundingClientRect().width);
     }
     if (t < 5.22) frame = requestAnimationFrame(paint);
   }
@@ -55,6 +95,7 @@ export function play(parts) {
   cancel();
   overlay = document.createElement('div');
   overlay.className = 'aegis-boot';
+  overlay.dataset.intro = selectVariant();
   overlay.setAttribute('aria-hidden', 'true');
   overlay.innerHTML = `
     <div class="scene"><canvas></canvas></div>

@@ -23,6 +23,8 @@ cargo run --locked --manifest-path sc-hub/Cargo.toml
 
 选择控制面「游戏遥测」中的「使用模拟源」即可连接官方 SDK 模拟遥测，无需启动参数。「交互 Demo」则是浏览器本地交互演示，切换会断开遥测并停止录制或回放，每台设备独立模拟，不向游戏发送指令。单个展示页仍可用 `?demo=1` 独立预览，不受控制面切换影响。
 
+Aegis 预览页 `/?demo=1&theme=aegis&boot=1` 每次播放时随机选择一套开机动画。追加 `&aegisIntro=field`（磁力护盾）、`&aegisIntro=fighter`（全息战机）、`&aegisIntro=grating`（光栅干涉）、`&aegisIntro=intercept`（战术拦截）或 `&aegisIntro=fold`（拓扑折叠）可固定预览。
+
 控制面「连接与端口设置」可调整展示端口、局域网地址、游戏遥测地址与端口、SC Pad TCP 开关与端口、USB 串口与波特率。点击「保存并应用」后设置立即生效并写入 JSON 配置；展示页和 Pad 监听会动态重绑，无需退出程序。控制面自身端口属于启动入口，通过 `--control-port` 指定。
 
 实时模式在控制面输入游戏内设置的遥测口令并点击「连接实时」。首次收到实时遥测帧后，服务会将口令以**明文**写入当前用户的 JSON 配置文件（字段 `passphrase`）。Windows 默认使用 `%APPDATA%\sc-hub\config.json`，macOS 使用 `~/Library/Application Support/sc-hub/config.json`，Linux 使用 `$XDG_CONFIG_HOME/sc-hub/config.json` 或 `~/.config/sc-hub/config.json`。可用环境变量 `SC_HUB_CONFIG` 指定文件路径。请勿分享配置文件。
