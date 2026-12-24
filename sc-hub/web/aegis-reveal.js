@@ -1,24 +1,7 @@
-import { hologram } from './aegis-hologram.js';
-import { drawBattle } from './aegis-battle.js';
-import { drawFlight } from './aegis-flight.js';
-import { ramp } from './aegis-vector.js';
 import { drawField } from './aegis-field.js';
-import { grating, intercept, fold } from './aegis-sequences.js';
+import { intercept } from './aegis-sequences.js';
 
-const variants = { field: drawField, grating, intercept, fold, fighter };
-let projection;
-let seed;
-
-function fighter(ctx, elapsed, w, h, size) {
-  const t = elapsed + 0.31 * ramp(elapsed, 0, 3.4);
-  drawBattle(ctx, t, w, h);
-  if (projection?.lost()) {
-    projection.dispose();
-    projection = null;
-  }
-  drawFlight(ctx, t, w, h, size, seed, projection);
-}
-
+const variants = { field: drawField, intercept };
 const names = Object.keys(variants);
 
 function selectVariant() {
@@ -37,8 +20,6 @@ let frame;
 
 export function cancel() {
   cancelAnimationFrame(frame);
-  projection?.dispose();
-  projection = null;
   for (const animation of sequence) animation.cancel();
   sequence = [];
   overlay?.remove();
@@ -61,12 +42,6 @@ function film(stage, clock) {
   ], 0, 5220, 'linear');
   animate(mark, [{ opacity: 0 }, { opacity: 1 }], 4870, 290);
   if (!ctx) return;
-  const light = draw === fighter ? document.createElement('canvas') : null;
-  if (light) {
-    canvas.after(light);
-    seed = Math.random() * 1000;
-    projection = hologram(light);
-  }
 
   function paint() {
     const t = (clock.currentTime ?? 0) / 1000;
@@ -77,10 +52,6 @@ function film(stage, clock) {
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
         canvas.height = height;
-        if (light) {
-          light.width = width;
-          light.height = height;
-        }
       }
       ctx.setTransform(ratio,0,0,ratio,0,0);
       ctx.clearRect(0,0,w,h);

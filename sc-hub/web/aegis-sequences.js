@@ -19,7 +19,7 @@ function stage(render) {
     ctx.scale(size / 192, size / 192);
     ctx.translate(-94.8, -mix(70.5, 96, ramp(t, 3.48, 4.9)));
     ctx.globalCompositeOperation = 'lighter';
-    render(ctx, t, (Math.hypot(w, h) * 96) / size + 30);
+    render(ctx, t);
     ctx.restore();
   };
 }
@@ -46,64 +46,6 @@ function flare(ctx, x, y, r, color, opacity) {
   ctx.globalAlpha = opacity;
   ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
-
-// Two curved diffraction gratings drift out of phase. A third, phase-shifted
-// lattice is visible through the emblem only as the scanner crosses it.
-function lattice(ctx, t, side, alpha) {
-  const align = ramp(t, 2.65, 4.55);
-  const spread = ramp(t, 0.47, 1.76);
-  ctx.save();
-  ctx.translate(94.8, 70.5);
-  ctx.rotate((1 - align) * (0.65 * Math.sin(t * 1.47) + side * (0.13 + 0.1 * Math.sin(t * 2.4))));
-  const step = mix(0.08, 2.35, spread);
-  const ink = ctx.createRadialGradient(0, 0, 2, 0, 0, 181);
-  ink.addColorStop(0, silver);
-  ink.addColorStop(0.56, side > 0 ? '#ff2034' : '#aec7ec');
-  ink.addColorStop(1, '#02030500');
-  for (let i = -59; i <= 59; i++) {
-    const path = new Path2D();
-    const y = i * step;
-    const bend = (1 - align) * spread * (side * 31 * Math.sin(i * 0.042 + t * 1.9) + y * 0.23);
-    path.moveTo(-235, y - bend);
-    path.bezierCurveTo(-46, y + bend * 2.6, 46, y - bend * 2.6, 235, y + bend);
-    const beat = 0.5 + 0.5 * Math.cos(i * (0.32 + 0.19 * Math.sin(t * 1.93)) + side * t * 4.7);
-    stroke(ctx, path, ink, 0.36 + 0.54 * beat, alpha * (0.25 + 0.75 * beat));
-  }
-  ctx.restore();
-}
-
-export const grating = stage((ctx, t, extent) => {
-  const reveal = ramp(t, 2.4, 4.4);
-  const energy = ramp(t, 0.47, 1.3) * (1 - ramp(t, 3, 4.52));
-  lattice(ctx, t, -1, energy * 0.83);
-  lattice(ctx, t, 1, energy * 0.74);
-  const y = 70.5 - 82 * ramp(t, 0.72, 2.05) + 136 * ramp(t, 2.05, 4.4);
-  const reach = mix(extent, 49, ramp(t, 3.35, 4.6));
-  const x = mix(-reach, reach, ramp(t, 0, 0.68));
-  const beam = new Path2D();
-  beam.moveTo(94.8 - reach, y);
-  beam.lineTo(94.8 + x, y);
-  const fade = 1 - ramp(t, 4.24, 4.8);
-  for (const [width, a] of [
-    [7, 0.05],
-    [2, 0.17],
-    [0.58, 1],
-  ])
-    stroke(ctx, beam, red, width, a * fade);
-  flare(ctx, 94.8 + x, y, 18, red, fade);
-  ctx.save();
-  ctx.clip(crest);
-  const rows = new Path2D();
-  for (let i = 0; i < 56; i++) {
-    const row = 35 + i * 1.31;
-    if (row > y && t < 4.4) break;
-    rows.moveTo(45, row);
-    rows.lineTo(145, row);
-  }
-  stroke(ctx, rows, silver, mix(0.42, 1.36, ramp(t, 4.15, 4.96)), reveal);
-  ctx.restore();
-  stroke(ctx, crest, silver, 0.42, reveal);
-});
 
 // A firing solution is a quadratic arc. Reuse it for the dashed prediction,
 // advancing tracer, and the residual lines that assemble the badge.
@@ -222,76 +164,6 @@ export const intercept = stage((ctx, t) => {
   }
   stroke(ctx, crest, silver, 0.59, ramp(t, 3.95, 4.58));
   ctx.globalAlpha = ramp(t, 4.44, 5.06);
-  ctx.fillStyle = silver;
-  ctx.fill(crest);
-});
-
-// Mirror two pleated ribbons. Each hinge carries every outboard panel, so
-// adjacent panels always share an edge through the perspective projection.
-function ribbon(t, v, side) {
-  const settle = ramp(t, 2.34, 4.68);
-  const yaw = (1 - settle) * (0.76 * Math.cos(t * 1.21) + 0.34);
-  const roll = (1 - settle) * (-0.65 + 0.38 * t);
-
-  const panels = [[0, 0]];
-  let y = 0,
-    z = 0;
-  for (let j = 0; j < 5; j++) {
-    const angle =
-      (j % 2 ? 1 : -1) * mix(0.21, 1.23, ramp(t, 0.46 + j * 0.19, 1.82 + j * 0.19)) +
-      0.33 * Math.sin(t * 1.5 + v * 1.3);
-    y += 34 * Math.cos(angle);
-    z += 34 * Math.sin(angle);
-    panels.push([y, z]);
-  }
-  const ends = [
-    [0, mix(36.18, 47.5, v)],
-    [mix(6.68, 5.56, v), mix(36.18, 52.48, v)],
-    [mix(46, 40.5, v), mix(99.4, 104.84, v)],
-    [mix(10.8, 5.6, v), mix(62.08, 52.48, v)],
-    [mix(10.8, 5.6, v), 83.43],
-    [mix(31.75, 5.6, v), 104.84],
-  ];
-  return panels.map(([py, pz], j) => {
-    const x = side * 66 * v;
-    const d = pz - z / 2;
-    const u = x * Math.cos(yaw) + d * Math.sin(yaw);
-    const b = py - y / 2;
-    const perspective = 320 / (320 - d * Math.cos(yaw) + x * Math.sin(yaw));
-    const f = ramp(t, 2.12 + j * 0.21, 3.68 + j * 0.21);
-    return [
-      94.8 + mix((u * Math.cos(roll) - b * Math.sin(roll)) * perspective, side * ends[j][0], f),
-      mix(70.5 + (b * Math.cos(roll) + u * Math.sin(roll)) * perspective, ends[j][1], f),
-    ];
-  });
-}
-
-export const fold = stage((ctx, t) => {
-  zoom(ctx, 1 + 1.48 * (1 - ramp(t, 0.3, 4.18)));
-  const enter = ramp(t, 0, 0.67);
-  for (const side of [-1, 1]) {
-    const hinges = Array.from({ length: 6 }, () => new Path2D());
-    for (let i = 0; i <= 48; i++) {
-      const v = i / 48;
-      const points = ribbon(t, v, side);
-      for (let j = 0; j < points.length; j++) {
-        hinges[j].lineTo(...points[j]);
-        if (!j) continue;
-        const path = new Path2D();
-        path.moveTo(...points[j - 1]);
-        path.lineTo(...points[j]);
-        const highlight = Math.pow(0.5 + 0.5 * Math.cos(5 * v - 4 * t + j * 1.82), 5);
-        stroke(ctx, path, silver, 0.44, enter * (0.23 + 0.73 * highlight) * (1 - 0.52 * ramp(t, 3.4, 4.6)));
-      }
-    }
-    hinges.forEach((path, j) => {
-      const sweep = Math.exp(-Math.abs(t - 1.02 - j * 0.45) * 3.8);
-      stroke(ctx, path, silver, 0.35, enter * 0.42);
-      stroke(ctx, path, red, 1.15, sweep);
-    });
-  }
-  stroke(ctx, crest, silver, 0.45, ramp(t, 4.18, 4.8));
-  ctx.globalAlpha = ramp(t, 4.48, 5.11);
   ctx.fillStyle = silver;
   ctx.fill(crest);
 });

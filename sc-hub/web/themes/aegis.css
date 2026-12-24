@@ -248,9 +248,3 @@ html[data-theme="aegis"][data-view="walk"] {
   .assembly .signature { clip-path: inset(76% 0 0); background: #c22323; }
   .assembly .signal { mask: none; background: #c22323; }
 }
-
-.aegis-boot[data-intro="fighter"] {
-  background: radial-gradient(ellipse at 50% 46%,#101d30,#050b14 62%,#020409);
-  .assembly { width: min(54vmin, 490px); }
-  .assembly .signal, .assembly .signature { background: #ff484b; }
-}
