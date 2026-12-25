@@ -1,3 +1,4 @@
+import * as argoReveal from './argo-reveal.js';
 import * as rsiReveal from './rsi-reveal.js';
 import * as originReveal from './origin-reveal.js';
 import * as drakeReveal from './drake-reveal.js';
@@ -9,6 +10,12 @@ const themes = {
     name: 'RSI', manufacturer: 'ROBERTS SPACE INDUSTRIES', demoShip: '宙斯 Mk II ES',
     demoClass: 'RSI_Zeus_ES',
     shield: [0.37, 0.65, 1], shieldBrightness: 1.24, hullSegments: 20, reveal: rsiReveal,
+  },
+  argo: {
+    name: 'Argo', manufacturer: 'ARGO ASTRONAUTICS', demoShip: '鼹鼠 MOLE',
+    demoClass: 'ARGO_MOLE', shieldThickness: .72,
+    shield: [1, .43, .15], shieldBrightness: 1.12, shieldCaption: '#ffac71',
+    shieldText: '#fff2dd', hullSegments: 12, reveal: argoReveal,
   },
   aegis: {
     name: 'Aegis', manufacturer: 'AEGIS DYNAMICS', demoShip: '短剑 Gladius',
@@ -97,6 +104,8 @@ function matchedTheme(vehicle) {
   if (demo || (usePreview && Object.hasOwn(themes, previewTheme))) return shipTheme.initial;
   const manufacturer = vehicle?.manufacturer?.trim();
   const className = vehicle?.class_name;
+  if (/^(?:argo(?:$|[ _-]|astronautics)|南船座)/i.test(manufacturer) ||
+      /^argo_/i.test(className)) return 'argo';
   if (/^(?:aegis(?:$|[ _-]|dynamics)|圣盾)/i.test(manufacturer) ||
       /^(?:aegs|aegis)_/i.test(className)) return 'aegis';
   if (/^(?:gatac(?:$|[ _-]|manufacture)|盖塔克)/i.test(manufacturer) ||

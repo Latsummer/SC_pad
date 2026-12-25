@@ -224,6 +224,16 @@ async fn control_and_display_surfaces_expose_separate_routes() {
         );
     }
     for vehicle in [
+        json!({"class_name":"ARGO_MOLE"}),
+        json!({"manufacturer":"Argo Astronautics"}),
+        json!({"manufacturer":"南船座宇航"}),
+    ] {
+        assert_eq!(
+            initial_theme("", &json!({"vehicle":vehicle})),
+            ("argo", false)
+        );
+    }
+    for vehicle in [
         json!({"class_name":"DRAK_Cutlass_Black"}),
         json!({"manufacturer":"Drake Interplanetary"}),
     ] {
@@ -252,7 +262,7 @@ async fn control_and_display_surfaces_expose_separate_routes() {
         assert!(DISPLAY_THEMES.contains(&theme));
         assert!(fallback);
     }
-    for theme in ["rsi-mk2", "aegis", "gatac", "origin", "drake"] {
+    for theme in ["rsi-mk2", "aegis", "gatac", "origin", "drake", "argo"] {
         assert!(DISPLAY_THEMES.contains(&theme));
     }
     assert_eq!(initial_theme("demo=1", &json!({})), ("rsi-mk2", false));
@@ -264,7 +274,15 @@ async fn control_and_display_surfaces_expose_separate_routes() {
     let (_, body) = request(display_addr, "GET", "/?theme=gatac&demo=1", "").await;
     assert!(body.contains(r#"data-theme="gatac" data-view="ship""#));
     assert!(body.contains("速伦 Syulen"));
+    let (_, body) = request(display_addr, "GET", "/?theme=argo&demo=1", "").await;
+    assert!(body.contains(r#"data-theme="argo" data-view="ship""#));
+    assert!(body.contains("鼹鼠 MOLE"));
     for path in [
+        "/argo-rail.js",
+        "/argo-reveal.js",
+        "/themes/argo.css",
+        "/assets/argo.svg",
+        "/assets/ships/201.webp",
         "/ship-model.js",
         "/ship-projection.js",
         "/assets/ships/catalog.js",
