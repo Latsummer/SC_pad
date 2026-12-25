@@ -16,29 +16,17 @@
       <div class="header-actions">
         <a id="display-quick-link" href="http://127.0.0.1:21919/" target="_blank" rel="noreferrer">打开展示页</a>
         <a href="/observer/" target="_blank" rel="noreferrer">SC Pad 观察台</a>
-      </div>
-    </header>
-
-    <section class="display-access" aria-label="展示页访问地址">
-      <div class="access-item">
-        <span>本机打开</span>
-        <a id="display-link" href="http://127.0.0.1:21919/" target="_blank" rel="noreferrer">http://127.0.0.1:21919/</a>
-      </div>
-      <div class="access-item is-lan">
-        <span>平板 / 局域网打开</span>
-        <a id="display-lan-link">检测本机局域网地址…</a>
-        <button id="copy-lan-link" type="button" disabled>复制</button>
-      </div>
-      <div class="access-item is-sdr" title="SDR 广色域：使用 display-p3 增强色彩和高光层次，关闭后使用标准 sRGB">
-        <span>SDR 广色域</span>
-        <div class="sdr-control">
-          <span id="sdr-state" class="sdr-state">关闭</span>
-          <button id="sdr-toggle" class="sdr-switch" type="button" role="switch" aria-checked="false" aria-label="SDR 广色域">
-            <i aria-hidden="true"></i>
-          </button>
+        <div class="access-item is-sdr" title="SDR 广色域：使用 display-p3 增强色彩和高光层次，关闭后使用标准 sRGB">
+          <span>SDR 广色域</span>
+          <div class="sdr-control">
+            <span id="sdr-state" class="sdr-state">关闭</span>
+            <button id="sdr-toggle" class="sdr-switch" type="button" role="switch" aria-checked="false" aria-label="SDR 广色域">
+              <i aria-hidden="true"></i>
+            </button>
+          </div>
         </div>
       </div>
-    </section>
+    </header>
 
     <div class="control-statusbar">
       <span class="status-dot" id="status-dot"></span>
@@ -47,6 +35,21 @@
       <span class="status-spacer"></span>
       <span id="feedback" role="status"></span>
     </div>
+
+    <section class="display-access" aria-label="展示页访问地址">
+      <div class="access-item is-lan">
+        <img id="mdns-qr" width="198" height="198" alt="固定地址 · 推荐添加到主屏幕二维码" hidden>
+        <span>固定地址 · 推荐添加到主屏幕</span>
+        <a id="display-mdns-link" target="_blank" rel="noreferrer">检测中…</a>
+        <button id="copy-mdns-link" type="button" disabled>复制地址</button>
+      </div>
+      <div class="access-item is-lan">
+        <img id="lan-qr" width="198" height="198" alt="局域网地址 · 直连二维码" hidden>
+        <span>局域网地址 · 直连</span>
+        <a id="display-lan-link" target="_blank" rel="noreferrer">检测中…</a>
+        <button id="copy-lan-link" type="button" disabled>复制地址</button>
+      </div>
+    </section>
 
     <div class="control-grid">
       <section class="control-panel source-panel">

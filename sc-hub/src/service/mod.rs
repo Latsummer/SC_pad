@@ -1,4 +1,5 @@
 mod legacy;
+mod mdns;
 mod publish;
 mod recording;
 mod replay;
@@ -43,6 +44,8 @@ pub struct Service {
     config_error: Option<String>,
     saved: Option<Passphrase>,
     settings: config::Settings,
+    detected_host: Option<String>,
+    discovery: mdns::Discovery,
     display_error: Option<String>,
     display_task: Option<tokio::task::JoinHandle<()>>,
     pad_error: Option<String>,
@@ -201,6 +204,8 @@ impl Service {
             config_error,
             saved,
             settings,
+            detected_host: tokio::task::spawn_blocking(transport::local_display_host).await?,
+            discovery: mdns::Discovery::default(),
             display_error,
             display_task,
             pad_error,
@@ -239,6 +244,7 @@ impl Service {
     ) -> Result<(), Box<dyn Error>> {
         self.sync_runtime().await;
 
+        let mut discovery_tick = tokio::time::interval(Duration::from_secs(1));
         let mut flush_tick = tokio::time::interval(FLUSH_TICK_INTERVAL);
         flush_tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
         flush_tick.tick().await;
@@ -323,7 +329,17 @@ impl Service {
                 _ = flush_tick.tick() => {
                     self.flush_pending(true).await?;
                 }
+                _ = discovery_tick.tick() => {
+                    if self.discovery.poll() {
+                        self.sync_runtime().await;
+                    }
+                }
                 _ = heartbeat.tick() => {
+                    let host = tokio::task::spawn_blocking(transport::local_display_host).await?;
+                    if host != self.detected_host {
+                        self.detected_host = host;
+                        self.sync_runtime().await;
+                    }
                     let now = Instant::now();
                     let runtime_meta = meta_with_runtime(
                         &self.current_meta,

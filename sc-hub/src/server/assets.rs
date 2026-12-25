@@ -137,6 +137,16 @@ pub(super) async fn try_serve(
             )
             .await?;
         }
+        "/apple-touch-icon.png" if surface == Surface::Display => {
+            write_response(
+                stream,
+                "200 OK",
+                "image/png",
+                include_bytes!("../../icons/sc-hub.png"),
+                true,
+            )
+            .await?;
+        }
         "/styles.css" if surface == Surface::Display => {
             write_response(
                 stream,

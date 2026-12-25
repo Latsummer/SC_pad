@@ -4,7 +4,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use sc_telemetry_client::ConnectionStatus;
 use serde_json::{json, Value};
 
-use super::{transport, ReplayRuntime, Service};
+use super::{ReplayRuntime, Service};
 
 pub(super) const FPS_WINDOW: Duration = Duration::from_secs(2);
 
@@ -95,6 +95,14 @@ pub(super) fn replay_status_json() -> Value {
     json!({ "code": "replay", "error": null })
 }
 
+fn display_url(host: &str, port: u16) -> String {
+    if host.contains(':') && !host.starts_with('[') {
+        format!("http://[{host}]:{port}/")
+    } else {
+        format!("http://{host}:{port}/")
+    }
+}
+
 impl Service {
     pub(super) async fn sync_runtime(&mut self) {
         let connected = self.mode == "mock"
@@ -109,15 +117,28 @@ impl Service {
             .map(ReplayRuntime::summary)
             .unwrap_or_else(|| json!({ "active": false }));
         let configured_host = self.settings.display_host.trim();
-        let detected_host = transport::local_display_host();
+        let detected_host = &self.detected_host;
         let display_host = if configured_host.is_empty() {
             detected_host.as_deref()
         } else {
             Some(configured_host)
         };
+        let bound = self
+            .display_task
+            .as_ref()
+            .is_some_and(|task| !task.is_finished());
+        let mdns_host = self
+            .discovery
+            .refresh(
+                detected_host.as_deref().filter(|_| bound),
+                self.settings.display_port,
+            )
+            .await;
         let display_status = json!({
             "port": self.settings.display_port,
-            "bound": self.display_task.as_ref().is_some_and(|task| !task.is_finished()),
+            "bound": bound,
+            "mdns_url": mdns_host.map(|host| display_url(host, self.settings.display_port)),
+            "lan_url": display_host.filter(|_| bound).map(|host| display_url(host, self.settings.display_port)),
             "error": self.display_error,
         });
         let pad_status = json!({

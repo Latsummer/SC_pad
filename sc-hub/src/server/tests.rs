@@ -142,6 +142,7 @@ async fn control_and_display_surfaces_expose_separate_routes() {
         "recording": { "active": false },
         "replay": { "active": false },
         "presentation": { "sdr_wide_gamut": true },
+        "display": {"mdns_url":"http://sc-hub-2.local:21919/", "lan_url":"http://192.168.1.9:21919/"},
         "defaults": { "record_directory": "/private/recordings", "display_port": 21919 },
         "error": null
     }))
@@ -339,6 +340,19 @@ async fn control_and_display_surfaces_expose_separate_routes() {
     let (status, body) = request(display_addr, "GET", "/api/session", "").await;
     assert_eq!(status, 200);
     assert!(!body.contains("/private/recordings"));
+    assert!(!body.contains("sc-hub-2.local"));
+    for path in ["/api/mdns-qr.svg", "/api/lan-qr.svg"] {
+        assert_eq!(request(display_addr, "GET", path, "").await.0, 404);
+        let (status, svg) = request(control_addr, "GET", path, "").await;
+        assert_eq!(status, 200);
+        assert!(svg.contains("<svg"));
+    }
+    assert_eq!(
+        request(display_addr, "GET", "/apple-touch-icon.png", "")
+            .await
+            .0,
+        200
+    );
     assert!(body.contains(r#""presentation":{"sdr_wide_gamut":true}"#));
     let (status, body) = request(
         display_addr,
