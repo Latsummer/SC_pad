@@ -225,6 +225,21 @@ async fn control_and_display_surfaces_expose_separate_routes() {
         );
     }
     for vehicle in [
+        json!({"class_name":"MISC_Starlite"}),
+        json!({"manufacturer":"MISC"}),
+        json!({"manufacturer":"Musashi Industrial & Starflight Concern"}),
+        json!({"manufacturer":"武藏工业"}),
+    ] {
+        assert_eq!(
+            initial_theme("", &json!({"vehicle":vehicle})),
+            ("misc", false)
+        );
+    }
+    assert!(initial_theme("", &json!({"vehicle":{"class_name":"MISC_Fury_Miru"}})).1);
+    let (_, body) = request(display_addr, "GET", "/?theme=misc&demo=1", "").await;
+    assert!(body.contains(r#"data-theme="misc" data-view="ship""#));
+    assert!(body.contains("MISC 飞船控制台"));
+    for vehicle in [
         json!({"class_name":"ARGO_MOLE"}),
         json!({"manufacturer":"Argo Astronautics"}),
         json!({"manufacturer":"南船座宇航"}),
@@ -263,7 +278,9 @@ async fn control_and_display_surfaces_expose_separate_routes() {
         assert!(DISPLAY_THEMES.contains(&theme));
         assert!(fallback);
     }
-    for theme in ["rsi-mk2", "aegis", "gatac", "origin", "drake", "argo"] {
+    for theme in [
+        "rsi-mk2", "aegis", "gatac", "origin", "drake", "argo", "misc",
+    ] {
         assert!(DISPLAY_THEMES.contains(&theme));
     }
     assert_eq!(initial_theme("demo=1", &json!({})), ("rsi-mk2", false));
@@ -279,6 +296,10 @@ async fn control_and_display_surfaces_expose_separate_routes() {
     assert!(body.contains(r#"data-theme="argo" data-view="ship""#));
     assert!(body.contains("鼹鼠 MOLE"));
     for path in [
+        "/misc-emblem.js",
+        "/misc-reveal.js",
+        "/themes/misc.css",
+        "/assets/misc.svg",
         "/argo-rail.js",
         "/argo-reveal.js",
         "/themes/argo.css",

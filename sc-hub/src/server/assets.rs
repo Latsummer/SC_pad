@@ -100,6 +100,8 @@ pub(super) async fn try_serve(
         | "/gatac-engrave.js"
         | "/gatac-reveal.js"
         | "/argo-rail.js"
+        | "/misc-emblem.js"
+        | "/misc-reveal.js"
         | "/argo-reveal.js"
         | "/drake-reveal.js"
         | "/origin-reveal.js"
@@ -126,6 +128,8 @@ pub(super) async fn try_serve(
                     "/gatac-engrave.js" => include_bytes!("../../web/gatac-engrave.js"),
                     "/gatac-reveal.js" => include_bytes!("../../web/gatac-reveal.js"),
                     "/argo-rail.js" => include_bytes!("../../web/argo-rail.js"),
+                    "/misc-emblem.js" => include_bytes!("../../web/misc-emblem.js"),
+                    "/misc-reveal.js" => include_bytes!("../../web/misc-reveal.js"),
                     "/argo-reveal.js" => include_bytes!("../../web/argo-reveal.js"),
                     "/drake-reveal.js" => include_bytes!("../../web/drake-reveal.js"),
                     "/origin-reveal.js" => include_bytes!("../../web/origin-reveal.js"),
@@ -160,6 +164,7 @@ pub(super) async fn try_serve(
         "/themes/rsi.css"
         | "/themes/aegis.css"
         | "/themes/gatac.css"
+        | "/themes/misc.css"
         | "/themes/argo.css"
         | "/themes/drake.css"
         | "/themes/origin.css"
@@ -179,6 +184,7 @@ pub(super) async fn try_serve(
                 match path {
                     "/themes/aegis.css" => include_str!("../../web/themes/aegis.css"),
                     "/themes/gatac.css" => include_str!("../../web/themes/gatac.css"),
+                    "/themes/misc.css" => include_str!("../../web/themes/misc.css"),
                     "/themes/argo.css" => include_str!("../../web/themes/argo.css"),
                     "/themes/drake.css" => include_str!("../../web/themes/drake.css"),
                     "/themes/origin.css" => ORIGIN_CSS,
@@ -199,6 +205,7 @@ pub(super) async fn try_serve(
         "/assets/shared-icons.svg"
         | "/assets/sc-logo-aegis.svg"
         | "/assets/sc-logo-gatac.svg"
+        | "/assets/misc.svg"
         | "/assets/argo.svg"
         | "/assets/drake-mark.svg"
         | "/assets/origin-logo.svg"
@@ -219,6 +226,7 @@ pub(super) async fn try_serve(
                     "/assets/sc-logo-gatac.svg" => {
                         include_bytes!("../../web/assets/sc-logo-gatac.svg")
                     }
+                    "/assets/misc.svg" => include_bytes!("../../web/assets/misc.svg"),
                     "/assets/argo.svg" => include_bytes!("../../web/assets/argo.svg"),
                     "/assets/drake-mark.svg" => {
                         include_bytes!("../../web/assets/drake-mark.svg")

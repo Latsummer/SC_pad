@@ -13,8 +13,9 @@ use super::{
 };
 use crate::hub::UiHub;
 
-pub(super) const DISPLAY_THEMES: [&str; 6] =
-    ["rsi-mk2", "aegis", "gatac", "origin", "drake", "argo"];
+pub(super) const DISPLAY_THEMES: [&str; 7] = [
+    "rsi-mk2", "aegis", "gatac", "origin", "drake", "argo", "misc",
+];
 
 fn random_fallback_theme() -> &'static str {
     let nanos = SystemTime::now()
@@ -30,6 +31,7 @@ fn random_fallback_theme() -> &'static str {
 // The boolean reports whether the theme came from the random unknown-ship fallback.
 pub(super) fn initial_theme(query: &str, state: &Value) -> (&'static str, bool) {
     match query_value(query, "theme").as_deref() {
+        Some("misc") => return ("misc", false),
         Some("argo") => return ("argo", false),
         Some("aegis") => return ("aegis", false),
         Some("gatac") => return ("gatac", false),
@@ -57,7 +59,20 @@ pub(super) fn initial_theme(query: &str, state: &Value) -> (&'static str, bool) 
             tail.is_empty() || tail.starts_with([' ', '_', '-']) || tail.starts_with(suffix)
         })
     };
-    if maker.starts_with("南船座")
+    let mirai = ["mirai", "mrai", "未来"]
+        .iter()
+        .any(|name| maker.starts_with(name))
+        || ["mrai_", "misc_razor", "misc_fury", "misc_guardian"]
+            .iter()
+            .any(|name| class.starts_with(name));
+    if !mirai
+        && (maker.starts_with("武藏")
+            || maker.starts_with("musashi")
+            || matches_maker("misc", "industrial")
+            || prefix == Some("misc"))
+    {
+        ("misc", false)
+    } else if maker.starts_with("南船座")
         || matches_maker("argo", "astronautics")
         || prefix == Some("argo")
     {
@@ -106,6 +121,7 @@ pub(super) async fn serve_index(
     let mut html = String::from(RSI_INDEX_HTML);
     if theme != "rsi-mk2" {
         let (brand, ship) = match theme {
+            "misc" => ("MISC", "勘探者 Prospector"),
             "argo" => ("Argo", "鼹鼠 MOLE"),
             "aegis" => ("Aegis", "短剑 Gladius"),
             "gatac" => ("Gatac", "速伦 Syulen"),

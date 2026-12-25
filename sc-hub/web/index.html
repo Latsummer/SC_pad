@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="./drake-reveal.css" />
   <link rel="stylesheet" href="./themes/aegis.css" />
   <link rel="stylesheet" href="./themes/gatac.css" />
+  <link rel="stylesheet" href="./themes/misc.css" />
   <link rel="stylesheet" href="./themes/argo.css" />
   <link rel="stylesheet" href="./themes/sdr-wide-gamut.css" />
   <link rel="stylesheet" href="./themes/compact-ship.css" />
@@ -64,6 +65,7 @@
     <header class="topbar">
       <div class="brand">
         <button class="brand-mark" type="button" aria-label="切换飞船主题" aria-expanded="false" aria-controls="theme-picker">
+          <img class="misc-mark" src="./assets/misc.svg" alt="MISC" />
           <img class="argo-mark" src="./assets/argo.svg" alt="Argo Astronautics" />
           <img class="gatac-mark" src="./assets/sc-logo-gatac.svg#compact" alt="Gatac Manufacture" />
           <img class="aegis-mark" src="./assets/sc-logo-aegis.svg" alt="Aegis Dynamics" />
@@ -76,6 +78,7 @@
           <button type="button" data-ship-theme="origin"><img src="./assets/origin-logo.svg" alt="">Origin</button>
           <button type="button" data-ship-theme="drake"><img src="./assets/drake-mark.svg" alt="">Drake</button>
           <button type="button" data-ship-theme="aegis"><img src="./assets/sc-logo-aegis.svg" alt="">Aegis</button>
+          <button type="button" data-ship-theme="misc"><img src="./assets/misc.svg" alt="">MISC</button>
           <button type="button" data-ship-theme="argo"><img src="./assets/argo.svg" alt="">Argo</button>
           <button type="button" data-ship-theme="gatac"><img src="./assets/sc-logo-gatac.svg#compact" alt="">Gatac</button>
         </div>
@@ -187,6 +190,16 @@
                         <path d="M-140 0H-67 M67 0H140 M0 -142V-114 M-130 -10V10 M130 -10V10" stroke-width="2"/>
                         <use href="#drake-quadrant"/><use href="#drake-quadrant" transform="rotate(90)"/>
                         <use href="#drake-quadrant" transform="rotate(180)"/><use href="#drake-quadrant" transform="rotate(270)"/>
+                      </g>
+                      <g class="misc-dial">
+                        <g id="misc-scale">
+                          <path d="M-78 -115A139 139 0 0 0 -78 115" stroke-dasharray="1.5 5" stroke-width="6"/>
+                          <path d="M-74 -110A133 133 0 0 0 -74 110 M-92 -80A122 122 0 0 0 -92 80" opacity=".68"/>
+                          <path d="M-144 -6H-111 M-144 6H-111 M-124 -65l14 7 M-124 65l14 -7" stroke="#ffdb8c" opacity=".85"/>
+                          <path d="M-112 -39Q-81 -34 -54 -34 M-112 39Q-81 34 -54 34 M-104 0H-66" opacity=".46"/>
+                          <path d="M-204 -114Q-215 -84 -215 -52 M-204 114Q-215 84 -215 52" stroke-dasharray="2 6" stroke-width="4"/>
+                        </g>
+                        <use href="#misc-scale" transform="scale(-1 1)"/>
                       </g>
                       <g class="argo-jig">
                         <path d="M-113 -54V54 M113 -54V54 M-104 -54V54 M104 -54V54" stroke-dasharray="2 5" stroke-width="4"/>
