@@ -40,7 +40,7 @@ for (const [alias, name] of Object.entries(aliases)) {
   if (id) models.set(key(alias), id);
 }
 
-const classPrefix = /^(?:AEGS|AEGIS|ANVL|ARGO|BANU|CNOU|CRUS|DRAK|DRAKE|ESPR|GAMA|GATAC|GLSN|GRIN|KRIG|MISC|MRAI|ORIG|ORIGIN|RSI|TMBL|VNCL|XIAN|XNAA)_/i;
+const classPrefix = /^(?:AEGS|AEGIS|ANVL|ARGO|BANU|CNOU|CRUS|DRAK|DRAKE|ESPR|GAMA|GATAC|GLSN|GRIN|KRIG|MISC|MIRAI|MRAI|ORIG|ORIGIN|RSI|TMBL|VNCL|XIAN|XNAA)_/i;
 const maker = /^(?:Aegis(?: Dynamics)?|Anvil(?: Aerospace)?|Argo(?: Astronautics)?|Banu|Consolidated Outland|Crusader(?: Industries)?|Drake(?: Interplanetary)?|Esperia|Gatac(?: Manufacture)?|Greycat(?: Industrial)?|Kruger|MISC|Mirai|Origin(?: Jumpworks)?|RSI|Roberts Space Industries|Tumbril|Vanduul|Aopoa)\s+/i;
 
 export function shipModel(vehicle) {

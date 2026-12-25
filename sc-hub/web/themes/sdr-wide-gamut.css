@@ -70,7 +70,7 @@ html[data-sdr-gamut="wide"][data-theme="gatac"] .view-switch button.is-active::a
   box-shadow: 0 0 11px #b58cffb3;
 }
 html[data-sdr-gamut="wide"][data-theme="aegis"]
-  :is(.shield-module, .flight-module, .contract-card, .personnel-card) .module-head::after {
+  :is(.shield-module, .flight-module, .emote-card, .contract-card, .personnel-card) .module-head::after {
   filter: brightness(1.08) saturate(1.18);
   box-shadow: 0 -2px 0 2px #090e12, 0 2px 9px #3fffffd1, 0 9px 25px #1affde8c;
 }

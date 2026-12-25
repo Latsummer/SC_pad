@@ -128,6 +128,48 @@ const WALK_DEMO_CONTRACT = {
   remainingSeconds: 754,
 };
 
+const WALK_EMOTES = [
+  ['emote_greet', '打招呼'],
+  ['emote_wave', '挥手'],
+  ['emote_cheer', '欢呼'],
+  ['emote_clap', '鼓掌'],
+  ['emote_salute', '敬礼'],
+  ['emote_bow', '鞠躬'],
+  ['emote_dance', '跳舞'],
+  ['emote_laugh', '大笑'],
+  ['emote_agree', '同意'],
+  ['emote_disagree', '不同意'],
+  ['emote_attention', '立正'],
+  ['emote_atease', '稍息'],
+  ['emote_angry', '生气'],
+  ['emote_bored', '无聊'],
+  ['emote_cry', '哭泣'],
+  ['emote_failure', '失败'],
+  ['emote_flex', '秀肌肉'],
+  ['emote_flirt', '调情'],
+  ['emote_gasp', '惊讶'],
+  ['emote_gloat', '得意'],
+  ['emote_point', '指向'],
+  ['emote_taunt', '嘲讽'],
+  ['emote_threaten', '威胁'],
+  ['emote_rude', '粗鲁'],
+  ['emote_whistle', '吹口哨'],
+  ['emote_burp', '打嗝'],
+  ['emote_smell', '闻一闻'],
+  ['emote_blah', '喋喋不休'],
+  ['emote_chicken', '胆小鬼'],
+  ['emote_launch', '起飞'],
+  ['emote_come', '过来'],
+  ['emote_wait', '等一下'],
+  ['emote_sit', '坐下'],
+  ['emote_sleep', '睡觉'],
+];
+
+const WALK_EMOTE_IDLE = `点击触发 · ${WALK_EMOTES.length} 项`;
+const WALK_EMOTE_FEATURED_COUNT = 9;
+const walkEmoteButtonTimers = new WeakMap();
+let walkEmoteStatusTimer = null;
+
 function initialWalkState() {
   return {
     occupancy: 'ship',
@@ -2004,6 +2046,83 @@ function renderWalkLocation() {
   document.querySelector('#walk-zone-tag').textContent = walkState.armisticeZone ? '停火区' : '开放区';
   document.querySelector('#walk-uec-value').textContent =
     walkState.uecBalance.toLocaleString('en-US');
+  scheduleWalkLocationFit();
+}
+
+let walkLocationFitFrame = null;
+
+function walkLocationNameFits(name, body) {
+  const bodyRect = body.getBoundingClientRect();
+  const bodyStyle = getComputedStyle(body);
+  const contentLeft = bodyRect.left + Number.parseFloat(bodyStyle.paddingLeft || 0);
+  const contentRight = bodyRect.right - Number.parseFloat(bodyStyle.paddingRight || 0);
+  const contentTop = bodyRect.top + Number.parseFloat(bodyStyle.paddingTop || 0);
+  const contentBottom = bodyRect.bottom - Number.parseFloat(bodyStyle.paddingBottom || 0);
+
+  for (const child of body.children) {
+    if (child.hidden) continue;
+    const style = getComputedStyle(child);
+    if (style.display === 'none') continue;
+    const rect = child.getBoundingClientRect();
+    if (!rect.width || !rect.height) continue;
+    if (rect.left < contentLeft - 0.5 || rect.right > contentRight + 0.5 ||
+        rect.top < contentTop - 0.5 || rect.bottom > contentBottom + 0.5) {
+      return false;
+    }
+  }
+  const range = document.createRange();
+  range.selectNodeContents(name);
+  return range.getBoundingClientRect().width <= name.getBoundingClientRect().width + 0.01;
+}
+
+function fitWalkLocationName() {
+  const name = document.querySelector('#walk-location-name');
+  const body = name?.closest('.location-body');
+  if (!name || !body || document.documentElement.dataset.view !== 'walk' ||
+      !body.getClientRects().length) return;
+
+  name.style.fontSize = '';
+  const baseSize = Number.parseFloat(getComputedStyle(name).fontSize);
+  if (!Number.isFinite(baseSize) || baseSize <= 0 || walkLocationNameFits(name, body)) return;
+
+  // Bilingual names such as "中文（English）" can be much wider than plain CJK labels.
+  const minSize = Math.min(baseSize, 4.8);
+  name.style.fontSize = `${minSize}px`;
+  if (!walkLocationNameFits(name, body)) return;
+
+  let low = minSize;
+  let high = baseSize;
+  let best = minSize;
+  for (let i = 0; i < 8; i += 1) {
+    const middle = (low + high) / 2;
+    name.style.fontSize = `${middle}px`;
+    if (walkLocationNameFits(name, body)) {
+      best = middle;
+      low = middle;
+    } else {
+      high = middle;
+    }
+  }
+  name.style.fontSize = `${Math.floor(best * 10) / 10}px`;
+}
+
+function scheduleWalkLocationFit() {
+  if (walkLocationFitFrame !== null) return;
+  walkLocationFitFrame = requestAnimationFrame(() => {
+    walkLocationFitFrame = null;
+    fitWalkLocationName();
+  });
+}
+
+function initializeWalkLocationFit() {
+  window.addEventListener('resize', scheduleWalkLocationFit, { passive: true });
+  if (document.fonts) {
+    document.fonts.ready.then(scheduleWalkLocationFit).catch(() => {});
+  }
+  new MutationObserver(scheduleWalkLocationFit).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme', 'data-view'],
+  });
 }
 
 function renderWalk() {
@@ -2055,7 +2174,11 @@ function renderView() {
   renderTopbar();
   renderFooterState();
   if (liveTelemetry) updateFooterCaption();
-  if (view === 'walk') presentation.leave();
+  if (view !== 'walk') closeWalkEmotePopover();
+  if (view === 'walk') {
+    presentation.leave();
+    scheduleWalkLocationFit();
+  }
   if (previousView === 'walk' && view === 'ship' && (!liveTelemetry || shipIdentityKnown)) {
     presentation.play();
   }
@@ -2118,7 +2241,219 @@ function tickWalkContract() {
   renderWalkContract();
 }
 
+function setWalkEmoteStatus(message, tone = 'idle') {
+  const status = document.querySelector('#walk-emote-status');
+  if (!status) return;
+  status.textContent = message;
+  status.classList.toggle('is-pending', tone === 'pending');
+  status.classList.toggle('is-ok', tone === 'ok');
+  status.classList.toggle('is-error', tone === 'error');
+  if (walkEmoteStatusTimer) clearTimeout(walkEmoteStatusTimer);
+  walkEmoteStatusTimer = null;
+  if (tone !== 'idle') {
+    walkEmoteStatusTimer = setTimeout(() => {
+      walkEmoteStatusTimer = null;
+      setWalkEmoteStatus(WALK_EMOTE_IDLE);
+    }, 2600);
+  }
+}
+
+function flashWalkEmoteButton(button, tone = 'sent') {
+  const previous = walkEmoteButtonTimers.get(button);
+  if (previous) clearTimeout(previous);
+  button.classList.remove('is-sent', 'is-error');
+  button.classList.add(tone === 'error' ? 'is-error' : 'is-sent');
+  const timer = setTimeout(() => {
+    walkEmoteButtonTimers.delete(button);
+    button.classList.remove('is-sent', 'is-error');
+  }, tone === 'error' ? 900 : 650);
+  walkEmoteButtonTimers.set(button, timer);
+}
+
+async function triggerWalkEmote(button) {
+  const actionName = button.dataset.emoteAction;
+  const label = button.dataset.emoteLabel;
+  if (!actionName || !label) return;
+
+  if (!liveTelemetry) {
+    flashWalkEmoteButton(button);
+    setWalkEmoteStatus(`已演示 · ${label}`, 'ok');
+    return;
+  }
+
+  if (!telemetrySourceCommandable()) {
+    flashWalkEmoteButton(button, 'error');
+    setWalkEmoteStatus('未连接', 'error');
+    showTelemetryFeedback('当前数据源不能下发控制指令');
+    return;
+  }
+
+  setWalkEmoteStatus(`发送中 · ${label}`, 'pending');
+  const accepted = await triggerTelemetryActionFromCandidates([actionName]);
+  if (accepted) {
+    flashWalkEmoteButton(button);
+    setWalkEmoteStatus(`已发送 · ${label}`, 'ok');
+  } else {
+    flashWalkEmoteButton(button, 'error');
+    setWalkEmoteStatus(`未触发 · ${label}`, 'error');
+  }
+}
+
+function createWalkEmoteButton([actionName, label]) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'emote-button';
+  button.dataset.emoteAction = actionName;
+  button.dataset.emoteLabel = label;
+  button.title = actionName;
+  button.setAttribute('aria-label', `触发动作：${label}`);
+
+  const name = document.createElement('span');
+  name.className = 'emote-name';
+  name.textContent = label;
+  button.append(name);
+  button.addEventListener('click', () => triggerWalkEmote(button));
+  return button;
+}
+
+function positionWalkEmotePopover() {
+  const popover = document.querySelector('#walk-emote-popover');
+  const anchor = document.querySelector('#walk-emote-more');
+  const card = document.querySelector('#walk-emote-card');
+  const contract = document.querySelector('#walk-contract-card');
+  if (!popover || popover.hidden || !anchor || !card || !contract) return;
+
+  const margin = 12;
+  const anchorRect = anchor.getBoundingClientRect();
+  const contractRect = contract.getBoundingClientRect();
+  const buttonGap = 8;
+  const workspaceRect = {
+    left: contractRect.left,
+    top: contractRect.top,
+    right: anchorRect.left - buttonGap,
+    bottom: anchorRect.bottom,
+  };
+  workspaceRect.width = workspaceRect.right - workspaceRect.left;
+  workspaceRect.height = workspaceRect.bottom - workspaceRect.top;
+  const useWorkspace = innerWidth >= 911 && workspaceRect.width >= 640 && workspaceRect.height >= 320 &&
+    workspaceRect.top >= 0 && workspaceRect.bottom <= innerHeight;
+  if (useWorkspace) {
+    popover.classList.add('is-workspace');
+    popover.classList.remove('is-below');
+    popover.style.width = `${Math.round(workspaceRect.width)}px`;
+    popover.style.height = `${Math.round(workspaceRect.height)}px`;
+    popover.style.maxHeight = 'none';
+    popover.style.left = `${Math.round(workspaceRect.left)}px`;
+    popover.style.top = `${Math.round(workspaceRect.top)}px`;
+    const tailY = Math.max(28, Math.min(workspaceRect.height - 28, anchorRect.top + anchorRect.height / 2 - workspaceRect.top));
+    popover.style.setProperty('--tail-y', `${Math.round(tailY)}px`);
+    return;
+  }
+
+  popover.classList.remove('is-workspace');
+  popover.style.width = '';
+  popover.style.height = '';
+  const cardRect = card.getBoundingClientRect();
+  const topbarBottom = document.querySelector('.console.panel .topbar')?.getBoundingClientRect().bottom || 0;
+  const footerTop = document.querySelector('.status-footer')?.getBoundingClientRect().top || innerHeight;
+  const minTop = Math.max(margin, topbarBottom + 8);
+  const maxBottom = Math.min(innerHeight - margin, footerTop - 8);
+  const availableAbove = Math.max(0, cardRect.top - margin - minTop);
+  const availableBelow = Math.max(0, maxBottom - cardRect.bottom - margin);
+  const placeAbove = availableAbove >= availableBelow;
+  const maxHeight = Math.max(180, Math.min(460, placeAbove ? availableAbove : availableBelow));
+  popover.style.maxHeight = `${maxHeight}px`;
+  popover.classList.toggle('is-below', !placeAbove);
+
+  const rect = popover.getBoundingClientRect();
+  const left = Math.max(margin, Math.min(cardRect.right - rect.width, innerWidth - margin - rect.width));
+  const top = placeAbove
+    ? Math.max(minTop, cardRect.top - margin - rect.height)
+    : Math.min(maxBottom - rect.height, cardRect.bottom + margin);
+  const tailX = Math.max(24, Math.min(rect.width - 24, anchorRect.left + anchorRect.width / 2 - left));
+  popover.style.left = `${Math.round(left)}px`;
+  popover.style.top = `${Math.round(Math.max(minTop, top))}px`;
+  popover.style.setProperty('--tail-x', `${Math.round(tailX)}px`);
+}
+
+function openWalkEmotePopover() {
+  const popover = document.querySelector('#walk-emote-popover');
+  const more = document.querySelector('#walk-emote-more');
+  if (!popover || !more) return;
+  popover.hidden = false;
+  more.setAttribute('aria-expanded', 'true');
+  positionWalkEmotePopover();
+}
+
+function closeWalkEmotePopover(restoreFocus = false) {
+  const popover = document.querySelector('#walk-emote-popover');
+  const more = document.querySelector('#walk-emote-more');
+  if (!popover || popover.hidden) return;
+  popover.hidden = true;
+  more?.setAttribute('aria-expanded', 'false');
+  if (restoreFocus) more?.focus();
+}
+
+function initializeWalkEmotes() {
+  const featured = document.querySelector('#walk-emote-featured');
+  const popoverGrid = document.querySelector('#walk-emote-popover-grid');
+  if (!featured || !popoverGrid) return;
+
+  const featuredFragment = document.createDocumentFragment();
+  const popoverFragment = document.createDocumentFragment();
+  WALK_EMOTES.forEach((entry, index) => {
+    if (index < WALK_EMOTE_FEATURED_COUNT) {
+      featuredFragment.append(createWalkEmoteButton(entry));
+    } else {
+      popoverFragment.append(createWalkEmoteButton(entry));
+    }
+  });
+  const moreCountValue = WALK_EMOTES.length - WALK_EMOTE_FEATURED_COUNT;
+
+  const more = document.createElement('button');
+  more.type = 'button';
+  more.id = 'walk-emote-more';
+  more.className = 'emote-button emote-more-button';
+  more.setAttribute('aria-haspopup', 'dialog');
+  more.setAttribute('aria-controls', 'walk-emote-popover');
+  more.setAttribute('aria-expanded', 'false');
+  more.setAttribute('aria-label', `展开其余 ${moreCountValue} 个动作`);
+  const moreName = document.createElement('span');
+  moreName.className = 'emote-name';
+  moreName.textContent = '更多';
+  more.append(moreName);
+  more.addEventListener('click', () => {
+    const popover = document.querySelector('#walk-emote-popover');
+    if (popover?.hidden) openWalkEmotePopover();
+    else closeWalkEmotePopover();
+  });
+  featuredFragment.append(more);
+
+  featured.replaceChildren(featuredFragment);
+  popoverGrid.replaceChildren(popoverFragment);
+  const popoverCount = document.querySelector('#walk-emote-popover-count');
+  if (popoverCount) popoverCount.textContent = `${moreCountValue} 项`;
+  document.querySelector('#walk-emote-popover-close')?.addEventListener('click', () => closeWalkEmotePopover(true));
+  document.addEventListener('click', (event) => {
+    const popover = document.querySelector('#walk-emote-popover');
+    const anchor = document.querySelector('#walk-emote-more');
+    if (!popover || popover.hidden) return;
+    if (popover.contains(event.target) || anchor?.contains(event.target)) return;
+    closeWalkEmotePopover();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeWalkEmotePopover(true);
+  });
+  window.addEventListener('resize', positionWalkEmotePopover);
+  window.addEventListener('scroll', (event) => {
+    const popover = document.querySelector('#walk-emote-popover');
+    if (popover && !popover.contains(event.target)) positionWalkEmotePopover();
+  }, true);
+  setWalkEmoteStatus(WALK_EMOTE_IDLE);
+}
+
 function initializeWalk() {
+  initializeWalkEmotes();
   document.querySelectorAll('[data-view-target]').forEach((button) => {
     button.addEventListener('click', () => {
       walkState.manualView = button.dataset.viewTarget;
@@ -3102,6 +3437,7 @@ function initializeScreenToggle() {
 document.querySelector('.footer-actions').hidden = liveTelemetry;
 initializeDashboard();
 initializeWalk();
+initializeWalkLocationFit();
 createShieldScene();
 initializeScreenToggle();
 initializeScreenWake();

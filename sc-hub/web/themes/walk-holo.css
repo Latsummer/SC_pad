@@ -30,8 +30,8 @@ html[data-view="walk"] body {
 /* The walking page uses the same console frame as the active ship skin. */
 html[data-view="walk"] .console.panel {
   isolation: isolate;
-  width: min(100%, 1700px);
-  height: min(100dvh, 1020px);
+  width: 100%;
+  height: 100dvh;
   min-height: 590px;
   margin: 0 auto;
   padding: 0 var(--pad);
@@ -112,7 +112,7 @@ html[data-view="walk"] .footer-actions button:hover {
   filter: none;
 }
 
-/* Information layout: 70% contract briefing, 30% person and environment. */
+/* Information layout: contract at left, person + actions stacked at right, location row below. */
 html[data-view="walk"] .walk-dashboard {
   min-height: 0;
   padding: var(--gap) 0 0;
@@ -125,14 +125,16 @@ html[data-view="walk"] .walk-main {
   min-width: 0;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  grid-template-rows: minmax(0, 1.06fr) minmax(0, .94fr) auto;
   grid-template-areas:
     "contract personnel"
+    "contract emote"
     "bottom bottom";
   gap: var(--gap);
 }
 
+html[data-view="walk"] .emote-card { grid-area: emote; }
 html[data-view="walk"] .personnel-card { grid-area: personnel; }
 html[data-view="walk"] .contract-card { grid-area: contract; }
 
@@ -157,6 +159,330 @@ html[data-view="walk"] .walk-dashboard .walk-card {
   background: var(--panel);
   box-shadow: inset 0 1px rgba(255, 255, 255, .035);
   filter: none;
+}
+
+html[data-view="walk"] .emote-card {
+  background:
+    radial-gradient(ellipse at 0 0, rgba(110, 143, 200, .1), transparent 42%),
+    linear-gradient(145deg, #091421, var(--panel) 68%, #08131f);
+}
+
+html[data-view="walk"] .emote-body {
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  padding: clamp(8px, .8vw, 14px) var(--pad) var(--pad);
+  display: flex;
+}
+
+html[data-view="walk"] .emote-featured {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: minmax(44px, 1fr);
+  gap: clamp(6px, .55vw, 9px);
+}
+
+html[data-view="walk"] .emote-button {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px 11px 9px 15px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  overflow: hidden;
+  cursor: pointer;
+  color: var(--text-soft);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, .045), transparent 58%),
+    rgba(7, 15, 27, .5);
+  box-shadow: inset 0 1px rgba(255, 255, 255, .035);
+  font-family: var(--sans, system-ui, sans-serif);
+  text-align: left;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html[data-view="walk"] .emote-button::before {
+  content: "";
+  position: absolute;
+  inset: 17% auto 17% 0;
+  width: 2px;
+  background: var(--accent);
+  opacity: .48;
+}
+
+html[data-view="walk"] .emote-name {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-soft);
+  font-size: clamp(13px, 1.05vw, 16px);
+  font-weight: 550;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-view="walk"] .emote-more-button {
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--accent) 12%, transparent), transparent 64%),
+    rgba(7, 15, 27, .58);
+}
+
+html[data-view="walk"] .emote-more-button[aria-expanded="true"] {
+  border-color: var(--accent);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--accent) 24%, transparent), transparent 66%),
+    rgba(8, 22, 35, .7);
+  box-shadow:
+    inset 0 0 16px color-mix(in srgb, var(--accent) 12%, transparent),
+    0 0 14px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+html[data-view="walk"] .emote-button:hover {
+  color: var(--text);
+  border-color: var(--accent);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--accent) 12%, transparent), transparent 62%),
+    rgba(9, 20, 34, .62);
+}
+
+html[data-view="walk"] .emote-button:hover .emote-name {
+  color: var(--text);
+}
+
+html[data-view="walk"] .emote-button:active,
+html[data-view="walk"] .emote-button.is-sent {
+  transform: translateY(1px);
+  color: var(--text);
+  border-color: var(--accent);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--accent) 24%, transparent), transparent 66%),
+    rgba(8, 22, 35, .7);
+  box-shadow:
+    inset 0 0 16px color-mix(in srgb, var(--accent) 12%, transparent),
+    0 0 14px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+html[data-view="walk"] .emote-button.is-sent .emote-name,
+html[data-view="walk"] .emote-button:active .emote-name {
+  color: var(--text);
+}
+
+html[data-view="walk"] .emote-button.is-error {
+  border-color: var(--red);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--red) 20%, transparent), transparent 62%),
+    rgba(30, 11, 17, .68);
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--red) 12%, transparent);
+}
+
+html[data-view="walk"] .emote-button.is-error::before {
+  background: var(--red);
+  opacity: 1;
+}
+
+html[data-view="walk"] .emote-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+html[data-view="walk"] .emote-state {
+  color: var(--muted) !important;
+  font: 500 11px/1 var(--mono);
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+
+html[data-view="walk"] .emote-state.is-pending {
+  color: var(--amber) !important;
+}
+
+html[data-view="walk"] .emote-state.is-ok {
+  color: var(--green) !important;
+}
+
+html[data-view="walk"] .emote-state.is-error {
+  color: var(--red) !important;
+}
+
+html[data-view="walk"] .emote-popover {
+  position: fixed;
+  z-index: 80;
+  width: clamp(880px, 58vw, 1520px);
+  max-width: calc(100vw - 24px);
+  max-height: min(460px, calc(100dvh - 24px));
+  padding: clamp(12px, 1vw, 18px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, .8vw, 14px);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  border-radius: clamp(16px, 1.2vw, 20px);
+  background:
+    linear-gradient(150deg, rgba(20, 38, 61, .96), var(--panel) 56%, rgba(7, 16, 29, .98));
+  box-shadow:
+    0 22px 60px rgba(0, 0, 0, .62),
+    inset 0 1px rgba(255, 255, 255, .08);
+}
+
+html[data-view="walk"] .emote-popover[hidden] {
+  display: none;
+}
+
+html[data-view="walk"] .emote-popover::after {
+  content: "";
+  position: absolute;
+  left: var(--tail-x, 50%);
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  transform: translateX(-50%) rotate(45deg);
+  background: var(--panel);
+  border-right: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-strong);
+  box-shadow: 3px 3px 8px rgba(0, 0, 0, .24);
+}
+
+html[data-view="walk"] .emote-popover.is-below::after {
+  top: -7px;
+  bottom: auto;
+  border: 0;
+  border-top: 1px solid var(--line-strong);
+  border-left: 1px solid var(--line-strong);
+}
+
+html[data-view="walk"] .emote-popover-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 1px 3px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+html[data-view="walk"] .emote-popover-head strong {
+  color: var(--text);
+  font-size: clamp(16px, 1.15vw, 20px);
+  font-weight: 600;
+}
+
+html[data-view="walk"] .emote-popover-head > span {
+  color: var(--muted);
+  font: 500 clamp(11px, .72vw, 13px)/1 var(--mono);
+  letter-spacing: .04em;
+}
+
+html[data-view="walk"] .emote-popover-close {
+  width: clamp(36px, 2.6vw, 44px);
+  height: clamp(36px, 2.6vw, 44px);
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: var(--text-soft);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(7, 15, 27, .4);
+  font: 400 clamp(24px, 1.75vw, 30px)/1 var(--sans, system-ui, sans-serif);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html[data-view="walk"] .emote-popover-close:hover,
+html[data-view="walk"] .emote-popover-close:active {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+html[data-view="walk"] .emote-popover-grid {
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: clamp(54px, 4.2vh, 72px);
+  gap: clamp(7px, .65vw, 12px);
+  padding: 2px 4px 3px 2px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+html[data-view="walk"] .emote-popover .emote-button {
+  padding: clamp(8px, .7vw, 11px) clamp(12px, 1vw, 16px)
+    clamp(9px, .75vw, 12px) clamp(15px, 1.15vw, 19px);
+  gap: clamp(3px, .35vw, 5px);
+  border-radius: clamp(7px, .55vw, 10px);
+}
+
+html[data-view="walk"] .emote-popover.is-workspace {
+  max-width: none;
+  max-height: none;
+  padding: clamp(16px, 1.3vw, 26px);
+  gap: clamp(12px, 1vw, 18px);
+  border-radius: clamp(16px, 1.2vw, 22px);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, .58),
+    inset 0 1px rgba(255, 255, 255, .08);
+}
+
+html[data-view="walk"] .emote-popover.is-workspace::after {
+  top: var(--tail-y, 50%);
+  right: -8px;
+  bottom: auto;
+  left: auto;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%) rotate(45deg);
+  border: 0;
+  border-top: 1px solid var(--line-strong);
+  border-right: 1px solid var(--line-strong);
+  box-shadow: 3px -3px 8px rgba(0, 0, 0, .22);
+}
+
+html[data-view="walk"] .emote-popover.is-workspace .emote-popover-head {
+  gap: clamp(10px, .8vw, 16px);
+  padding: 2px 5px clamp(10px, .8vw, 14px);
+}
+
+html[data-view="walk"] .emote-popover.is-workspace .emote-popover-head strong {
+  font-size: clamp(20px, 1.45vw, 30px);
+}
+
+html[data-view="walk"] .emote-popover.is-workspace .emote-popover-head > span {
+  font-size: clamp(13px, .86vw, 18px);
+}
+
+html[data-view="walk"] .emote-popover.is-workspace .emote-popover-close {
+  width: clamp(42px, 2.9vw, 58px);
+  height: clamp(42px, 2.9vw, 58px);
+  border-radius: clamp(7px, .6vw, 12px);
+  font-size: clamp(28px, 2vw, 40px);
+}
+
+html[data-view="walk"] .emote-popover.is-workspace .emote-popover-grid {
+  flex: 1;
+  overflow: hidden;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: auto;
+  gap: clamp(10px, .9vw, 18px);
+  padding: 3px 5px 4px 3px;
+}
+
+html[data-view="walk"] .emote-popover.is-workspace .emote-button {
+  padding: clamp(10px, 1.4vmin, 26px) clamp(14px, 1.55vmin, 30px);
+  gap: clamp(4px, .6vmin, 9px);
+  border-radius: clamp(8px, .7vw, 14px);
 }
 
 html[data-view="walk"] .walk-card .module-head {
@@ -348,14 +674,14 @@ html[data-view="walk"] .personnel-card {
 
 html[data-view="walk"] .personnel-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1.55fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, .96fr);
+  grid-template-rows: minmax(0, 1fr);
   background: transparent;
 }
 
 html[data-view="walk"] .personnel-section + .personnel-section {
-  border-top: 1px solid var(--line);
-  border-left: 0;
+  border-left: 1px solid var(--line);
+  border-top: 0;
   box-shadow: none;
 }
 
@@ -817,6 +1143,19 @@ html[data-view="walk"][data-theme="origin"] .contract-body {
   padding-right: var(--walk-inset);
 }
 
+html[data-view="walk"][data-theme="origin"] .emote-body {
+  padding-left: var(--walk-inset);
+  padding-right: var(--walk-inset);
+}
+
+html[data-view="walk"][data-theme="origin"] .emote-button {
+  border-color: #f8ffff38;
+  border-radius: clamp(12px, 1.1vw, 17px);
+  background:
+    linear-gradient(165deg, rgba(201, 235, 255, .1), rgba(10, 25, 56, .28) 70%, rgba(3, 23, 56, .2));
+  box-shadow: var(--edge);
+}
+
 html[data-view="walk"][data-theme="origin"] .contract-title {
   color: #f7fcff;
   font: 550 clamp(25px, 2.2vw, 35px)/1.22 var(--num);
@@ -1187,6 +1526,9 @@ html[data-view="walk"][data-theme="origin"] .footer-actions button {
 }
 
 @media (max-width: 1180px) {
+  html[data-view="walk"] .walk-main {
+    grid-template-columns: minmax(0, .96fr) minmax(0, 1.04fr);
+  }
   html[data-view="walk"] .contract-title { font-size: 23px; }
   html[data-view="walk"] .contract-objective { font-size: 21px; }
   html[data-view="walk"] .location-name { font-size: 24px; }
@@ -1227,13 +1569,23 @@ html[data-view="walk"][data-theme="origin"] .footer-actions button {
     gap: 10px;
   }
 
+  html[data-view="walk"] .emote-body {
+    padding-top: 8px;
+    padding-bottom: 10px;
+  }
+
+  html[data-view="walk"] .emote-featured {
+    gap: 6px;
+  }
+
+  html[data-view="walk"] .emote-button {
+    padding-top: 5px;
+    padding-bottom: 6px;
+  }
+
   html[data-view="walk"] .walk-bottom {
     height: 112px;
     gap: 10px;
-  }
-
-  html[data-view="walk"] .personnel-body {
-    grid-template-rows: minmax(0, 1.27fr) minmax(0, 1fr);
   }
 
   html[data-view="walk"] .environment-body {
@@ -1300,15 +1652,72 @@ html[data-view="walk"][data-theme="origin"] .footer-actions button {
   }
   html[data-view="walk"] .walk-main {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto;
+    grid-template-rows: auto auto auto auto;
     grid-template-areas:
       "contract"
       "personnel"
+      "emote"
       "bottom";
+  }
+  html[data-view="walk"] .emote-featured {
+    grid-auto-rows: minmax(64px, auto);
+  }
+  html[data-view="walk"] .personnel-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1.55fr) minmax(0, 1fr);
+  }
+  html[data-view="walk"] .personnel-section + .personnel-section {
+    border-top: 1px solid var(--line);
+    border-left: 0;
   }
   html[data-view="walk"] .contract-card { min-height: 430px; }
   html[data-view="walk"] .personnel-card { min-height: 610px; }
   html[data-view="walk"] .walk-bottom { height: 112px; }
+}
+
+@media (min-width: 911px) and (max-height: 620px) {
+  html[data-view="walk"] .console.panel {
+    height: 760px;
+    min-height: 760px;
+  }
+  html[data-view="walk"] .emote-featured {
+    grid-auto-rows: minmax(34px, 1fr);
+    gap: 5px;
+  }
+  html[data-view="walk"] .emote-button {
+    padding: 4px 7px 5px 11px;
+    gap: 1px;
+  }
+  html[data-view="walk"] .emote-name {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 620px) {
+  html[data-view="walk"] .emote-featured {
+    grid-auto-rows: 56px;
+  }
+  html[data-view="walk"] .emote-button {
+    padding: 5px 7px 6px 11px;
+  }
+  html[data-view="walk"] .emote-name {
+    font-size: 12px;
+  }
+  html[data-view="walk"] .emote-popover-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: 48px;
+    gap: 6px;
+  }
+  html[data-view="walk"] .emote-popover .emote-button {
+    padding: 6px 6px 7px 10px;
+  }
+}
+
+@media (pointer: coarse) {
+  html[data-view="walk"] .emote-popover-grid {
+    grid-auto-rows: clamp(48px, 5.2vh, 60px);
+    gap: 6px;
+  }
 }
 
 html[data-view="walk"][data-theme="rsi-mk2"] {

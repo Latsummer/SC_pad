@@ -11,7 +11,7 @@
   <title>SC Pad · RSI 飞船控制台</title>
   <link rel="stylesheet" href="./styles.css?v=fullscreen-2" />
   <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-10" />
-  <link rel="stylesheet" href="./themes/walk-holo.css?v=holo-walk-16" />
+  <link rel="stylesheet" href="./themes/walk-holo.css?v=holo-walk-26" />
   <link rel="stylesheet" href="./rsi-reveal.css" />
   <link rel="stylesheet" href="./origin-reveal.css" />
   <link rel="stylesheet" href="./themes/origin.css?v=origin-6" />
@@ -19,6 +19,8 @@
   <link rel="stylesheet" href="./drake-reveal.css" />
   <link rel="stylesheet" href="./themes/aegis.css" />
   <link rel="stylesheet" href="./themes/gatac.css" />
+  <link rel="stylesheet" href="./themes/mirai.css" />
+  <link rel="stylesheet" href="./themes/misc.css" />
   <link rel="stylesheet" href="./themes/argo.css" />
   <link rel="stylesheet" href="./themes/sdr-wide-gamut.css" />
   <link rel="stylesheet" href="./themes/compact-ship.css" />
@@ -64,6 +66,8 @@
     <header class="topbar">
       <div class="brand">
         <button class="brand-mark" type="button" aria-label="切换飞船主题" aria-expanded="false" aria-controls="theme-picker">
+          <img class="mirai-mark" src="./assets/mirai.svg" alt="MIRAI" />
+          <img class="misc-mark" src="./assets/misc-white.svg" alt="MISC" />
           <img class="argo-mark" src="./assets/argo.svg" alt="Argo Astronautics" />
           <img class="gatac-mark" src="./assets/sc-logo-gatac.svg#compact" alt="Gatac Manufacture" />
           <img class="aegis-mark" src="./assets/sc-logo-aegis.svg" alt="Aegis Dynamics" />
@@ -72,12 +76,14 @@
           <img src="./assets/rsi-logo.svg" alt="Roberts Space Industries" />
         </button>
         <div id="theme-picker" role="group" aria-label="飞船主题" hidden>
-          <button type="button" data-ship-theme="rsi-mk2"><img src="./assets/rsi-logo.svg" alt="">RSI</button>
-          <button type="button" data-ship-theme="origin"><img src="./assets/origin-logo.svg" alt="">Origin</button>
-          <button type="button" data-ship-theme="drake"><img src="./assets/drake-mark.svg" alt="">Drake</button>
           <button type="button" data-ship-theme="aegis"><img src="./assets/sc-logo-aegis.svg" alt="">Aegis</button>
           <button type="button" data-ship-theme="argo"><img src="./assets/argo.svg" alt="">Argo</button>
+          <button type="button" data-ship-theme="drake"><img src="./assets/drake-mark.svg" alt="">Drake</button>
           <button type="button" data-ship-theme="gatac"><img src="./assets/sc-logo-gatac.svg#compact" alt="">Gatac</button>
+          <button type="button" data-ship-theme="mirai"><img src="./assets/mirai.svg" alt="">MIRAI</button>
+          <button type="button" data-ship-theme="misc"><img src="./assets/misc-white.svg" alt="">MISC</button>
+          <button type="button" data-ship-theme="origin"><img src="./assets/origin-logo.svg" alt="">Origin</button>
+          <button type="button" data-ship-theme="rsi-mk2"><img src="./assets/rsi-logo.svg" alt="">RSI</button>
         </div>
         <div class="brand-copy">
           <span class="eyebrow" id="console-eyebrow">ROBERTS SPACE INDUSTRIES</span>
@@ -187,6 +193,24 @@
                         <path d="M-140 0H-67 M67 0H140 M0 -142V-114 M-130 -10V10 M130 -10V10" stroke-width="2"/>
                         <use href="#drake-quadrant"/><use href="#drake-quadrant" transform="rotate(90)"/>
                         <use href="#drake-quadrant" transform="rotate(180)"/><use href="#drake-quadrant" transform="rotate(270)"/>
+                      </g>
+                      <g class="mirai-vector">
+                        <g id="mirai-wing">
+                          <path d="M-56 -112H-99L-132 -59V59L-99 112H-56 M-94 -91L-121 -48V48L-94 91"/>
+                          <path d="M-138 -54V54" stroke-dasharray="6 3" stroke-width="4"/>
+                          <path d="M-113 -9L-104 0L-113 9 M-103 -9L-94 0L-103 9" stroke-width="2"/>
+                        </g>
+                        <use href="#mirai-wing" transform="scale(-1 1)"/>
+                      </g>
+                      <g class="misc-dial">
+                        <g id="misc-scale">
+                          <path d="M-78 -115A139 139 0 0 0 -78 115" stroke-dasharray="1.5 5" stroke-width="6"/>
+                          <path d="M-74 -110A133 133 0 0 0 -74 110 M-92 -80A122 122 0 0 0 -92 80" opacity=".68"/>
+                          <path d="M-144 -6H-111 M-144 6H-111 M-124 -65l14 7 M-124 65l14 -7" stroke="#ffdb8c" opacity=".85"/>
+                          <path d="M-112 -39Q-81 -34 -54 -34 M-112 39Q-81 34 -54 34 M-104 0H-66" opacity=".46"/>
+                          <path d="M-204 -114Q-215 -84 -215 -52 M-204 114Q-215 84 -215 52" stroke-dasharray="2 6" stroke-width="4"/>
+                        </g>
+                        <use href="#misc-scale" transform="scale(-1 1)"/>
                       </g>
                       <g class="argo-jig">
                         <path d="M-113 -54V54 M113 -54V54 M-104 -54V54 M104 -54V54" stroke-dasharray="2 5" stroke-width="4"/>
@@ -545,6 +569,51 @@
           </div>
         </section>
 
+        <section class="module walk-card contract-card" id="walk-contract-card">
+          <div class="module-head">
+            <h2>追踪合约</h2>
+            <span id="walk-contract-status">进行中</span>
+          </div>
+          <div class="contract-body" id="walk-contract-body">
+            <div class="contract-title-block">
+              <strong class="contract-title" id="walk-contract-title">回收被窃取的数据</strong>
+              <span class="contract-giver">
+                <small>发布人</small>
+                <b id="walk-contract-giver">Covalex 物流</b>
+              </span>
+            </div>
+            <div class="contract-objective-block">
+              <span class="contract-kicker">当前目标</span>
+              <p class="contract-objective" id="walk-contract-objective">将回收的货物运送至区域 18 的交货终端</p>
+            </div>
+            <div class="contract-progress-block">
+              <div class="contract-progress-head">
+                <span>目标进度</span>
+                <b id="walk-contract-fraction">3 / 5</b>
+              </div>
+              <div class="contract-progress-track"><i id="walk-contract-progress-bar" style="width: 60%"></i></div>
+            </div>
+            <div class="contract-time-block">
+              <span>剩余时间</span>
+              <b id="walk-contract-remaining">12:34</b>
+            </div>
+          </div>
+          <div class="contract-empty" id="walk-contract-empty" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="1.5"></rect><path d="M9 4.5V3h6v1.5"></path><path d="M8.5 10h7"></path><path d="M8.5 14h5"></path></svg>
+            <strong id="walk-contract-empty-title">未追踪合约</strong>
+          </div>
+        </section>
+
+        <section class="module walk-card emote-card" id="walk-emote-card">
+          <div class="module-head emote-head">
+            <h2>动作表情</h2>
+            <span class="emote-state" id="walk-emote-status" role="status" aria-live="polite">点击触发</span>
+          </div>
+          <div class="emote-body">
+            <div class="emote-featured" id="walk-emote-featured" role="group" aria-label="常用动作表情"></div>
+          </div>
+        </section>
+
         <aside class="walk-bottom">
           <section class="module walk-card location-card">
             <div class="module-head">
@@ -571,40 +640,14 @@
             </div>
           </section>
         </aside>
-      <section class="module walk-card contract-card" id="walk-contract-card">
-        <div class="module-head">
-          <h2>追踪合约</h2>
-          <span id="walk-contract-status">进行中</span>
+      </div>
+      <div class="emote-popover" id="walk-emote-popover" role="dialog" aria-label="更多动作表情" hidden>
+        <div class="emote-popover-head">
+          <strong>更多动作</strong>
+          <span id="walk-emote-popover-count">25 项</span>
+          <button class="emote-popover-close" id="walk-emote-popover-close" type="button" aria-label="关闭更多动作">×</button>
         </div>
-        <div class="contract-body" id="walk-contract-body">
-          <div class="contract-title-block">
-            <strong class="contract-title" id="walk-contract-title">回收被窃取的数据</strong>
-            <span class="contract-giver">
-              <small>发布人</small>
-              <b id="walk-contract-giver">Covalex 物流</b>
-            </span>
-          </div>
-          <div class="contract-objective-block">
-            <span class="contract-kicker">当前目标</span>
-            <p class="contract-objective" id="walk-contract-objective">将回收的货物运送至区域 18 的交货终端</p>
-          </div>
-          <div class="contract-progress-block">
-            <div class="contract-progress-head">
-              <span>目标进度</span>
-              <b id="walk-contract-fraction">3 / 5</b>
-            </div>
-            <div class="contract-progress-track"><i id="walk-contract-progress-bar" style="width: 60%"></i></div>
-          </div>
-          <div class="contract-time-block">
-            <span>剩余时间</span>
-            <b id="walk-contract-remaining">12:34</b>
-          </div>
-        </div>
-        <div class="contract-empty" id="walk-contract-empty" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="1.5"></rect><path d="M9 4.5V3h6v1.5"></path><path d="M8.5 10h7"></path><path d="M8.5 14h5"></path></svg>
-          <strong id="walk-contract-empty-title">未追踪合约</strong>
-        </div>
-      </section>
+        <div class="emote-popover-grid" id="walk-emote-popover-grid" role="group" aria-label="其余动作表情"></div>
       </div>
     </section>
 
@@ -620,6 +663,6 @@
     </footer>
   </main>
 
-  <script type="module" src="./app.js?v=flight-3"></script>
+  <script type="module" src="./app.js?v=flight-14"></script>
 </body>
 </html>

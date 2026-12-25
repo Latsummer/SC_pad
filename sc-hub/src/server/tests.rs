@@ -225,6 +225,36 @@ async fn control_and_display_surfaces_expose_separate_routes() {
         );
     }
     for vehicle in [
+        json!({"class_name":"MISC_Starlite"}),
+        json!({"manufacturer":"MISC"}),
+        json!({"manufacturer":"Musashi Industrial & Starflight Concern"}),
+        json!({"manufacturer":"武藏工业"}),
+    ] {
+        assert_eq!(
+            initial_theme("", &json!({"vehicle":vehicle})),
+            ("misc", false)
+        );
+    }
+    for vehicle in [
+        json!({"manufacturer":"未来"}),
+        json!({"manufacturer":"Mirai"}),
+        json!({"class_name":"MRAI_Guardian_MX"}),
+        json!({"class_name":"MIRAI_Guardian_MX"}),
+        json!({"class_name":"MISC_Fury_Miru"}),
+        json!({"class_name":"MISC_Razor", "manufacturer":"MISC"}),
+        json!({"class_name":"MISC_Guardian_MX"}),
+    ] {
+        assert_eq!(
+            initial_theme("", &json!({"vehicle":vehicle})),
+            ("mirai", false)
+        );
+    }
+    let (_, body) = request(display_addr, "GET", "/?theme=mirai&demo=1", "").await;
+    assert!(body.contains("MIRAI 飞船控制台"));
+    let (_, body) = request(display_addr, "GET", "/?theme=misc&demo=1", "").await;
+    assert!(body.contains(r#"data-theme="misc" data-view="ship""#));
+    assert!(body.contains("MISC 飞船控制台"));
+    for vehicle in [
         json!({"class_name":"ARGO_MOLE"}),
         json!({"manufacturer":"Argo Astronautics"}),
         json!({"manufacturer":"南船座宇航"}),
@@ -263,7 +293,9 @@ async fn control_and_display_surfaces_expose_separate_routes() {
         assert!(DISPLAY_THEMES.contains(&theme));
         assert!(fallback);
     }
-    for theme in ["rsi-mk2", "aegis", "gatac", "origin", "drake", "argo"] {
+    for theme in [
+        "rsi-mk2", "aegis", "gatac", "origin", "drake", "argo", "misc", "mirai",
+    ] {
         assert!(DISPLAY_THEMES.contains(&theme));
     }
     assert_eq!(initial_theme("demo=1", &json!({})), ("rsi-mk2", false));
@@ -279,6 +311,14 @@ async fn control_and_display_surfaces_expose_separate_routes() {
     assert!(body.contains(r#"data-theme="argo" data-view="ship""#));
     assert!(body.contains("鼹鼠 MOLE"));
     for path in [
+        "/misc-emblem.js",
+        "/mirai-reveal.js",
+        "/misc-reveal.js",
+        "/themes/mirai.css",
+        "/themes/misc.css",
+        "/assets/mirai.svg",
+        "/assets/misc.svg",
+        "/assets/misc-white.svg",
         "/argo-rail.js",
         "/argo-reveal.js",
         "/themes/argo.css",

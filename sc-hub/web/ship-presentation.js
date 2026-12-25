@@ -1,3 +1,5 @@
+import * as miraiReveal from './mirai-reveal.js';
+import * as miscReveal from './misc-reveal.js';
 import * as argoReveal from './argo-reveal.js';
 import * as rsiReveal from './rsi-reveal.js';
 import * as originReveal from './origin-reveal.js';
@@ -11,6 +13,20 @@ const themes = {
     demoClass: 'RSI_Zeus_ES',
     tape: { major: '#acc8eb', minor: '#526e92', track: '#2b435f', fill: '#83bbff', pointer: '#ffb76b' },
     shield: [0.37, 0.65, 1], shieldBrightness: 1.24, hullSegments: 20, reveal: rsiReveal,
+  },
+  mirai: {
+    name: 'MIRAI', manufacturer: 'MIRAI',
+    demoShip: '守护者 MX', demoClass: 'MRAI_Guardian_MX',
+    tape: { major: '#acefff', minor: '#6385bb', track: '#282d54', fill: '#58ceff', pointer: '#ff5475' },
+    shield: [.27, .74, 1], shieldThickness: .68, shieldBrightness: 1.36,
+    shieldCaption: '#95dfff', shieldText: '#ecfaff', hullSegments: 12, reveal: miraiReveal,
+  },
+  misc: {
+    name: 'MISC', manufacturer: 'MUSASHI INDUSTRIAL & STARFLIGHT CONCERN',
+    demoShip: '勘探者 Prospector', demoClass: 'MISC_Prospector',
+    tape: { major: '#ffe198', minor: '#997f50', track: '#383630', fill: '#59ddc8', pointer: '#ffdd84' },
+    shield: [.22, .89, .79], shieldThickness: .71, shieldBrightness: 1.32,
+    shieldCaption: '#f7d889', shieldText: '#d4fff7', hullSegments: 15, reveal: miscReveal,
   },
   argo: {
     name: 'Argo', manufacturer: 'ARGO ASTRONAUTICS', demoShip: '鼹鼠 MOLE',
@@ -106,6 +122,12 @@ function matchedTheme(vehicle) {
   if (demo || (usePreview && Object.hasOwn(themes, previewTheme))) return shipTheme.initial;
   const manufacturer = vehicle?.manufacturer?.trim();
   const className = vehicle?.class_name;
+  // Some Mirai models retain legacy MISC class names.
+  const mirai = /^(?:mirai|mrai|未来)/i.test(manufacturer) ||
+    /^(?:mirai_|mrai_|misc_(?:razor|fury|guardian))/i.test(className);
+  if (mirai) return 'mirai';
+  if (/^(?:misc(?:$|[ _-]|industrial)|musashi|武藏)/i.test(manufacturer) ||
+      /^misc_/i.test(className)) return 'misc';
   if (/^(?:argo(?:$|[ _-]|astronautics)|南船座)/i.test(manufacturer) ||
       /^argo_/i.test(className)) return 'argo';
   if (/^(?:aegis(?:$|[ _-]|dynamics)|圣盾)/i.test(manufacturer) ||
