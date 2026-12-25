@@ -201,24 +201,26 @@ function renderDisplayLink() {
   const port = Number(runtime.defaults?.display_port) || 21919;
   const localHost = location.hostname || '127.0.0.1';
   const localUrl = `${location.protocol}//${localHost}:${port}/`;
-  const lanAddress = runtime.defaults?.display_host || '';
-  const lanHost = lanAddress.includes(':') && !lanAddress.startsWith('[')
-    ? `[${lanAddress}]`
-    : lanAddress;
-  const lanUrl = lanHost ? `${location.protocol}//${lanHost}:${port}/` : '';
-  $('#display-link').href = localUrl;
-  $('#display-link').textContent = localUrl;
   $('#display-quick-link').href = localUrl;
   $('#display-endpoint').textContent = `本机展示页 · ${localUrl}`;
-  const lanLink = $('#display-lan-link');
-  if (lanUrl) {
-    lanLink.href = lanUrl;
-    lanLink.textContent = lanUrl;
-  } else {
-    lanLink.removeAttribute('href');
-    lanLink.textContent = '未检测到可用的局域网地址';
+  for (const kind of ['mdns', 'lan']) {
+    const url = runtime.display?.[`${kind}_url`];
+    const link = $(`#display-${kind}-link`);
+    const qr = $(`#${kind}-qr`);
+    qr.hidden = !url;
+    $(`#copy-${kind}-link`).disabled = !url;
+    if (url) {
+      if (link.getAttribute('href') === url) continue;
+      link.href = url;
+      link.textContent = url;
+      qr.src = `/api/${kind}-qr.svg?v=${encodeURIComponent(url)}`;
+    } else {
+      link.removeAttribute('href');
+      qr.removeAttribute('src');
+      link.textContent = runtime.display?.bound === false ? '展示页未启动'
+        : kind === 'mdns' ? '固定地址暂不可用，请用直连地址' : '未检测到局域网地址';
+    }
   }
-  $('#copy-lan-link').disabled = !lanUrl;
 }
 
 function renderSettings() {
@@ -445,16 +447,18 @@ function bindControls() {
       button.disabled = false;
     }
   });
-  $('#copy-lan-link').addEventListener('click', async () => {
-    const url = $('#display-lan-link').href;
-    if (!url) return;
-    try {
-      await navigator.clipboard.writeText(url);
-      showFeedback('已复制局域网展示页地址');
-    } catch {
-      showFeedback('复制失败，请手动选择地址');
-    }
-  });
+  for (const kind of ['mdns', 'lan']) {
+    $(`#copy-${kind}-link`).addEventListener('click', async () => {
+      const url = $(`#display-${kind}-link`).href;
+      if (!url) return;
+      try {
+        await navigator.clipboard.writeText(url);
+        showFeedback('已复制局域网展示页地址');
+      } catch {
+        showFeedback('复制失败，请手动选择地址');
+      }
+    });
+  }
   $('#live-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const input = $('#passphrase-input');

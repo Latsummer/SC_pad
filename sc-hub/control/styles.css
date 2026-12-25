@@ -76,6 +76,8 @@ input[type="range"] {
 
 .header-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
 }
 
@@ -101,8 +103,8 @@ input[type="range"] {
 
 .display-access {
   display: grid;
-  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr) auto;
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
   margin-bottom: 12px;
 }
 
@@ -139,11 +141,38 @@ input[type="range"] {
 }
 
 .access-item.is-lan {
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  container-type: inline-size;
+  gap: 10px 20px;
+  padding: 18px;
+  grid-template-rows: 1fr auto 1fr;
   border-color: rgba(244, 189, 53, 0.42);
 }
 
+.is-lan img[hidden] ~ * {
+  grid-column: 1 / -1;
+}
+
+.is-lan img {
+  grid-row: 1 / 4;
+  width: clamp(120px, 40cqi, 198px);
+  height: auto;
+}
+
+.access-item.is-lan > span {
+  white-space: normal;
+  font-size: 13px;
+  align-self: end;
+}
+
+.is-lan button {
+  justify-self: start;
+  align-self: start;
+}
+
 .access-item.is-lan a {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: clamp(11px, 3.25cqi, 14px);
   color: #ffdda0;
 }
 
@@ -169,7 +198,7 @@ input[type="range"] {
 
 .access-item.is-sdr {
   grid-template-columns: auto minmax(0, 1fr);
-  min-width: 196px;
+  padding: 6px 12px;
 }
 
 .sdr-control {
@@ -638,6 +667,17 @@ button:disabled {
   font-size: 10px;
 }
 
+@media (max-width: 940px) {
+  .display-access {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .access-item.is-lan {
+    gap: 8px 14px;
+    padding: 12px;
+  }
+}
+
 @media (max-width: 760px) {
   .control-shell {
     width: min(100% - 24px, 680px);
@@ -651,10 +691,6 @@ button:disabled {
   }
 
   .control-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .display-access {
     grid-template-columns: 1fr;
   }
 

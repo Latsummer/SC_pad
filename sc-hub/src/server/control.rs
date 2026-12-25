@@ -21,6 +21,23 @@ pub(super) async fn try_handle(
     }
 
     match request.path.as_str() {
+        "/api/mdns-qr.svg" | "/api/lan-qr.svg" if method == "GET" => {
+            let key = if request.path == "/api/mdns-qr.svg" {
+                "mdns_url"
+            } else {
+                "lan_url"
+            };
+            let runtime = hub.runtime().await;
+            let Some(url) = runtime["display"][key].as_str() else {
+                return Ok(false);
+            };
+            let Ok(code) = qrcode::QrCode::new(url) else {
+                return Ok(false);
+            };
+            let svg = code.render::<qrcode::render::svg::Color>().build();
+            super::http::write_response(stream, "200 OK", "image/svg+xml", svg.as_bytes(), true)
+                .await?;
+        }
         "/api/source/live" | "/api/source/forget" if method == "POST" => {
             let input = request_json(request);
             if !request.json_content {
