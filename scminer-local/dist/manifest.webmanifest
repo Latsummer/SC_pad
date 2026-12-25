@@ -28,5 +28,20 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "舰船控制台入口",
+      "short_name": "控制台",
+      "description": "输入局域网地址进入 sc-hub 舰船控制台",
+      "url": "./sc-hub.html",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }
