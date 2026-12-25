@@ -224,32 +224,53 @@ html[data-theme="mirai"][data-view="ship"] {
   }
   .annunciator-grid .annunciator::before, .annunciator-grid .annunciator::after { display: none; }
   .annunciator-grid .annunciator-lamp {
-    display: block; flex: none; width: 34px; height: 6px; transform: skewX(-34deg);
-    background: linear-gradient(90deg,var(--lamp) 0 39%,transparent 39% 58%,var(--lamp) 58%);
-    opacity: var(--lit);
-    filter: drop-shadow(0 0 4px var(--lamp)) drop-shadow(0 0 8px var(--lamp));
+    display: block; flex: none; width: 40px; height: 8px; transform: skewX(-34deg);
+    background: linear-gradient(90deg,#485879 0 39%,transparent 39% 58%,#485879 58%);
+    opacity: 1; filter: drop-shadow(0 1px 0 #02050e);
   }
   .annunciator-grid .annunciator.off {
-    --lamp: #485888; --lit: .38; color: #657392;
+    --lamp: #485888; --lit: 1; color: #657392;
     background: linear-gradient(120deg,#111936,#080c22);
   }
   .annunciator-grid .annunciator.nominal {
-    --lamp: var(--cyan); --lit: 1; color: #bdeeff;
-    background: linear-gradient(120deg,#1a4776,#0e1b46);
-    box-shadow: inset 0 0 18px #47c9ff24;
+    --lamp: #65e5ff; --lit: 1; color: #d6f7ff;
+    background:
+      radial-gradient(ellipse 52% 48% at 50% 34%,#4ddcff48,transparent 74%),
+      linear-gradient(120deg,#1b4d7e,#0e1b48);
+    box-shadow: inset 0 0 21px #47c9ff32;
   }
   .annunciator-grid .annunciator.minor {
-    --lamp: #ffb33f; --lit: 1; color: #ffd695;
-    background: linear-gradient(120deg,#56363c,#18163b 74%);
-    box-shadow: inset 0 0 18px #ff9b331c;
+    --lamp: #ffb23e; --lit: 1; color: #ffe0a8;
+    background:
+      radial-gradient(ellipse 56% 50% at 50% 34%,#ffad3e5c,transparent 74%),
+      linear-gradient(120deg,#5d3939,#18163b 74%);
+    box-shadow: inset 0 0 22px #ff9b3338;
   }
   .annunciator-grid .annunciator.major {
-    --lamp: #ff4f70; --lit: 1; color: #ffd1dc;
-    background: linear-gradient(120deg,#6b263f,#1a163d 74%);
-    box-shadow: inset 0 0 18px #ff3b6324;
+    --lamp: #ff496b; --lit: 1; color: #ffe0e6;
+    background:
+      radial-gradient(ellipse 56% 50% at 50% 34%,#ff426b66,transparent 74%),
+      linear-gradient(120deg,#702841,#1a163d 74%);
+    box-shadow: inset 0 0 22px #ff3b633d;
   }
-  .annunciator-grid .annunciator.flashing { --lit: var(--signal,1); animation: none; transition: none; }
+  .annunciator-grid .annunciator:is(.nominal,.minor,.major) .annunciator-lamp {
+    background: linear-gradient(90deg,
+      #fff 0 8%,color-mix(in srgb,var(--lamp) 32%,white) 8% 23%,var(--lamp) 23% 39%,transparent 39% 58%,
+      #fff 58% 66%,color-mix(in srgb,var(--lamp) 32%,white) 66% 81%,var(--lamp) 81% 97%,transparent 97%);
+    filter: brightness(1.15) drop-shadow(0 0 2px #fff)
+      drop-shadow(0 0 5px var(--lamp)) drop-shadow(0 0 11px var(--lamp));
+  }
+  .annunciator-grid .annunciator.flashing {
+    --lit: var(--signal,1); animation: none; transition: none;
+    color: color-mix(in srgb,var(--lamp) calc(62% * var(--lit)),#8b98b8);
+    background:
+      radial-gradient(ellipse 56% 50% at 50% 34%,color-mix(in srgb,var(--lamp) calc(38% * var(--lit)),transparent),transparent 74%),
+      linear-gradient(120deg,#192149,#0d1230 74%);
+    box-shadow: inset 0 0 22px color-mix(in srgb,var(--lamp) calc(24% * var(--lit)),transparent);
+  }
   .annunciator-grid .annunciator.flashing .annunciator-lamp {
-    opacity: calc(.24 + .76 * var(--lit));
+    opacity: calc(.18 + .82 * var(--lit));
+    filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px var(--lamp)) drop-shadow(0 0 11px var(--lamp))
+      brightness(calc(.05 + 1.1 * var(--lit))) saturate(calc(.25 + .75 * var(--lit)));
   }
 }

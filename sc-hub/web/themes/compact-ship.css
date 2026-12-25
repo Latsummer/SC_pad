@@ -187,5 +187,6 @@
     .topbar { grid-template-columns: 1fr auto 1fr; }
     .status-panel .shield-module .module-head { min-height: 26px; }
     .status-panel .fuel-strip { margin: 0 6px 6px 0; gap: 5px; }
+    &[data-theme="argo"] .annunciator-grid .annunciator-lamp { width: 26px; height: 14px; }
   }
 }

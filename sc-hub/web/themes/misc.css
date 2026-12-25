@@ -234,31 +234,66 @@ html[data-theme="misc"][data-view="ship"] {
   }
   .annunciator-grid .annunciator::before, .annunciator-grid .annunciator::after { display: none; }
   .annunciator-grid .annunciator-lamp {
-    display: block; flex: none; width: 46%; height: 4px; border-radius: 1px;
-    background: var(--lamp); box-shadow: inset 0 1px #0007; opacity: var(--lit);
+    position: relative; display: block; flex: none; width: 52%; height: 6px; border-radius: 2px;
+    border: 1px solid #101714;
+    background: linear-gradient(180deg,#28322f,#0e1412);
+    box-shadow: inset 0 1px 2px #000e, 0 1px #ffffff0d; opacity: 1;
+  }
+  .annunciator-grid .annunciator-lamp::before {
+    content: ""; position: absolute; inset: 1px 4px auto; height: 1px; border-radius: 1px;
+    background: #fff; opacity: 0;
   }
   .annunciator-grid .annunciator.off {
-    --lamp: #46554f; --lit: 0; color: #72817c; border-color: #3a4843;
+    --lamp: #46554f; --lit: 0; color: #768580; border-color: #3a4843;
     background: linear-gradient(180deg,#1c2523,#111716); box-shadow: inset 0 1px #b9d0c00d, inset 0 -3px #080c0b;
   }
   .annunciator-grid .annunciator.nominal {
-    --lamp: var(--cyan); --lit: 1; color: #d5eee7; border-color: #416f65;
-    background: linear-gradient(180deg,#243530,#131f1c);
+    --lamp: var(--cyan); --lit: 1; color: #e0fff7; border-color: #4d998b;
+    background:
+      radial-gradient(ellipse 62% 52% at 50% 34%,#59ead448,transparent 76%),
+      linear-gradient(180deg,#273c36,#131f1c);
+    box-shadow: inset 0 1px #d9fff452, inset 0 -3px #08100e, inset 0 0 20px #57ead426, 0 2px 3px #0009;
   }
-  .annunciator-grid .annunciator.nominal .annunciator-lamp { width: 34%; }
+  .annunciator-grid .annunciator.nominal .annunciator-lamp { width: 42%; }
   .annunciator-grid .annunciator.minor {
-    --lamp: #ffba5b; --lit: 1; color: #ffe3af; border-color: #947342;
-    background: linear-gradient(180deg,#302d24,#1c1b17);
-    box-shadow: inset 0 1px #ffe3a52b, inset 0 -3px #0c0a07, inset 0 0 18px #ffb65a14, 0 2px 3px #0009;
+    --lamp: #ffba5b; --lit: 1; color: #fff0c8; border-color: #bb8d48;
+    background:
+      radial-gradient(ellipse 68% 56% at 50% 34%,#ffb64b50,transparent 76%),
+      linear-gradient(180deg,#363023,#1c1b17);
+    box-shadow: inset 0 1px #ffe5a852, inset 0 -3px #0c0a07, inset 0 0 24px #ffb65a30, 0 2px 3px #0009;
   }
   .annunciator-grid .annunciator.major {
-    --lamp: #ff686f; --lit: 1; color: #ffd4d1; border-color: #995257;
-    background: linear-gradient(180deg,#332425,#201819);
-    box-shadow: inset 0 1px #ffc0b62b, inset 0 -3px #0d0808, inset 0 0 18px #ff667014, 0 2px 3px #0009;
+    --lamp: #ff6672; --lit: 1; color: #ffe1df; border-color: #bf666b;
+    background:
+      radial-gradient(ellipse 68% 56% at 50% 34%,#ff596a55,transparent 76%),
+      linear-gradient(180deg,#3b2527,#201819);
+    box-shadow: inset 0 1px #ffd0c652, inset 0 -3px #0d0808, inset 0 0 24px #ff596a34, 0 2px 3px #0009;
   }
   .annunciator-grid .annunciator:is(.nominal,.minor,.major) .annunciator-lamp {
-    filter: brightness(1.15);
-    box-shadow: 0 0 4px var(--lamp), 0 0 9px color-mix(in srgb,var(--lamp) 58%,transparent), inset 0 1px #fff8;
+    border-color: color-mix(in srgb,var(--lamp) 70%,#27312d);
+    background: radial-gradient(ellipse at 50% 46%,#fff 0,color-mix(in srgb,var(--lamp) 38%,white) 24%,
+      var(--lamp) 62%,color-mix(in srgb,var(--lamp) 74%,#261c12) 100%);
+    box-shadow: 0 0 3px #fff, 0 0 6px var(--lamp), 0 0 13px var(--lamp),
+      0 0 24px color-mix(in srgb,var(--lamp) 68%,transparent),
+      inset 0 1px 1px #fff, inset 0 -1px 3px color-mix(in srgb,var(--lamp) 56%,#160e08);
   }
-  .annunciator-grid .annunciator.flashing { --lit: var(--signal,1); animation: none; transition: none; }
+  .annunciator-grid .annunciator:is(.nominal,.minor,.major) .annunciator-lamp::before {
+    opacity: .88;
+  }
+  .annunciator-grid .annunciator.flashing {
+    --lit: var(--signal,1); animation: none; transition: none;
+    color: color-mix(in srgb,var(--lamp) calc(58% * var(--lit)),#a7b2ad);
+    border-color: color-mix(in srgb,var(--lamp) calc(68% * var(--lit)),#3a4641);
+    background:
+      radial-gradient(ellipse 68% 56% at 50% 34%,color-mix(in srgb,var(--lamp) calc(34% * var(--lit)),transparent),transparent 76%),
+      linear-gradient(180deg,#242a27,#121816);
+    box-shadow:
+      inset 0 1px color-mix(in srgb,var(--lamp) calc(32% * var(--lit)),#c8d6d014),
+      inset 0 -3px #0a0e0c,
+      inset 0 0 24px color-mix(in srgb,var(--lamp) calc(22% * var(--lit)),transparent),
+      0 2px 3px #0009;
+  }
+  .annunciator-grid .annunciator.flashing .annunciator-lamp {
+    filter: brightness(calc(.12 + .88 * var(--lit))) saturate(calc(.42 + .58 * var(--lit)));
+  }
 }
