@@ -1712,7 +1712,7 @@ function setInstrumentText(selector, value) {
 }
 
 // Each tape spans four major intervals. Keep the exact reading above it.
-function drawFlightTape(id, value, interval, compass = false) {
+function drawFlightTape(id, value, interval, palette, compass = false) {
   const tape = document.getElementById(id).closest('.flight-metric').querySelector('.flight-tape');
   const ctx = tape.getContext('2d');
   const { width, height } = tape;
@@ -1721,43 +1721,44 @@ function drawFlightTape(id, value, interval, compass = false) {
   const step = interval / 5;
   const centre = value / step;
   const cardinal = ['N', 'E', 'S', 'W'];
-  ctx.font = '23px monospace';
+  ctx.font = `${palette.fontSize ?? 23}px monospace`;
   ctx.textAlign = 'center';
   for (let i = Math.ceil(centre - 10); i <= centre + 10; i++) {
     if (id === 'speed' && i < 0) continue;
     const x = Math.round(width * (.5 + (i - centre) / 20));
     const major = i % 5 === 0;
-    ctx.fillStyle = major ? '#acc8eb' : '#526e92';
+    ctx.fillStyle = major ? palette.major : palette.minor;
     ctx.fillRect(x - 1, 1, 2, major ? 15 : 8);
     if (!major || x < 34 || x > width - 34) continue;
     const mark = compass ? (i * step % 360 + 360) % 360 : Math.round(i * step);
     const text = compass ? (cardinal[mark / 90] ?? mark) : mark;
     if (ctx.measureText(text).width < width / 4) ctx.fillText(text, x, 41);
   }
-  ctx.fillStyle = '#ffb76b';
+  ctx.fillStyle = palette.pointer;
   ctx.fillRect(width / 2 - 2, 0, 4, 19);
 }
 
 // A fixed zero mark shows the direction of climb and acceleration.
-function drawBipolarGauge(id, value, range) {
+function drawBipolarGauge(id, value, range, palette) {
   const tape = document.getElementById(id).closest('.flight-metric').querySelector('.flight-tape');
   const ctx = tape.getContext('2d');
   const { width, height } = tape;
   ctx.clearRect(0, 0, width, height);
   if (!Number.isFinite(value)) return;
   const centre = width / 2;
-  const extent = centre - 40;
-  ctx.fillStyle = '#2b435f';
-  ctx.fillRect(40, 18, extent * 2, 8);
-  ctx.fillStyle = '#83bbff';
+  const margin = Math.max(40, (palette.fontSize ?? 22) * 2 - 4);
+  const extent = centre - margin;
+  ctx.fillStyle = palette.track;
+  ctx.fillRect(margin, 18, extent * 2, 8);
+  ctx.fillStyle = palette.fill;
   ctx.fillRect(centre, 18, clamp(value / range, -1, 1) * extent, 8);
-  ctx.fillStyle = '#ffb76b';
+  ctx.fillStyle = palette.pointer;
   ctx.fillRect(centre - 2, 7, 4, 30);
-  ctx.fillStyle = '#acc8eb';
-  ctx.font = '22px monospace';
+  ctx.fillStyle = palette.major;
+  ctx.font = `${palette.fontSize ?? 22}px monospace`;
   ctx.textAlign = 'center';
-  ctx.fillText('−' + range, 20, 30);
-  ctx.fillText('+' + range, width - 20, 30);
+  ctx.fillText('−' + range, margin / 2, 30);
+  ctx.fillText('+' + range, width - margin / 2, 30);
 }
 
 function renderFlight() {
@@ -1775,12 +1776,13 @@ function renderFlight() {
   setInstrumentText('#flight-heading', roundedHeading == null
       ? '—'
       : String(roundedHeading < 0 ? roundedHeading + 360 : roundedHeading).padStart(3, '0'));
-  if (document.documentElement.dataset.theme === 'rsi-mk2') {
-    drawFlightTape('speed', speed, 50);
-    drawFlightTape('flight-altitude', radarAltitude, 10);
-    drawBipolarGauge('flight-vsi', verticalSpeed, 20);
-    drawBipolarGauge('flight-g', gLoad, 5);
-    drawFlightTape('flight-heading', heading, 30, true);
+  const palette = presentation.current().tape;
+  if (palette) {
+    drawFlightTape('speed', speed, 50, palette);
+    drawFlightTape('flight-altitude', radarAltitude, 10, palette);
+    drawBipolarGauge('flight-vsi', verticalSpeed, 20, palette);
+    drawBipolarGauge('flight-g', gLoad, 5, palette);
+    drawFlightTape('flight-heading', heading, 30, palette, true);
   }
 }
 

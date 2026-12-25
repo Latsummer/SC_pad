@@ -1,0 +1,175 @@
+.argo-mark { display: none; }
+.argo-starting .console { visibility: hidden; }
+.argo-boot {
+  position: fixed; inset: 0; z-index: 10000; pointer-events: none;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, #262625, #111518 55%, #060809);
+}
+.argo-boot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+html[data-theme="argo"] {
+  --bg: #0e1113;
+  --panel: #171b1e;
+  --card: #21262a;
+  --line: #44474a;
+  --line-strong: #975632;
+  --text: #f5f1e9;
+  --text-soft: #d5d4ce;
+  --muted: #b2b6b6;
+  --dim: #797f81;
+  --cyan: #ff873e;
+  --amber: #ffda69;
+  --green: #8edf9d;
+  --red: #ff5651;
+  --quantum: var(--cyan);
+  --num: "DIN Alternate", "Arial Narrow", var(--mono);
+  .brand-mark img { display: none; }
+  .brand-mark .argo-mark { display: block; filter: none; }
+  .brand-mark { width: clamp(80px,9vw,134px); }
+  .brand-copy .eyebrow, .view-switch button.is-active { color: var(--cyan); }
+  .view-switch button.is-active::after { background: var(--cyan); box-shadow: none; }
+  #theme-picker { background: #1c2022; border: 1px solid var(--line-strong); border-radius: 2px; }
+  #theme-picker button { border-radius: 0; }
+  #theme-picker button[aria-pressed=true] { background: #f5813024; }
+}
+
+html[data-theme="argo"][data-view="ship"] {
+  body { background: var(--bg); }
+  .topbar { border-bottom: 2px solid var(--cyan); }
+  .status-panel, .controls-content .quantum-control {
+    border: 1px solid var(--line-strong); border-radius: 2px;
+    background: var(--panel); box-shadow: none;
+  }
+  .module .module-head {
+    background: #24272a; border-bottom: 1px solid #a05d37;
+    margin: 0; padding: 0 var(--pad);
+  }
+  .module-head h2 {
+    display: flex; align-items: center; gap: .7em;
+    letter-spacing: .08em; color: #ffc091;
+  }
+  .module-head h2::before {
+    content: ""; width: 17px; height: 12px;
+    background: repeating-linear-gradient(90deg,var(--cyan) 0 4px,transparent 4px 6px);
+  }
+  .shield-module {
+    background:
+      linear-gradient(#ffb47508 1px, transparent 1px) center / 36px 36px,
+      linear-gradient(90deg,#ffb47508 1px, transparent 1px) center / 36px 36px,
+      radial-gradient(ellipse, #302520, #151819 70%);
+  }
+  .shield-visual::before {
+    clip-path: polygon(0 0,38% 0,38% 8%,62% 8%,62% 0,100% 0,100% 100%,62% 100%,62% 92%,38% 92%,38% 100%,0 100%);
+    background: repeating-conic-gradient(#ffae68a8 0 .32deg, transparent .32deg 3deg);
+  }
+  .flight-grid {
+    padding-block: 3px; gap: 0;
+    background: linear-gradient(90deg,#0f1214,#191c1e);
+  }
+  .flight-metric { border-bottom: 1px solid #ffffff18; gap: 3px; }
+  .flight-metric:last-child { border: 0; }
+  .flight-metric b { font-variant-numeric: tabular-nums; }
+  .flight-metric-speed b { color: var(--text); }
+  .flight-label, .flight-mode b { color: #ffa466; }
+  @media (min-width: 911px) and (min-height: 735px) {
+    .flight-tape { display: block; width: 100%; height: clamp(15px,2.2vh,25px); }
+    .flight-metric:not(.flight-metric-speed) b { font-size: clamp(17px,1.55vw,26px); }
+  }
+  @media (max-width: 620px) {
+    .flight-grid { column-gap: 8px; }
+    .flight-metric-speed b { flex-direction: row; align-items: baseline; }
+    .flight-metric-speed .flight-tape { display: block; width: 100%; height: 16px; }
+  }
+
+  /* Backlit legends share the dashboard's warning clock. */
+  .annunciator-grid { gap: 4px; padding: 9px; background: #101315; }
+  .annunciator-grid .annunciator {
+    --lit: 1;
+    --lamp: #8fe4ad;
+    height: 100%; gap: 6px; border-radius: 2px;
+    font-weight: 600; font-size: clamp(11px,.98vw,16px);
+    background: linear-gradient(#272b2e,#1c2022);
+    border: 1px solid #383e40; color: #dbebe0;
+    box-shadow: inset 0 1px #ffffff10, 0 1px 2px #0009;
+  }
+  .annunciator-grid .annunciator.off { --lit: 0; color: #969fa2; opacity: 1; }
+  .annunciator-grid .annunciator.minor { --lamp: #ffc54c; color: #ffe9b7; }
+  .annunciator-grid .annunciator.major { --lamp: #ff4840; color: #ffdfd9; }
+  .annunciator-grid .annunciator.flashing { --lit: var(--signal,1); }
+  .annunciator-grid .annunciator::before {
+    width: 64%; height: 5px; border-radius: 1px; opacity: 1;
+    background: color-mix(in srgb,var(--lamp) calc(var(--lit) * 100%),#101416);
+    box-shadow: 0 0 7px color-mix(in srgb,var(--lamp) calc(var(--lit) * 42%),transparent);
+  }
+  .annunciator-grid .annunciator:is(.minor,.major)::after {
+    inset: 0; background: linear-gradient(var(--lamp),transparent 120%);
+    opacity: calc(var(--lit) * .33); border-top: 2px solid var(--lamp);
+  }
+  .quantum-control .orbit-art { color: var(--cyan); }
+  .orbit-art #limb stop { stop-color: #bd662a; }
+
+  /* Segments indicate the on/off state of each primary circuit. */
+  .power-primary { background: #121517; gap: 6px; padding: 9px; }
+  .power-primary .power-toggle, .control-grid .control-card {
+    border-radius: 4px; border: 1px solid #090b0c;
+    background: linear-gradient(165deg,#353a3d,#252a2d 55%,#202428);
+    box-shadow: inset 0 1px #ffffff36,inset 0 0 0 1px #ffffff10,
+                inset 0 -4px #111518,0 1px 2px #0009;
+    color: #eeede8;
+    transition: transform .22s cubic-bezier(.2,1.6,.4,1),filter .14s;
+  }
+  .power-primary .power-toggle { padding: 0 16px 3px 3px; gap: clamp(3px,.65vw,10px); }
+  .power-primary .power-toggle::before, .control-grid .control-card::before { display: none; }
+  .power-primary .power-toggle::after {
+    inset: 17% 7% 20% auto; width: 8px; height: auto; border-radius: 0;
+    background: #535a5d; box-shadow: none;
+    mask: repeating-linear-gradient(0deg,#000 0 11%,transparent 11% 14.29%);
+  }
+  .power-primary .power-toggle.is-on {
+    color: #ffe18a; background: linear-gradient(145deg,#4c4126,#282619);
+    border-color: #bd9343;
+  }
+  .power-primary .power-toggle.is-on::after { background: var(--amber); }
+  .power-primary .power-toggle svg { height: clamp(18px,2.65vh,30px); }
+  .power-toggle.is-on svg { color: inherit; filter: none; }
+  .power-mini::before { width: 6px; height: 6px; border-radius: 1px; }
+  .power-mini.is-on::before { background: var(--amber); }
+
+  .control-grid { gap: clamp(6px,.7vw,12px); }
+  .control-grid :is(button.control-card,.control-card-main) {
+    align-items: center; padding: 0 3px; gap: clamp(5px,1vh,12px);
+  }
+  .control-grid .control-card::after {
+    inset: 0 22% auto; width: auto; height: 4px; border-radius: 0 0 2px 2px;
+    background: #121618; box-shadow: 0 1px #ffffff21;
+  }
+  .control-grid .control-card:has(.control-accessory)::after { inset-inline: 13% 48%; }
+  .control-grid .control-card .control-icon { color: #ff9b5b; }
+  .control-grid .control-icon svg { width: clamp(24px,3.7vh,40px); height: auto; aspect-ratio: 1; }
+  .control-grid .control-copy b { font-size: clamp(14px,1.25vw,20px); }
+  .control-grid .control-card.is-active {
+    background: linear-gradient(#71391d,#46281b);
+    border-color: #ff893f; color: #fff4e6;
+  }
+  .control-grid .control-card.is-active .control-icon { color: #ffbb85; }
+  .control-grid .control-card.is-active::after {
+    background: #ffab65; box-shadow: 0 2px 10px #ff792c77;
+  }
+  .control-grid .control-card .control-accessory {
+    background: #090c0e35; border-left: 1px solid #101415;
+    box-shadow: inset 1px 0 #ffffff12; color: #c4c9c8;
+  }
+  .control-grid .control-card .control-accessory:is(.is-on,.is-locked) {
+    background: #473b20; color: var(--amber); box-shadow: inset 0 3px var(--amber);
+  }
+  .control-grid .control-card.is-busy { border-color: var(--green); }
+  .control-grid .control-card:active, .power-primary .power-toggle:active {
+    transform: translateY(2px) scale(.985); transition-duration: 60ms;
+    box-shadow: inset 0 2px 7px #0009; filter: brightness(1.18);
+  }
+}
+
+html[data-theme="argo"][data-view="ship"] .shield-engraving > .argo-jig {
+  display: inline;
+  color: #ff934aa8;
+}

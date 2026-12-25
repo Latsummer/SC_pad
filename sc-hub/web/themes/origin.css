@@ -196,3 +196,8 @@ html[data-theme="origin"] {
     .brand-mark { width: 78px; }
   }
 }
+
+html[data-theme="origin"][data-view="ship"] .shield-engraving > .origin-orbits {
+  display: inline;
+  color: #a1fafaad;
+}

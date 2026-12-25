@@ -723,3 +723,8 @@ html[data-theme="rsi-mk2"][data-view="ship"] {
   .fuel-bar i { background: #b6c5ff; box-shadow: none; }
   .fuel-bar.quantum i { background: #80cbff; }
 }
+
+html[data-theme="rsi-mk2"][data-view="ship"] .shield-engraving > .rsi-draft {
+  display: inline;
+  color: #89bcff99;
+}

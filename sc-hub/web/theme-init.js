@@ -4,7 +4,7 @@ const shipTheme = (() => {
   const params = new URLSearchParams(location.search);
   const preview = params.get('theme');
   const demo = params.get('demo') === '1';
-  const valid = value => value === 'aegis' || value === 'drake' || value === 'gatac' || value === 'origin' || value === 'rsi-mk2';
+  const valid = value => value === 'argo' || value === 'aegis' || value === 'drake' || value === 'gatac' || value === 'origin' || value === 'rsi-mk2';
   const key = 'ship-theme-v2-' + (demo ? 'demo' : 'live') + '-' + (preview || 'auto');
   const root = document.documentElement;
   const initial = valid(preview) ? preview : root.dataset.theme;
@@ -38,6 +38,12 @@ const shipTheme = (() => {
   }
   persist();
   root.dataset.theme = state.theme;
+  // Cover the uninitialized dashboard while the demo loads Three.js.
+  if (demo && state.theme === 'argo' && params.get('boot') === '1' &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    root.classList.add('argo-starting');
+    document.addEventListener('DOMContentLoaded', () => root.classList.remove('argo-starting'), { once: true });
+  }
   return {
     initial,
     initialFallback,

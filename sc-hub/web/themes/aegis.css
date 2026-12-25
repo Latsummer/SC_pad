@@ -251,3 +251,8 @@ html[data-theme="aegis"][data-view="walk"] {
   .assembly .signature { clip-path: inset(76% 0 0); background: #c22323; }
   .assembly .signal { mask: none; background: #c22323; }
 }
+
+html[data-theme="aegis"][data-view="ship"] .shield-engraving > .aegis-armor {
+  display: inline;
+  color: #8aebef99;
+}
