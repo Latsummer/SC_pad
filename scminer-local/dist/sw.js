@@ -1,11 +1,10 @@
-const CACHE_NAME = "xinghang-assistant-d2f17490eb70e95a";
+const CACHE_NAME = "scminer-atlas-data-b1386f4125e2";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./blueprints.html",
   "./missions.html",
   "./freight.html",
-  "./sc-hub.html",
   "./manifest.webmanifest",
   "./icons/icon.svg?v=xinghang-2",
   "./icons/icon-192.png",
@@ -20,7 +19,7 @@ const APP_SHELL = [
   "./theme.js?v=7c30c0eee6dd",
   "./styles.css?v=f187db5470cf",
   "./app.js?v=3df3430ff4a1",
-  "./app-data.js?v=b1386f4125e2",
+  "./app-data.js?v=9cd903e439e1",
   "./blueprint-index.js?v=1aae87624953",
   "./blueprints-data.js?v=9bf4d58dd1a2",
   "./blueprint-locale.js?v=cec57180b189",
@@ -31,9 +30,7 @@ const APP_SHELL = [
   "./freight-core.js?v=e6e931a86751",
   "./freight-ocr.js?v=344e5648e5d3",
   "./freight.js?v=46823937a76f",
-  "./freight.css?v=f8f20385c5bd",
-  "./sc-hub.css?v=80c334947c35",
-  "./sc-hub.js?v=f669ed176074"
+  "./freight.css?v=f8f20385c5bd"
 ];
 
 self.addEventListener("install", (event) => {
@@ -61,7 +58,7 @@ self.addEventListener("fetch", (event) => {
   const scope=new URL(self.registration.scope);
   if(!url.pathname.startsWith(scope.pathname)) return;
   const relative=url.pathname.slice(scope.pathname.length);
-  const page=request.mode==='navigate' && ['', 'index.html','blueprints.html','missions.html','freight.html','sc-hub.html'].includes(relative);
+  const page=request.mode==='navigate' && ['', 'index.html','blueprints.html','missions.html','freight.html'].includes(relative);
   const immutable=/^[a-f0-9]{12}$/.test(url.searchParams.get('v') || '') || /details-[a-f0-9]+-[a-f0-9]+\.json$/.test(relative);
   const key=page?new URL(relative || 'index.html',scope).href:request;
   event.respondWith((async()=>{
