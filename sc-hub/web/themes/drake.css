@@ -66,7 +66,7 @@ html[data-theme="drake"] {
     --rim: clamp(6px, .75vw, 13px);
     background: var(--steel-panel);
   }
-  .shield-stage, .flight-grid, .walk-dashboard :is(.contract-body,.contract-empty,.personnel-body) {
+  .shield-stage, .flight-grid, .walk-dashboard :is(.emote-body,.contract-body,.contract-empty,.personnel-body) {
     position: relative;
     margin: var(--rim);
     border: 2px solid #080905;
@@ -76,7 +76,7 @@ html[data-theme="drake"] {
       0 -2px 1px #080906, 0 2px 1px #777463, 0 0 0 4px #24251f,
       0 0 0 5px #13140f, inset 0 4px 12px #000b;
   }
-  .shield-stage::after, .flight-grid::after, .walk-dashboard :is(.contract-body,.contract-empty,.personnel-body)::after {
+  .shield-stage::after, .flight-grid::after, .walk-dashboard :is(.emote-body,.contract-body,.contract-empty,.personnel-body)::after {
     content: "";
     position: absolute; inset: 0; pointer-events: none;
     border-radius: inherit;

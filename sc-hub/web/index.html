@@ -11,7 +11,7 @@
   <title>SC Pad · RSI 飞船控制台</title>
   <link rel="stylesheet" href="./styles.css?v=fullscreen-2" />
   <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-10" />
-  <link rel="stylesheet" href="./themes/walk-holo.css?v=holo-walk-16" />
+  <link rel="stylesheet" href="./themes/walk-holo.css?v=holo-walk-26" />
   <link rel="stylesheet" href="./rsi-reveal.css" />
   <link rel="stylesheet" href="./origin-reveal.css" />
   <link rel="stylesheet" href="./themes/origin.css?v=origin-6" />
@@ -569,6 +569,51 @@
           </div>
         </section>
 
+        <section class="module walk-card contract-card" id="walk-contract-card">
+          <div class="module-head">
+            <h2>追踪合约</h2>
+            <span id="walk-contract-status">进行中</span>
+          </div>
+          <div class="contract-body" id="walk-contract-body">
+            <div class="contract-title-block">
+              <strong class="contract-title" id="walk-contract-title">回收被窃取的数据</strong>
+              <span class="contract-giver">
+                <small>发布人</small>
+                <b id="walk-contract-giver">Covalex 物流</b>
+              </span>
+            </div>
+            <div class="contract-objective-block">
+              <span class="contract-kicker">当前目标</span>
+              <p class="contract-objective" id="walk-contract-objective">将回收的货物运送至区域 18 的交货终端</p>
+            </div>
+            <div class="contract-progress-block">
+              <div class="contract-progress-head">
+                <span>目标进度</span>
+                <b id="walk-contract-fraction">3 / 5</b>
+              </div>
+              <div class="contract-progress-track"><i id="walk-contract-progress-bar" style="width: 60%"></i></div>
+            </div>
+            <div class="contract-time-block">
+              <span>剩余时间</span>
+              <b id="walk-contract-remaining">12:34</b>
+            </div>
+          </div>
+          <div class="contract-empty" id="walk-contract-empty" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="1.5"></rect><path d="M9 4.5V3h6v1.5"></path><path d="M8.5 10h7"></path><path d="M8.5 14h5"></path></svg>
+            <strong id="walk-contract-empty-title">未追踪合约</strong>
+          </div>
+        </section>
+
+        <section class="module walk-card emote-card" id="walk-emote-card">
+          <div class="module-head emote-head">
+            <h2>动作表情</h2>
+            <span class="emote-state" id="walk-emote-status" role="status" aria-live="polite">点击触发</span>
+          </div>
+          <div class="emote-body">
+            <div class="emote-featured" id="walk-emote-featured" role="group" aria-label="常用动作表情"></div>
+          </div>
+        </section>
+
         <aside class="walk-bottom">
           <section class="module walk-card location-card">
             <div class="module-head">
@@ -595,40 +640,14 @@
             </div>
           </section>
         </aside>
-      <section class="module walk-card contract-card" id="walk-contract-card">
-        <div class="module-head">
-          <h2>追踪合约</h2>
-          <span id="walk-contract-status">进行中</span>
+      </div>
+      <div class="emote-popover" id="walk-emote-popover" role="dialog" aria-label="更多动作表情" hidden>
+        <div class="emote-popover-head">
+          <strong>更多动作</strong>
+          <span id="walk-emote-popover-count">25 项</span>
+          <button class="emote-popover-close" id="walk-emote-popover-close" type="button" aria-label="关闭更多动作">×</button>
         </div>
-        <div class="contract-body" id="walk-contract-body">
-          <div class="contract-title-block">
-            <strong class="contract-title" id="walk-contract-title">回收被窃取的数据</strong>
-            <span class="contract-giver">
-              <small>发布人</small>
-              <b id="walk-contract-giver">Covalex 物流</b>
-            </span>
-          </div>
-          <div class="contract-objective-block">
-            <span class="contract-kicker">当前目标</span>
-            <p class="contract-objective" id="walk-contract-objective">将回收的货物运送至区域 18 的交货终端</p>
-          </div>
-          <div class="contract-progress-block">
-            <div class="contract-progress-head">
-              <span>目标进度</span>
-              <b id="walk-contract-fraction">3 / 5</b>
-            </div>
-            <div class="contract-progress-track"><i id="walk-contract-progress-bar" style="width: 60%"></i></div>
-          </div>
-          <div class="contract-time-block">
-            <span>剩余时间</span>
-            <b id="walk-contract-remaining">12:34</b>
-          </div>
-        </div>
-        <div class="contract-empty" id="walk-contract-empty" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="1.5"></rect><path d="M9 4.5V3h6v1.5"></path><path d="M8.5 10h7"></path><path d="M8.5 14h5"></path></svg>
-          <strong id="walk-contract-empty-title">未追踪合约</strong>
-        </div>
-      </section>
+        <div class="emote-popover-grid" id="walk-emote-popover-grid" role="group" aria-label="其余动作表情"></div>
       </div>
     </section>
 
@@ -644,6 +663,6 @@
     </footer>
   </main>
 
-  <script type="module" src="./app.js?v=flight-3"></script>
+  <script type="module" src="./app.js?v=flight-14"></script>
 </body>
 </html>

@@ -64,7 +64,7 @@ html[data-theme="aegis"]:is([data-view="ship"],[data-view="walk"]) {
     background: radial-gradient(ellipse 25% 10% at 50% 10%,#18beb632,transparent),
       linear-gradient(90deg,#00131933,transparent 2% 98%,#01050966),var(--metal);
   }
-  :is(.shield-module,.flight-module,.contract-card,.personnel-card) .module-head::after, .quantum-control.is-off::before {
+  :is(.shield-module,.flight-module,.emote-card,.contract-card,.personnel-card) .module-head::after, .quantum-control.is-off::before {
     content: ""; position: absolute; inset: auto auto 2px 50%; transform: translateX(-50%);
     width: min(21%,90px); height: 5px; border-radius: 8px 8px 1px 1px;
     background: linear-gradient(90deg,#177f84,#adfff6 46% 54%,#177f84);
@@ -183,7 +183,7 @@ html[data-theme="aegis"][data-view="ship"] {
 }
 
 html[data-theme="aegis"][data-view="walk"] {
-  .contract-body,.contract-empty,.personnel-body,.location-body,.wallet-body {
+  .emote-body,.contract-body,.contract-empty,.personnel-body,.location-body,.wallet-body {
     margin: 0 var(--rim-size) var(--rim-size);
     background: var(--screen); box-shadow: var(--glass); border-radius: 4px;
   }
