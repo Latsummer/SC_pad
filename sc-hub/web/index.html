@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="./drake-reveal.css" />
   <link rel="stylesheet" href="./themes/aegis.css" />
   <link rel="stylesheet" href="./themes/gatac.css" />
+  <link rel="stylesheet" href="./themes/mirai.css" />
   <link rel="stylesheet" href="./themes/misc.css" />
   <link rel="stylesheet" href="./themes/argo.css" />
   <link rel="stylesheet" href="./themes/sdr-wide-gamut.css" />
@@ -65,6 +66,7 @@
     <header class="topbar">
       <div class="brand">
         <button class="brand-mark" type="button" aria-label="切换飞船主题" aria-expanded="false" aria-controls="theme-picker">
+          <img class="mirai-mark" src="./assets/mirai.svg" alt="MIRAI" />
           <img class="misc-mark" src="./assets/misc.svg" alt="MISC" />
           <img class="argo-mark" src="./assets/argo.svg" alt="Argo Astronautics" />
           <img class="gatac-mark" src="./assets/sc-logo-gatac.svg#compact" alt="Gatac Manufacture" />
@@ -78,6 +80,7 @@
           <button type="button" data-ship-theme="origin"><img src="./assets/origin-logo.svg" alt="">Origin</button>
           <button type="button" data-ship-theme="drake"><img src="./assets/drake-mark.svg" alt="">Drake</button>
           <button type="button" data-ship-theme="aegis"><img src="./assets/sc-logo-aegis.svg" alt="">Aegis</button>
+          <button type="button" data-ship-theme="mirai"><img src="./assets/mirai.svg" alt="">MIRAI</button>
           <button type="button" data-ship-theme="misc"><img src="./assets/misc.svg" alt="">MISC</button>
           <button type="button" data-ship-theme="argo"><img src="./assets/argo.svg" alt="">Argo</button>
           <button type="button" data-ship-theme="gatac"><img src="./assets/sc-logo-gatac.svg#compact" alt="">Gatac</button>
@@ -190,6 +193,14 @@
                         <path d="M-140 0H-67 M67 0H140 M0 -142V-114 M-130 -10V10 M130 -10V10" stroke-width="2"/>
                         <use href="#drake-quadrant"/><use href="#drake-quadrant" transform="rotate(90)"/>
                         <use href="#drake-quadrant" transform="rotate(180)"/><use href="#drake-quadrant" transform="rotate(270)"/>
+                      </g>
+                      <g class="mirai-vector">
+                        <g id="mirai-wing">
+                          <path d="M-56 -112H-99L-132 -59V59L-99 112H-56 M-94 -91L-121 -48V48L-94 91"/>
+                          <path d="M-138 -54V54" stroke-dasharray="6 3" stroke-width="4"/>
+                          <path d="M-113 -9L-104 0L-113 9 M-103 -9L-94 0L-103 9" stroke-width="2"/>
+                        </g>
+                        <use href="#mirai-wing" transform="scale(-1 1)"/>
                       </g>
                       <g class="misc-dial">
                         <g id="misc-scale">

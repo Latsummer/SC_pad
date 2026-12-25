@@ -235,7 +235,22 @@ async fn control_and_display_surfaces_expose_separate_routes() {
             ("misc", false)
         );
     }
-    assert!(initial_theme("", &json!({"vehicle":{"class_name":"MISC_Fury_Miru"}})).1);
+    for vehicle in [
+        json!({"manufacturer":"未来"}),
+        json!({"manufacturer":"Mirai"}),
+        json!({"class_name":"MRAI_Guardian_MX"}),
+        json!({"class_name":"MIRAI_Guardian_MX"}),
+        json!({"class_name":"MISC_Fury_Miru"}),
+        json!({"class_name":"MISC_Razor", "manufacturer":"MISC"}),
+        json!({"class_name":"MISC_Guardian_MX"}),
+    ] {
+        assert_eq!(
+            initial_theme("", &json!({"vehicle":vehicle})),
+            ("mirai", false)
+        );
+    }
+    let (_, body) = request(display_addr, "GET", "/?theme=mirai&demo=1", "").await;
+    assert!(body.contains("MIRAI 飞船控制台"));
     let (_, body) = request(display_addr, "GET", "/?theme=misc&demo=1", "").await;
     assert!(body.contains(r#"data-theme="misc" data-view="ship""#));
     assert!(body.contains("MISC 飞船控制台"));
@@ -279,7 +294,7 @@ async fn control_and_display_surfaces_expose_separate_routes() {
         assert!(fallback);
     }
     for theme in [
-        "rsi-mk2", "aegis", "gatac", "origin", "drake", "argo", "misc",
+        "rsi-mk2", "aegis", "gatac", "origin", "drake", "argo", "misc", "mirai",
     ] {
         assert!(DISPLAY_THEMES.contains(&theme));
     }
@@ -297,8 +312,11 @@ async fn control_and_display_surfaces_expose_separate_routes() {
     assert!(body.contains("鼹鼠 MOLE"));
     for path in [
         "/misc-emblem.js",
+        "/mirai-reveal.js",
         "/misc-reveal.js",
+        "/themes/mirai.css",
         "/themes/misc.css",
+        "/assets/mirai.svg",
         "/assets/misc.svg",
         "/argo-rail.js",
         "/argo-reveal.js",
