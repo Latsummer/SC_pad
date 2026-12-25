@@ -676,3 +676,8 @@ html[data-theme="drake"][data-view="walk"] {
     background: #2d2416; border-radius: 2px; border-color: #79552e;
   }
 }
+
+html[data-theme="drake"][data-view="ship"] .shield-engraving > .drake-sight {
+  display: inline;
+  color: #ffaf4f91;
+}

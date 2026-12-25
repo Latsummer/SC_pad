@@ -340,6 +340,17 @@ button:focus-visible {
   transform: translate(-50%, -50%);
 }
 
+.shield-engraving {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+}
+.shield-engraving > g,
+.shield-visual:not(.scene-labels-ready) .shield-engraving { display: none; }
+
 #shield-canvas {
   display: block;
   width: 100%;

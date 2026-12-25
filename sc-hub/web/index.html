@@ -119,6 +119,77 @@
               <div class="shield-stage">
                 <div class="shield-visual">
                   <div class="shield-arcs">
+                    <!-- Static instrument engravings share the shield camera's fitted bounds. -->
+                    <svg class="shield-engraving" aria-hidden="true" viewBox="-320 -270 640 540" fill="none" stroke="currentColor">
+                      <defs>
+                        <g id="rsi-quadrant">
+                          <path d="M66 -203H95A108 108 0 0 1 203 -95V-66 M80 -213V-196 M196 -80H213"/>
+                          <path d="M114 -205A113 113 0 0 1 205 -114" stroke-width="3" stroke-dasharray="30 5 3 5"/>
+                          <path d="M77 -77 166 -166 M106 -155V-57H152" opacity=".56" stroke-dasharray="3 5"/>
+                          <circle cx="151" cy="-151" r="4"/>
+                          <path d="M83 -94H94V-83" stroke-width="2"/>
+                        </g>
+                        <g id="aegis-quadrant">
+                          <path d="M71 -204H111L204 -111V-71 M86 -211H116L211 -116V-86"/>
+                          <path d="M116 -203 149 -170 143 -164 104 -203Z M203 -116 170 -149 164 -143 203 -104Z" fill="currentColor"/>
+                          <path d="M142 -156 156 -142 M151 -165 165 -151" stroke-width="3"/>
+                          <path d="M52 -128H78L128 -78V-52 M88 -102 102 -88" stroke-width="2" opacity=".75"/>
+                        </g>
+                        <g id="origin-quadrant">
+                          <path d="M62 -210C162 -210 210 -162 210 -62 M93 -217Q191 -208 212 -121"/>
+                          <path d="M101 -208Q143 -205 170 -177Q139 -201 101 -204Z" fill="currentColor"/>
+                          <circle cx="182" cy="-166" r="3" fill="currentColor"/>
+                        </g>
+                        <g id="drake-quadrant">
+                          <path d="M65 -204H105L204 -105V-65" stroke-width="2"/>
+                          <path d="M114 -203 203 -114" stroke-width="9" stroke-dasharray="4 6"/>
+                          <path d="M83 -112H112V-83" stroke-width="3"/>
+                          <path d="M92 -92 174 -174" stroke-dasharray="8 6" opacity=".48"/>
+                        </g>
+                        <g id="argo-quadrant">
+                          <path d="M69 -204H110L158 -156 M156 -158 204 -110V-69" stroke-width="2"/>
+                          <path d="M77 -210H107 M210 -77V-107" stroke-width="6" stroke-dasharray="3 4"/>
+                          <rect x="151" y="-163" width="12" height="12" rx="2" transform="rotate(45 157 -157)" fill="currentColor"/>
+                          <path d="M62 -121H89L121 -89V-62 M77 -112H86L112 -86V-77"/>
+                        </g>
+                      </defs>
+                      <g class="rsi-draft">
+                        <path d="M-50 115.65A126 126 0 1 1 50 115.65" stroke-dasharray="2 5"/>
+                        <path d="M-50 88.9A102 102 0 1 1 50 88.9" opacity=".36"/>
+                        <path d="M-147 0H147 M0 -145V99" stroke-dasharray="10 4 2 4" opacity=".58"/>
+                        <use href="#rsi-quadrant"/><use href="#rsi-quadrant" transform="rotate(90)"/>
+                        <use href="#rsi-quadrant" transform="rotate(180)"/><use href="#rsi-quadrant" transform="rotate(270)"/>
+                      </g>
+                      <g class="aegis-armor">
+                        <path d="M-99 -45 -57 -118H57L99 -45 M-99 45 -57 118H-45 M99 45 57 118H45" opacity=".5"/>
+                        <path d="M-142 0H-62 M62 0H142" stroke-dasharray="2 5" stroke-width="4"/>
+                        <use href="#aegis-quadrant"/><use href="#aegis-quadrant" transform="rotate(90)"/>
+                        <use href="#aegis-quadrant" transform="rotate(180)"/><use href="#aegis-quadrant" transform="rotate(270)"/>
+                      </g>
+                      <g class="origin-orbits">
+                        <circle r="137" stroke-dasharray="1 5"/>
+                        <g transform="rotate(-28)">
+                          <ellipse rx="153" ry="57"/>
+                          <ellipse rx="149" ry="49" opacity=".46"/>
+                          <circle cx="112" cy="-39" r="3.5" fill="currentColor"/>
+                          <circle cx="-139" cy="24" r="2.5" fill="currentColor"/>
+                        </g>
+                        <use href="#origin-quadrant"/><use href="#origin-quadrant" transform="rotate(90)"/>
+                        <use href="#origin-quadrant" transform="rotate(180)"/><use href="#origin-quadrant" transform="rotate(270)"/>
+                      </g>
+                      <g class="drake-sight">
+                        <circle r="91" stroke-dasharray="14 5 2 5" opacity=".52"/>
+                        <path d="M-140 0H-67 M67 0H140 M0 -142V-114 M-130 -10V10 M130 -10V10" stroke-width="2"/>
+                        <use href="#drake-quadrant"/><use href="#drake-quadrant" transform="rotate(90)"/>
+                        <use href="#drake-quadrant" transform="rotate(180)"/><use href="#drake-quadrant" transform="rotate(270)"/>
+                      </g>
+                      <g class="argo-jig">
+                        <path d="M-113 -54V54 M113 -54V54 M-104 -54V54 M104 -54V54" stroke-dasharray="2 5" stroke-width="4"/>
+                        <path d="M-126 0H-84 M84 0H126 M-78 -92H78 M-78 92H78" opacity=".55"/>
+                        <use href="#argo-quadrant"/><use href="#argo-quadrant" transform="rotate(90)"/>
+                        <use href="#argo-quadrant" transform="rotate(180)"/><use href="#argo-quadrant" transform="rotate(270)"/>
+                      </g>
+                    </svg>
                     <svg class="gatac-projection" aria-hidden="true" viewBox="-320 -270 640 540" fill="none" stroke="currentColor">
                       <defs>
                         <g id="gatac-bearing">
