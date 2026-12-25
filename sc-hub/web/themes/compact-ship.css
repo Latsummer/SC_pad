@@ -1,0 +1,184 @@
+/* Fit the available viewport after browser chrome on modern phones (390px+
+   portrait) and portrait tablets. The walk dashboard keeps its own rules. */
+@media (orientation: portrait), (max-width: 910px), (max-height: 620px) {
+  html[data-view="ship"][data-theme] {
+    --pad: clamp(6px, 1.3vmin, 16px);
+    --gap: clamp(5px, 1vmin, 12px);
+    .console.panel {
+      width: 100%; height: 100vh; height: 100dvh; min-height: 0;
+      padding: env(safe-area-inset-top) max(var(--pad),env(safe-area-inset-right))
+        env(safe-area-inset-bottom) max(var(--pad),env(safe-area-inset-left));
+      grid-template-rows: clamp(44px,6dvh,74px) minmax(0,1fr) auto;
+    }
+    .topbar { gap: 4px; padding: 0; }
+    .topbar-center { gap: 6px; }
+    &[data-theme="drake"], &[data-theme="origin"] {
+      .view-switch { height: 44px; padding: 1px; }
+      .view-switch button { height: 100%; min-height: 40px; }
+    }
+    .brand-mark img { max-height: 42px; }
+    .brand-line { flex-direction: row; gap: 8px; }
+    .top-metrics { display: flex; }
+    .top-metrics .metric { padding: 0 0 0 8px; min-width: 0; }
+    .status-footer { min-height: 30px; gap: 4px; flex-wrap: nowrap; }
+    #footer-caption { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .footer-actions { flex-shrink: 0; flex-wrap: nowrap; gap: 4px; }
+    .footer-actions button { min-height: 32px; padding: 5px 8px; }
+    .ship-dashboard, .controls-panel, .controls-content, .status-panel { min-width: 0; }
+    .ship-dashboard { padding: var(--gap) 0 0; gap: var(--gap); }
+    .status-panel .module-head { min-height: clamp(28px,3.4dvh,44px); }
+    .control-grid .control-card-main { margin-right: max(35%,48px); }
+    .control-grid .control-card .control-accessory { min-width: 48px; }
+    .control-grid .control-card .control-accessory span { white-space: nowrap; }
+    .control-grid .control-card, .power-primary .power-toggle { min-height: 0; }
+    .power-primary .power-toggle svg { height: clamp(16px,2.3vmin,25px); }
+    .shield-stage { margin-right: 0; }
+    .shield-stage .shield-visual { width: 100%; left: 0; }
+    .shield-visual.scene-labels-ready > :is(.shield-label,.hull-core) { display: none; }
+    .shield-label.left { right: min(82%,calc(50% + 170px)); }
+    .shield-label.right { left: min(82%,calc(50% + 170px)); }
+    .status-panel .fuel-strip {
+      place-self: end; margin: 0 8px 8px 0; width: auto;
+      grid-template-columns: repeat(2,max-content); gap: 8px;
+    }
+    .fuel-strip .fuel-bar { display: none; }
+  }
+}
+
+/* Portrait tablets retain the complete instrument panel. */
+@media (orientation: portrait) {
+  html[data-view="ship"][data-theme] {
+    .ship-dashboard {
+      grid-template-columns: minmax(0,1fr);
+      grid-template-rows: minmax(0,1.65fr) minmax(0,1fr);
+      grid-template-areas: "instruments" "keys";
+    }
+    .controls-content { grid-template-rows: minmax(0,.72fr) minmax(0,2fr); }
+    .controls-content .control-grid {
+      grid-template-columns: repeat(4,minmax(0,1fr));
+      grid-template-rows: repeat(2,minmax(0,1fr));
+    }
+    .status-panel {
+      grid-template-columns: 49% 1fr 27%;
+      grid-template-rows: minmax(0,1.8fr) minmax(0,1fr);
+      grid-template-areas: "shield shield flight" "power alarms alarms";
+    }
+    .flight-grid { grid-template-columns: 1fr; grid-template-rows: 1.4fr repeat(4,1fr); }
+    .flight-metric-speed { grid-area: auto; }
+    .flight-metric-speed b { flex-direction: row; align-items: baseline; }
+    .power-secondary .power-mini { gap: 3px; font-size: clamp(10px,1.4vw,14px); }
+  }
+}
+
+/* Phones use the short edge to select the same instruments after rotation. */
+@media (orientation: landscape) and (max-height: 620px),
+       (orientation: landscape) and (max-width: 910px),
+       (orientation: portrait) and (max-width: 620px) {
+  html[data-view="ship"][data-theme] {
+    --gap: 5px;
+    --pad: 7px;
+    .console.panel { grid-template-rows: 44px minmax(0,1fr) auto; }
+    .brand-copy, .top-metrics .metric span, #clock, .status-footer::before,
+    .status-panel .flight-module, .status-panel .power-secondary { display: none; }
+    .topbar .brand-mark { width: clamp(52px,15vmin,78px); height: 40px; }
+    .topbar .brand-mark img { max-height: 36px; }
+    .view-switch button { min-width: 50px; font-size: 14px; padding-inline: 8px; }
+    .top-status { gap: 6px; }
+    .top-status .screen-toggle { width: 44px; height: 44px; }
+    #theme-picker { display: grid; grid-template-columns: 1fr 1fr; width: min(310px,90vw); }
+    #theme-picker button { padding: 0 6px; gap: 6px; height: 45px; }
+    .status-panel {
+      grid-template-columns: minmax(0,1fr);
+      grid-template-rows: minmax(0,1fr) clamp(54px,7.6dvh,72px) clamp(78px,11.6dvh,114px);
+      grid-template-areas: "shield" "power" "alarms";
+      gap: 0;
+    }
+    .status-panel .power-module .module-head, .status-panel .alerts-module .module-head { display: none; }
+    .status-panel .power-primary {
+      grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; padding: 4px;
+    }
+    .power-primary .power-toggle { gap: 3px; padding-inline: 2px; }
+    .power-primary .power-toggle span { font-size: 14px; letter-spacing: 0; }
+    .power-primary .power-toggle svg { width: 16px; height: 16px; }
+    .status-panel .alerts-module { border-left: 0; }
+    .status-panel .annunciator-grid {
+      margin: 0; max-height: none; gap: 3px; padding: 4px;
+      grid-template-columns: repeat(5,minmax(0,1fr));
+      grid-template-rows: repeat(2,minmax(0,1fr));
+    }
+    .status-panel .annunciator-grid .annunciator {
+      height: 100%; gap: 3px; padding: 0; font-size: 11px; transform: none;
+    }
+    .controls-content { gap: var(--gap); grid-template-rows: minmax(44px,1fr) minmax(0,4fr); }
+    .controls-content .control-grid {
+      grid-template-columns: repeat(2,minmax(0,1fr));
+      grid-template-rows: repeat(4,minmax(0,1fr));
+      gap: var(--gap); padding: 0;
+    }
+    .control-grid :is(button.control-card,.control-card-main) {
+      flex-direction: row; align-items: center; justify-content: center;
+      padding: 0 2px; gap: clamp(4px,1.6vmin,9px);
+    }
+    .control-grid .control-card .control-icon svg { width: 20px; height: 20px; }
+    .control-grid .control-card .control-copy b { font-size: 14px; letter-spacing: 0; }
+    .control-grid .control-card .control-accessory span { font-size: 11px; padding-inline: 2px; }
+    #quantum-control .quantum-mode-toggle {
+      flex-direction: row; align-items: center; justify-content: space-between;
+      padding: 2px 10px; gap: 5px;
+    }
+    #quantum-control .quantum-header { gap: 3px; min-width: 0; }
+    #quantum-control .quantum-icon { display: none; }
+    #quantum-control .quantum-title strong { font-size: 14px; }
+    #quantum-control .quantum-idle-label { font-size: 17px; }
+    #quantum-control .quantum-route { flex-direction: column; align-items: end; gap: 2px; }
+    #quantum-control .quantum-stat { gap: 4px; white-space: nowrap; }
+    #quantum-control .quantum-stat small { font-size: 10px; }
+    #quantum-control.is-traveling .quantum-mode-toggle { padding-right: 26%; }
+    #quantum-control .quantum-start { font-size: 13px; min-height: min(44px,100%); }
+    &[data-theme="argo"] .power-primary .power-toggle { padding-right: 12px; }
+    &[data-theme="argo"] .power-primary .power-toggle::after { width: 5px; right: 4px; }
+    &[data-theme="gatac"] .annunciator-grid::before,
+    &[data-theme="gatac"] .annunciator-grid::after { display: none; }
+    &[data-theme="drake"] {
+      .power-primary .power-toggle { --rocker: clamp(16px,5cqw,26px); padding-left: 5px; }
+      .power-primary .power-toggle svg, .control-grid .control-card::before,
+      .control-grid .control-card .control-accessory::after { display: none; }
+      .control-grid .control-card .control-accessory { min-width: 66px; padding: 0; margin-block: 0; margin-right: 3px; }
+      .control-grid .control-card .control-accessory span { letter-spacing: 0; }
+      .control-grid .control-card-main { margin-right: max(35%,69px); }
+      .annunciator-grid .annunciator span { padding: 0 4px; }
+      #quantum-control.is-off .quantum-mode-toggle { padding-left: 18px; }
+    }
+  }
+}
+
+@media (orientation: landscape) and (max-height: 620px),
+       (orientation: landscape) and (max-width: 910px) {
+  html[data-view="ship"][data-theme] {
+    .ship-dashboard {
+      grid-template-columns: minmax(0,1.12fr) minmax(0,1fr);
+      grid-template-rows: minmax(0,1fr);
+      grid-template-areas: "instruments keys";
+    }
+    .status-panel {
+      grid-template-rows: minmax(0,1fr) clamp(56px,13dvh,70px) clamp(44px,12dvh,66px);
+    }
+    .status-panel .shield-module .module-head { display: none; }
+    .status-panel .annunciator-grid {
+      grid-template-columns: repeat(10,minmax(0,1fr));
+      grid-template-rows: minmax(0,1fr);
+    }
+    .status-panel .fuel-strip { grid-template-columns: 1fr; gap: 9px; margin: 0 10px 12px 0; }
+    .fuel-label { gap: 1px; }
+  }
+}
+
+@media (orientation: portrait) and (max-width: 620px) {
+  html[data-view="ship"][data-theme] {
+    .ship-dashboard { grid-template-rows: minmax(0,1.22fr) minmax(0,1fr); }
+    #connection-label { display: none; }
+    .topbar { grid-template-columns: 1fr auto 1fr; }
+    .status-panel .shield-module .module-head { min-height: 26px; }
+    .status-panel .fuel-strip { margin: 0 6px 6px 0; gap: 5px; }
+  }
+}
