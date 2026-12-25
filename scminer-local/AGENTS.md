@@ -11,7 +11,6 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory scminer-local/dist
 - `dist/index.html`、`app.js`、`styles.css`：页面、矿物/扫描逻辑和响应式布局。
 - `dist/blueprints.js`：制造蓝图筛选及材料反查。
 - `dist/missions.html`、`missions.js`、`missions.css`：任务查询，手机底部导航、筛选弹窗和全屏详情。
-- `dist/sc-hub.html`、`sc-hub.js`、`sc-hub.css`：局域网 `sc-hub` 入口，保存当前设备的连接地址并顶层跳转；协议、资源版本和离线缓存由 `tools/refresh_scminer_assets.py` 同步，不能接受非 HTTP(S) 目标或把星航助手当作遥测中转。
 - `dist/freight.html`、`freight.js`、`freight-core.js`、`freight.css`：多合同货运路线规划和逐项装卸清单；地点数据由 `tools/build_freight_site_data.py` 生成。
 - `data/freight-locations.json`、`dist/freight-data.js`：货运地点、系统跳点和中英文名称，执行根目录 `make freight-build`；`imports/freight/` 保留坐标与星图原始快照。
 - `data/freight-commodities.json`：从用户提供的 `global.ini` 提取的 270 条中文货物名，供输入框自动补全；旧记录中的英文名会在载入时映射为中文。

@@ -29,7 +29,6 @@
 | `dist/app.js` | 矿物、地点和扫描查询逻辑。 |
 | `dist/blueprints.js` | 制造蓝图筛选与材料反查逻辑。 |
 | `dist/freight.html` | 多合同货运路线规划与执行清单。 |
-| `dist/sc-hub.html` | 局域网舰船控制台入口，校验地址、本机记忆并跳转到 `sc-hub`。 |
 | `dist/freight-core.js` | 货运路线求解器，可独立在 Node 中测试。 |
 | `dist/freight-data.js` | 浏览器使用的货运地点、系统与跳点数据。由构建脚本生成。 |
 | `dist/app-data.js` | 浏览器使用的矿物数据与中英文名称。 |

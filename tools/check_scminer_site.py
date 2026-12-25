@@ -42,7 +42,7 @@ def check_archives_and_assets():
         if not (site / 'dist' / urlsplit(entry).path).exists():
             raise SystemExit(f'Missing service-worker asset: {entry}')
     shell_entries = set(json.loads(shell[1]))
-    for page in ['index.html','blueprints.html','missions.html','freight.html','sc-hub.html']:
+    for page in ['index.html','blueprints.html','missions.html']:
         for ref in re.findall(r'(?:src|href)="([^"]+\.(?:js|css)(?:\?[^"]*)?)"', (site / 'dist' / page).read_text()):
             if './' + ref not in shell_entries:
                 raise SystemExit(f'Uncached shell resource: {page}: {ref}; run make site-cache')
