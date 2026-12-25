@@ -1,50 +1,71 @@
 import * as THREE from './vendor/three.module.min.js';
 
-function enamel(side) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 768;
-  const c = canvas.getContext('2d');
-  const paint = c.createLinearGradient(0, 0, 512, 740);
-  paint.addColorStop(0, '#ff992c');
-  paint.addColorStop(.5, '#ef5d10');
-  paint.addColorStop(1, '#a33809');
-  c.fillStyle = paint;
-  c.fillRect(0, 0, 512, 768);
-  c.fillStyle = '#241f1c';
-  c.fillRect(0, 95, 512, 90);
-  c.fillStyle = '#ffca75';
-  for (let i = 0; i < 13; i++) {
-    c.fillRect(i * 42, 106, 3, 16);
-    c.fillRect(i * 42 + 21, 106, 2, 7);
-  }
-  c.font = 'bold 32px monospace';
-  c.fillText('AR–GO    /    2243', 80, 164);
-  c.fillStyle = '#271c18';
-  c.font = '900 118px Arial';
-  c.fillText(side < 0 ? '01' : '02', 185, 325);
-  c.font = 'bold 23px monospace';
-  c.fillText('TRACK  SERVICE', 161, 365);
-  for (let i = -2; i < 13; i++) {
-    c.beginPath();
-    const x = i * 52;
-    c.moveTo(x, 600);
-    c.lineTo(x + 24, 600);
-    c.lineTo(x + 66, 663);
-    c.lineTo(x + 42, 663);
-    c.fill();
-  }
-  for (let i = 0; i < 22000; i++) {
-    c.fillStyle = i % 2 ? '#0000001c' : '#fff4de20';
-    c.fillRect(Math.random() * 512, Math.random() * 768, 1 + Math.random() * 4, 1);
-  }
-  const map = new THREE.CanvasTexture(canvas);
+// Only the moving hardware needs depth. Both heads sample the same enamel
+// and steel plate, with separate stencils and independently lit contact edges.
+function faceMaterial(plate, side) {
+  const stencil = document.createElement('canvas');
+  stencil.width = 384;
+  stencil.height = 224;
+  const ctx = stencil.getContext('2d');
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fff';
+  ctx.font = '900 135px Arial';
+  ctx.fillText(side < 0 ? '01' : '02', 192, 130);
+  ctx.fillRect(50, 152, 284, 5);
+  ctx.font = 'bold 26px monospace';
+  ctx.fillText('AR–GO   /   2243', 192, 195);
+
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      plate: {value: plate},
+      stencil: {value: new THREE.CanvasTexture(stencil)},
+      side: {value: side},
+      weld: {value: 0},
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+      }`,
+    fragmentShader: `
+      uniform sampler2D plate, stencil;
+      uniform float side, weld;
+      varying vec2 vUv;
+      void main() {
+        vec4 texel = texture2D(plate, vUv);
+        vec3 base = texel.rgb;
+        float luma = dot(base, vec3(.25,.65,.10));
+        if (texel.a < .5) discard;
+        vec2 p = (vUv-vec2(.5,.748)) / vec2(.57,.24) + .5;
+        float ink = texture2D(stencil, p).a;
+        // The texture already contains the metal highlights. Use a broad
+        // overhead fill and let only the welding contacts cast moving light.
+        vec3 color = base * (.59 + .26*vUv.y) * (1. - .93*ink);
+        float edge = side * (vUv.x-.5) + .5;
+        float arc = exp(-edge*5. - pow(abs(vUv.y-.5)*3., 2.));
+        color += vec3(1.,.32,.045) * weld * arc * (.12 + 1.5*luma);
+        gl_FragColor = vec4(color,1.);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+function texture(image) {
+  const map = new THREE.Texture(image);
   map.colorSpace = THREE.SRGBColorSpace;
+  map.needsUpdate = true;
   return map;
 }
 
-export function createRail(canvas) {
+export function createRail(canvas, [carriageImage, wheelImage, railImage]) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  const plate = texture(carriageImage);
+  const track = texture(railImage);
+  track.wrapS = THREE.MirroredRepeatWrapping;
+  track.repeat.x = 26;
+  const railFace = new THREE.MeshBasicMaterial({map: track, color: 0xd0d0d0});
+  const hub = new THREE.MeshBasicMaterial({map: texture(wheelImage), color: 0xdadada, alphaTest: .5});
   const camera = new THREE.PerspectiveCamera(38, 1, .1, 90);
   const scene = new THREE.Scene();
   const paint = (color, specular = 0x666666) =>
@@ -52,11 +73,10 @@ export function createRail(canvas) {
   const black = paint(0x15191c, 0x34393c);
   const graphite = paint(0x434b52);
   const alloy = paint(0xa1abb1, 0xffffff);
-  const orange = paint(0xf26713);
   const lamp = new THREE.MeshBasicMaterial({ color: 0xffbd60 });
   const cube = new THREE.BoxGeometry();
   const roller = new THREE.CylinderGeometry(1, 1, 1, 28);
-  const bolt = new THREE.CylinderGeometry(1, 1, 1, 6);
+  const cap = new THREE.CircleGeometry(.193, 32);
 
   function add(parent, mesh, x, y, z) {
     mesh.position.set(x, y, z);
@@ -68,8 +88,8 @@ export function createRail(canvas) {
     mesh.scale.set(w, h, d);
     return mesh;
   }
-  function disc(parent, mat, x, y, z, r, depth, geometry = roller) {
-    const mesh = add(parent, new THREE.Mesh(geometry, mat), x, y, z);
+  function disc(parent, mat, x, y, z, r, depth) {
+    const mesh = add(parent, new THREE.Mesh(roller, mat), x, y, z);
     mesh.rotation.x = Math.PI / 2;
     mesh.scale.set(r, depth, r);
     return mesh;
@@ -78,60 +98,28 @@ export function createRail(canvas) {
   function rail(side) {
     const beam = add(scene, new THREE.Group(), 0, 0, -.55);
     box(beam, black, 0, 0, 0, 48, .56, .48);
-    box(beam, graphite, 0, .15 * side, .26, 48, .11, .09);
-    box(beam, alloy, 0, -.21 * side, .26, 48, .052, .13);
-    box(beam, orange, 0, .23 * side, .31, 48, .024, .03);
-    const rack = new THREE.InstancedMesh(cube, graphite, 240);
-    const matrix = new THREE.Matrix4();
-    for (let i = 0; i < rack.count; i++) {
-      matrix.makeScale(.095, .16, .09).setPosition((i - 120) * .16, -.04 * side, .26);
-      rack.setMatrixAt(i, matrix);
-    }
-    beam.add(rack);
+    const face = add(beam, new THREE.Mesh(new THREE.PlaneGeometry(48, .56), railFace), 0, 0, .245);
+    if (side < 0) face.rotation.z = Math.PI;
     return beam;
   }
 
   function carriage(side) {
     const body = add(scene, new THREE.Group(), 0, 0, 0);
-    box(body, black, 0, 0, .09, 1.62, 2.84, .62);
-    box(body, graphite, 0, 0, .42, 1.54, 2.48, .23);
-    // Chamfered casing. Planar UVs keep the stencilling upright on both heads.
-    const shape = new THREE.Shape();
-    const points = [[-.66,-.85],[-.48,-1],[.48,-1],[.66,-.85],[.66,.85],[.48,1],[-.48,1],[-.66,.85]];
-    for (const [i, [x,y]] of points.entries()) {
-      if (i === 0) shape.moveTo(x,y);
-      else shape.lineTo(x,y);
-    }
-    shape.closePath();
-    const shell = new THREE.ExtrudeGeometry(shape, {
-      depth: .19, bevelThickness: .038, bevelSize: .038, bevelSegments: 2,
-    });
-    const { position, uv } = shell.attributes;
-    for (let i = 0; i < position.count; i++) {
-      uv.setXY(i, position.getX(i) / 1.4 + .5, position.getY(i) / 2.08 + .5);
-    }
-    const panel = paint(0xffffff);
-    panel.map = enamel(side);
-    add(body, new THREE.Mesh(shell, [panel, orange]), 0, 0, .54);
+    box(body, black, 0, 0, .05, 1.40, 2.74, .52);
+    box(body, graphite, 0, 0, .34, 1.44, 2.06, .13);
+    const panel = faceMaterial(plate, side);
+    add(body, new THREE.Mesh(new THREE.PlaneGeometry(1.55, 2.15), panel), 0, 0, .46);
     const wheels = [];
     for (const edge of [-1, 1]) {
       box(body, black, 0, edge * 1.22, .53, 1.5, .32, .08);
-      box(body, alloy, 0, edge * 1.22, .59, .46, .05, .06);
+      box(body, graphite, 0, edge * 1.22, .59, .62, .12, .06);
       for (const sign of [-1, 1]) {
         const x = sign * .51;
         const wheel = add(body, new THREE.Group(), x, edge * 1.22, .6);
-        disc(wheel, alloy, 0, 0, 0, .195, .12);
-        disc(wheel, black, 0, 0, .065, .158, .04);
-        disc(wheel, graphite, 0, 0, .1, .093, .06, bolt);
-        box(wheel, orange, 0, .126, .092, .028, .049, .01);
+        disc(wheel, graphite, 0, 0, 0, .195, .12);
+        add(wheel, new THREE.Mesh(cap, hub), 0, 0, .062);
         wheels.push(wheel);
-        disc(body, graphite, x, edge * .83, .78, .047, .026);
-        disc(body, black, x, edge * .83, .798, .026, .018, bolt);
       }
-    }
-    for (let i = 0; i < 5; i++) {
-      box(body, black, 0, -.13 - i * .068, .778, .98, .046, .026);
-      box(body, graphite, 0, -.147 - i * .068, .795, .94, .012, .009);
     }
     const shoe = add(body, new THREE.Group(), 0, 0, .27);
     for (const y of [-.29, .29]) {
@@ -140,14 +128,13 @@ export function createRail(canvas) {
     box(shoe, black, -1.05 * side, 0, 0, .18, .94, .32);
     box(shoe, lamp, -1.14 * side, 0, .12, .035, .72, .07);
     const arc = add(shoe, new THREE.PointLight(0xff7a21, 0, 4), -1.23 * side, 0, .74);
-    return { body, wheels, shoe, arc, beam: rail(side), side };
+    return { body, panel, wheels, shoe, arc, beam: rail(side), side };
   }
 
   const heads = [-1, 1].map(carriage);
   scene.add(new THREE.HemisphereLight(0xfff3e7, 0x778496, .94));
   add(scene, new THREE.DirectionalLight(0xfff1da, 2.15), -3, 5, 4);
   add(scene, new THREE.DirectionalLight(0xbce0ff, 2.7), 3, 2, -2);
-  const key = add(scene, new THREE.PointLight(0xffdda9, 26, 12), -5, 3, 4);
 
   return {
     resize(width, height) {
@@ -164,27 +151,27 @@ export function createRail(canvas) {
       const exit = ease(4560, 5340);
       // End on a front elevation; the two shoes trace the logo's baseline.
       const distance = 12.9 * Math.max(1, 1.55 / camera.aspect);
-      camera.position.set(-5.4 * (1-align), 1.8 * (1-align), 3.65 + (distance-3.65) * align);
-      camera.lookAt(-3.55 * (1-align), 0, 0);
-      key.position.x = -5 + 10 * ease(0, 4050);
-      for (const { side, beam, body, shoe, wheels, arc } of heads) {
+      const near = 4.05 * Math.max(1, .92 / camera.aspect);
+      camera.position.set(-4.88 * (1-align), .88 * (1-align), near + (distance-near) * align);
+      camera.lookAt(-4.12 * (1-align), 0, 0);
+      for (const { side, beam, body, panel, shoe, wheels, arc } of heads) {
         const x = 1.16 + 3.45 * (1-approach) + 3.6 * part + exit * (5 + 5 * camera.aspect);
         body.position.x = side * x;
         beam.position.y = side * (1.22 + 5 * ease(5050, 5650));
         shoe.position.x = side * .24 * (1-lock + ease(4550, 4880));
         arc.intensity = lock * (1-ease(4620, 4920)) * (4.8 + Math.sin(t * .055) * .9);
+        panel.uniforms.weld.value = arc.intensity * .25;
         for (const wheel of wheels) wheel.rotation.z = -side * Math.sign(wheel.position.y) * x / .195;
       }
       renderer.render(scene, camera);
     },
     dispose() {
-      const resources = new Set();
+      const resources = new Set([plate, hub.map, track]);
       scene.traverse(node => {
         if (!node.geometry) return;
         resources.add(node.geometry);
-        if (node.isInstancedMesh) resources.add(node);
         for (const mat of [node.material].flat()) {
-          if (mat.map) resources.add(mat.map);
+          if (mat.isShaderMaterial) resources.add(mat.uniforms.stencil.value);
           resources.add(mat);
         }
       });

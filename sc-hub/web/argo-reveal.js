@@ -79,12 +79,12 @@ function drawMark(ctx, t, ease, width, height) {
   ctx.restore();
 }
 
-function project(stage, clock) {
+function project(stage, clock, images) {
   const [ink, machine] = stage.querySelectorAll('canvas');
   const ctx = ink.getContext('2d');
   let rail;
   try {
-    rail = createRail(machine);
+    if (images) rail = createRail(machine, images);
   } catch (error) {
     console.warn('南船座检修轨道不可用，保留厂标动画', error);
   }
@@ -117,13 +117,29 @@ function project(stage, clock) {
   };
 }
 
-export function play(parts) {
+export async function play(parts) {
   cancel();
   const stage = document.createElement('div');
   stage.className = 'argo-boot';
   stage.setAttribute('aria-hidden', 'true');
   stage.innerHTML = '<canvas></canvas><canvas></canvas>';
   document.body.append(stage);
+  // Defer the shared textures until Argo actually plays. A switch during
+  // decoding must not start an obsolete animation over the new theme.
+  active = () => stage.remove();
+  const textures = ['carriage', 'wheel', 'rail'].map(async name => {
+    const image = new Image();
+    image.src = './assets/argo-' + name + '.webp';
+    await image.decode();
+    return image;
+  });
+  let timer;
+  const ready = await Promise.race([
+    Promise.all(textures).catch(() => null),
+    new Promise(resolve => { timer = setTimeout(() => resolve(null), 1800); }),
+  ]);
+  clearTimeout(timer);
+  if (!stage.isConnected) return;
   const motions = [];
   function move(node, frames, delay, duration, easing = 'cubic-bezier(.22,.68,.25,1)') {
     const motion = node.animate(frames, {delay, duration, easing, fill: 'both'});
@@ -134,7 +150,7 @@ export function play(parts) {
     { opacity: 1 }, { opacity: 1, offset: 6200 / DURATION },
     { opacity: 0, offset: 6770 / DURATION }, { opacity: 0 },
   ], 0, DURATION, 'linear');
-  const stop = project(stage, clock);
+  const stop = project(stage, clock, ready);
   move(stage.lastElementChild, [{opacity: 0}, {opacity: 1}], 0, 420);
   move(stage.firstElementChild, [
     { clipPath: 'inset(0)' }, { clipPath: 'inset(49.95% 0)' },
