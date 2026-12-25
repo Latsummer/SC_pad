@@ -3,6 +3,8 @@ import { emblem, drawEmblem } from './misc-emblem.js';
 const INTRO_MS = 8000;
 const FADE_MS = 620;
 const HANDOFF_MS = 1400;
+const WHITEN_DELAY = 6500;
+const WHITEN_MS = 1000;
 let stop;
 
 export function cancel() {
@@ -17,7 +19,7 @@ export function play(parts) {
   stage.innerHTML = `
     <div class="misc-lockup">
       ${emblem()}
-      <div class="misc-word"></div>
+      <div class="misc-word"><div class="misc-word-white"></div></div>
       <div class="misc-signature">MUSASHI INDUSTRIAL &amp; STARFLIGHT CONCERN</div>
     </div>`;
   document.body.append(stage);
@@ -61,6 +63,13 @@ export function play(parts) {
     6330,
     940,
   );
+  for (const node of stage.querySelectorAll('.misc-ink')) {
+    animate(node, [{ fill: '#ffdf93' }, { fill: '#fff' }], WHITEN_DELAY, WHITEN_MS, 'ease-in-out');
+  }
+  for (const node of stage.querySelectorAll('.misc-trace')) {
+    animate(node, [{ stroke: '#ffe2a2' }, { stroke: '#fff' }], WHITEN_DELAY, WHITEN_MS, 'ease-in-out');
+  }
+  animate(find('.misc-word-white'), [{ opacity: 0 }, { opacity: 1 }], WHITEN_DELAY, WHITEN_MS, 'ease-in-out');
 
   // All console animations start after the complete eight-second film.
   for (const node of [parts.topbar, parts.status, parts.controls]) animate(node, fade, INTRO_MS, 540);

@@ -318,6 +318,7 @@ async fn control_and_display_surfaces_expose_separate_routes() {
         "/themes/misc.css",
         "/assets/mirai.svg",
         "/assets/misc.svg",
+        "/assets/misc-white.svg",
         "/argo-rail.js",
         "/argo-reveal.js",
         "/themes/argo.css",

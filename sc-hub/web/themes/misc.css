@@ -15,6 +15,10 @@
   position: absolute; inset: 0 0 0 25%;
   background: url('../assets/misc.svg') right center / 133.333% 100% no-repeat;
 }
+.misc-word-white {
+  position: absolute; inset: 0; opacity: 0;
+  background: url('../assets/misc-white.svg') right center / 133.333% 100% no-repeat;
+}
 .misc-signature {
   position: absolute; top: 84%; width: 75%; right: 0; text-align: center;
   color: #9cded0; font: 500 1.88cqw var(--mono); letter-spacing: .46em; white-space: nowrap;

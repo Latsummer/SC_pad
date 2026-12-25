@@ -211,6 +211,7 @@ pub(super) async fn try_serve(
         | "/assets/sc-logo-gatac.svg"
         | "/assets/mirai.svg"
         | "/assets/misc.svg"
+        | "/assets/misc-white.svg"
         | "/assets/argo.svg"
         | "/assets/drake-mark.svg"
         | "/assets/origin-logo.svg"
@@ -233,6 +234,9 @@ pub(super) async fn try_serve(
                     }
                     "/assets/mirai.svg" => include_bytes!("../../web/assets/mirai.svg"),
                     "/assets/misc.svg" => include_bytes!("../../web/assets/misc.svg"),
+                    "/assets/misc-white.svg" => {
+                        include_bytes!("../../web/assets/misc-white.svg")
+                    }
                     "/assets/argo.svg" => include_bytes!("../../web/assets/argo.svg"),
                     "/assets/drake-mark.svg" => {
                         include_bytes!("../../web/assets/drake-mark.svg")
