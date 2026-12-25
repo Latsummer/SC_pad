@@ -58,47 +58,113 @@ html[data-theme="argo"][data-view="ship"] {
       linear-gradient(90deg,#ffb47508 1px, transparent 1px) center / 36px 36px,
       radial-gradient(ellipse, #302520, #151819 70%);
   }
-  .flight-grid { padding-top: 6px; }
-  .flight-metric { border-bottom: 1px solid #ffffff14; }
+  .shield-visual::before {
+    clip-path: polygon(0 0,38% 0,38% 8%,62% 8%,62% 0,100% 0,100% 100%,62% 100%,62% 92%,38% 92%,38% 100%,0 100%);
+    background: repeating-conic-gradient(#ffae68a8 0 .32deg, transparent .32deg 3deg);
+  }
+  .flight-grid {
+    padding-block: 3px; gap: 0;
+    background: linear-gradient(90deg,#0f1214,#191c1e);
+  }
+  .flight-metric { border-bottom: 1px solid #ffffff18; gap: 3px; }
+  .flight-metric:last-child { border: 0; }
+  .flight-metric b { font-variant-numeric: tabular-nums; }
   .flight-metric-speed b { color: var(--text); }
   .flight-label, .flight-mode b { color: #ffa466; }
-  .annunciator-grid .annunciator {
-    border-radius: 1px; background: #212426; box-shadow: none;
+  @media (min-width: 911px) and (min-height: 735px) {
+    .flight-tape { display: block; width: 100%; height: clamp(15px,2.2vh,25px); }
+    .flight-metric:not(.flight-metric-speed) b { font-size: clamp(17px,1.55vw,26px); }
   }
-  .annunciator:not(.off,.minor,.major) { --lamp: var(--green); }
-  .annunciator.off { --lamp: #555957; }
-  .annunciator:is(.minor,.major)::after { inset: 0; }
+  @media (max-width: 620px) {
+    .flight-grid { column-gap: 8px; }
+    .flight-metric-speed b { flex-direction: row; align-items: baseline; }
+    .flight-metric-speed .flight-tape { display: block; width: 100%; height: 16px; }
+  }
+
+  /* Backlit legends share the dashboard's warning clock. */
+  .annunciator-grid { gap: 4px; padding: 9px; background: #101315; }
+  .annunciator-grid .annunciator {
+    --lit: 1;
+    --lamp: #8fe4ad;
+    height: 100%; gap: 6px; border-radius: 2px;
+    font-weight: 600; font-size: clamp(11px,.98vw,16px);
+    background: linear-gradient(#272b2e,#1c2022);
+    border: 1px solid #383e40; color: #dbebe0;
+    box-shadow: inset 0 1px #ffffff10, 0 1px 2px #0009;
+  }
+  .annunciator-grid .annunciator.off { --lit: 0; color: #969fa2; opacity: 1; }
+  .annunciator-grid .annunciator.minor { --lamp: #ffc54c; color: #ffe9b7; }
+  .annunciator-grid .annunciator.major { --lamp: #ff4840; color: #ffdfd9; }
+  .annunciator-grid .annunciator.flashing { --lit: var(--signal,1); }
+  .annunciator-grid .annunciator::before {
+    width: 64%; height: 5px; border-radius: 1px; opacity: 1;
+    background: color-mix(in srgb,var(--lamp) calc(var(--lit) * 100%),#101416);
+    box-shadow: 0 0 7px color-mix(in srgb,var(--lamp) calc(var(--lit) * 42%),transparent);
+  }
+  .annunciator-grid .annunciator:is(.minor,.major)::after {
+    inset: 0; background: linear-gradient(var(--lamp),transparent 120%);
+    opacity: calc(var(--lit) * .33); border-top: 2px solid var(--lamp);
+  }
   .quantum-control .orbit-art { color: var(--cyan); }
   .orbit-art #limb stop { stop-color: #bd662a; }
-  .control-grid .control-card, .power-primary .power-toggle {
-    border-radius: 2px; border: 1px solid #505355; box-shadow: none;
-    background: linear-gradient(110deg,#262b2e,#1d2124);
-    color: var(--text-soft);
-    transition: transform .2s cubic-bezier(.2,1.6,.4,1), background-color .15s;
+
+  /* Segments indicate the on/off state of each primary circuit. */
+  .power-primary { background: #121517; gap: 6px; padding: 9px; }
+  .power-primary .power-toggle, .control-grid .control-card {
+    border-radius: 4px; border: 1px solid #090b0c;
+    background: linear-gradient(165deg,#353a3d,#252a2d 55%,#202428);
+    box-shadow: inset 0 1px #ffffff36,inset 0 0 0 1px #ffffff10,
+                inset 0 -4px #111518,0 1px 2px #0009;
+    color: #eeede8;
+    transition: transform .22s cubic-bezier(.2,1.6,.4,1),filter .14s;
   }
-  .control-grid .control-card::before, .power-primary .power-toggle::before { display: none; }
-  .control-grid .control-card::after {
-    inset: 0 auto 0 0; width: 3px; border-radius: 0; background: #96542e;
-  }
-  .control-grid .control-card .control-icon { color: #ff995a; }
-  .control-grid .control-card.is-active {
-    color: #fff2df; background: linear-gradient(90deg,#823e1b,#4e2c1d); border-color: var(--cyan);
-  }
-  .control-grid .control-card.is-active .control-icon { color: #ffbf84; }
-  .control-grid .control-card .control-accessory:is(.is-on,.is-locked) { background: #473b20; color: var(--amber); }
-  .control-grid .control-card.is-active::after { background: var(--cyan); box-shadow: none; }
-  .control-grid .control-card.is-busy { border-color: var(--green); }
+  .power-primary .power-toggle { padding: 0 16px 3px 3px; gap: clamp(3px,.65vw,10px); }
+  .power-primary .power-toggle::before, .control-grid .control-card::before { display: none; }
   .power-primary .power-toggle::after {
-    height: 5px; border-radius: 0; background: #515658; box-shadow: none;
-    mask: repeating-linear-gradient(90deg,#000 0 10%,transparent 10% 12.86%);
+    inset: 17% 7% 20% auto; width: 8px; height: auto; border-radius: 0;
+    background: #535a5d; box-shadow: none;
+    mask: repeating-linear-gradient(0deg,#000 0 11%,transparent 11% 14.29%);
   }
   .power-primary .power-toggle.is-on {
-    color: #ffdf7a; background: #37301f; border-color: #c6a448;
+    color: #ffe18a; background: linear-gradient(145deg,#4c4126,#282619);
+    border-color: #bd9343;
   }
   .power-primary .power-toggle.is-on::after { background: var(--amber); }
+  .power-primary .power-toggle svg { height: clamp(18px,2.65vh,30px); }
   .power-toggle.is-on svg { color: inherit; filter: none; }
-  .power-mini::before { border-radius: 0; }
+  .power-mini::before { width: 6px; height: 6px; border-radius: 1px; }
+  .power-mini.is-on::before { background: var(--amber); }
+
+  .control-grid { gap: clamp(6px,.7vw,12px); }
+  .control-grid :is(button.control-card,.control-card-main) {
+    align-items: center; padding: 0 3px; gap: clamp(5px,1vh,12px);
+  }
+  .control-grid .control-card::after {
+    inset: 0 22% auto; width: auto; height: 4px; border-radius: 0 0 2px 2px;
+    background: #121618; box-shadow: 0 1px #ffffff21;
+  }
+  .control-grid .control-card:has(.control-accessory)::after { inset-inline: 13% 48%; }
+  .control-grid .control-card .control-icon { color: #ff9b5b; }
+  .control-grid .control-icon svg { width: clamp(24px,3.7vh,40px); height: auto; aspect-ratio: 1; }
+  .control-grid .control-copy b { font-size: clamp(14px,1.25vw,20px); }
+  .control-grid .control-card.is-active {
+    background: linear-gradient(#71391d,#46281b);
+    border-color: #ff893f; color: #fff4e6;
+  }
+  .control-grid .control-card.is-active .control-icon { color: #ffbb85; }
+  .control-grid .control-card.is-active::after {
+    background: #ffab65; box-shadow: 0 2px 10px #ff792c77;
+  }
+  .control-grid .control-card .control-accessory {
+    background: #090c0e35; border-left: 1px solid #101415;
+    box-shadow: inset 1px 0 #ffffff12; color: #c4c9c8;
+  }
+  .control-grid .control-card .control-accessory:is(.is-on,.is-locked) {
+    background: #473b20; color: var(--amber); box-shadow: inset 0 3px var(--amber);
+  }
+  .control-grid .control-card.is-busy { border-color: var(--green); }
   .control-grid .control-card:active, .power-primary .power-toggle:active {
-    transform: scale(.96); transition-duration: 60ms; filter: brightness(1.25);
+    transform: translateY(2px) scale(.985); transition-duration: 60ms;
+    box-shadow: inset 0 2px 7px #0009; filter: brightness(1.18);
   }
 }

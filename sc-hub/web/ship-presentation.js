@@ -9,12 +9,14 @@ const themes = {
   'rsi-mk2': {
     name: 'RSI', manufacturer: 'ROBERTS SPACE INDUSTRIES', demoShip: '宙斯 Mk II ES',
     demoClass: 'RSI_Zeus_ES',
+    tape: { major: '#acc8eb', minor: '#526e92', track: '#2b435f', fill: '#83bbff', pointer: '#ffb76b' },
     shield: [0.37, 0.65, 1], shieldBrightness: 1.24, hullSegments: 20, reveal: rsiReveal,
   },
   argo: {
     name: 'Argo', manufacturer: 'ARGO ASTRONAUTICS', demoShip: '鼹鼠 MOLE',
-    demoClass: 'ARGO_MOLE', shieldThickness: .72,
-    shield: [1, .43, .15], shieldBrightness: 1.12, shieldCaption: '#ffac71',
+    demoClass: 'ARGO_MOLE', shieldThickness: .84,
+    tape: { major: '#ffd0a2', minor: '#a27858', track: '#604936', fill: '#ffad49', pointer: '#ff782a', fontSize: 27 },
+    shield: [1, .52, .18], shieldBrightness: 2.15, shieldCaption: '#ffac71',
     shieldText: '#fff2dd', hullSegments: 12, reveal: argoReveal,
   },
   aegis: {
