@@ -85,8 +85,8 @@
     .view-switch button { min-width: 50px; font-size: 14px; padding-inline: 8px; }
     .top-status { gap: 6px; }
     .top-status .screen-toggle { width: 44px; height: 44px; }
-    #theme-picker { display: grid; grid-template-columns: 1fr 1fr; width: min(310px,90vw); }
-    #theme-picker button { padding: 0 6px; gap: 6px; height: 45px; }
+    #theme-picker { display: grid; grid-template-columns: 1fr 1fr; width: min(368px,92vw); }
+    #theme-picker button { padding: 0 8px; gap: 8px; height: 60px; font-size: 19px; }
     .status-panel {
       grid-template-columns: minmax(0,1fr);
       grid-template-rows: minmax(0,1fr) clamp(54px,7.6dvh,72px) clamp(78px,11.6dvh,114px);

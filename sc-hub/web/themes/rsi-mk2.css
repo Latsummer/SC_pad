@@ -566,20 +566,20 @@ button.brand-mark {
 }
 button.brand-mark:active { transform: scale(.94); }
 #theme-picker {
-  position: absolute; top: calc(100% + 6px); left: 0; width: 204px; padding: 5px;
+  position: absolute; top: calc(100% + 6px); left: 0; width: 200px; padding: 7px;
   border: 1px solid #daeaff40; border-radius: 16px; background: #0e1c31f2;
   box-shadow: 0 12px 30px #0006; backdrop-filter: blur(18px);
 }
 #theme-picker button {
-  display: flex; align-items: center; width: 100%; gap: 14px; height: 50px; padding: 0 12px;
+  display: flex; align-items: center; width: 100%; gap: 16px; height: 64px; padding: 0 16px;
   cursor: pointer; color: var(--text); background: transparent; border: 0; border-radius: 11px;
+  font-size: 21px;
 }
-#theme-picker img { width: 48px; height: 26px; object-fit: contain; }
+#theme-picker img { width: 72px; height: 40px; object-fit: contain; }
 #theme-picker [data-ship-theme="rsi-mk2"] img {
   filter: brightness(1.9) saturate(1.5);
 }
 #theme-picker button[aria-pressed="true"] { background: #c6e7ff22; }
-#theme-picker button[aria-pressed="true"]::after { content: "✓"; color: var(--cyan); margin-left: auto; }
 
 /* RSI flight deck. Keep the shared layout independent of the panel finish. */
 html[data-theme="rsi-mk2"] {
