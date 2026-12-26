@@ -330,7 +330,6 @@ async fn control_and_display_surfaces_expose_separate_routes() {
         "/themes/crusader.css",
         "/assets/crusader.svg",
         "/assets/crusader-sky.webp",
-        "/assets/crusader-cloud.webp",
         "/mirai-reveal.js",
         "/misc-reveal.js",
         "/themes/mirai.css",

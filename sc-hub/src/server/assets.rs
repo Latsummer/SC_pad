@@ -70,7 +70,6 @@ pub(super) async fn try_serve(
         }
         "/assets/argo-carriage.webp"
         | "/assets/crusader-sky.webp"
-        | "/assets/crusader-cloud.webp"
         | "/assets/argo-wheel.webp"
         | "/assets/argo-rail.webp"
         | "/assets/origin-reveal-logo.webp"
@@ -78,9 +77,6 @@ pub(super) async fn try_serve(
         {
             let bytes: &[u8] = match path {
                 "/assets/crusader-sky.webp" => include_bytes!("../../web/assets/crusader-sky.webp"),
-                "/assets/crusader-cloud.webp" => {
-                    include_bytes!("../../web/assets/crusader-cloud.webp")
-                }
                 "/assets/argo-wheel.webp" => include_bytes!("../../web/assets/argo-wheel.webp"),
                 "/assets/argo-rail.webp" => include_bytes!("../../web/assets/argo-rail.webp"),
                 "/assets/origin-reveal-logo.webp" => {

@@ -1,47 +1,32 @@
 .crusader-mark, .crusader-starting .console { display: none; }
 .crusader-boot {
   position: fixed; inset: 0; z-index: 10000; overflow: hidden; pointer-events: none;
-  background: #132d54;
-  > * { position: absolute; }
-  .sky {
-    inset: 0;
-    background: url("../assets/crusader-sky.webp") 66% center / cover;
+  background: radial-gradient(ellipse at 50% 47%,#0d223b,#040c19 61%,#02050c);
+  .aura {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 35% 48%,#167ea33b,transparent 43%),
+      radial-gradient(ellipse at 68% 50%,#d4796930,transparent 40%);
   }
-  canvas { inset: 0; width: 100%; height: 100%; }
-  &.volumetric :is(.bank,.mist) { display: none; }
-  .bank {
-    inset: 0 -10%;
-    background: url("../assets/crusader-cloud.webp") center / cover;
-  }
-  .port {
-    width: min(46vw,72vh); top: 49%; left: -3%;
-    color: #504874; mask-image: linear-gradient(black 46%,transparent 85%);
-  }
-  .mist {
-    inset: 0;
-    background: radial-gradient(ellipse at 76% 44%,#566a92,#0a2248 56%,#020f23);
-  }
-  .sunrise {
-    inset: 0;
-    background: radial-gradient(ellipse at 78% 58%,#fffce4,#ffebdc99 34%,transparent 76%);
-  }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .crest {
-    width: min(78vw,49vh); top: 35%; left: 50%; transform: translate(-50%,-50%);
-    overflow: visible; filter: drop-shadow(0 1px 1px #fff9);
+    position: absolute; width: min(84vw,61vh); top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
   }
-  .orbit { stroke-dasharray: 1; }
-  .trail { stroke-dasharray: .27 1.2; filter: drop-shadow(0 0 2px white); }
-  @media (max-aspect-ratio: 4/5) {
-    .sky { background-position-x: 78%; }
-    .crest { top: 36%; }
-    .port { top: 55%; }
+  .daybreak {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 50% 46%,#eff4f6,transparent 65%),
+      linear-gradient(118deg,#afc9d4,#dde2e5 52%,#e3c8bf);
   }
 }
 
 #theme-picker { max-height: calc(100dvh - 98px); overflow-y: auto; }
 #theme-picker [data-ship-theme="crusader"] {
   font-size: 17px;
-  img { filter: brightness(0) invert(1); }
+}
+/* Lift dark lettering only on the two small, navy-backed marks. */
+#theme-picker [data-ship-theme="crusader"] img,
+html[data-theme="crusader"] .brand-mark .crusader-mark {
+  filter: contrast(.55) brightness(1.8);
 }
 html[data-theme="crusader"] {
   --bg: #071220;
@@ -60,7 +45,7 @@ html[data-theme="crusader"] {
   --quantum: var(--cyan);
   .brand-mark { width: clamp(42px,7.4vh,74px); }
   .brand-mark img { display: none; }
-  .brand-mark .crusader-mark { display: block; filter: brightness(0) invert(1); }
+  .brand-mark .crusader-mark { display: block; }
   .brand-copy .eyebrow { color: var(--cyan); letter-spacing: .18em; }
   .view-switch button.is-active {
     color: var(--text); background: linear-gradient(transparent,#187ad543);
