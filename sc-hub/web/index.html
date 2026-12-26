@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="./drake-reveal.css" />
   <link rel="stylesheet" href="./themes/aegis.css" />
   <link rel="stylesheet" href="./themes/gatac.css" />
+  <link rel="stylesheet" href="./themes/crusader.css" />
   <link rel="stylesheet" href="./themes/mirai.css" />
   <link rel="stylesheet" href="./themes/misc.css" />
   <link rel="stylesheet" href="./themes/argo.css" />
@@ -66,6 +67,7 @@
     <header class="topbar">
       <div class="brand">
         <button class="brand-mark" type="button" aria-label="切换飞船主题" aria-expanded="false" aria-controls="theme-picker">
+          <img class="crusader-mark" src="./assets/crusader.svg" alt="Crusader Industries" />
           <img class="mirai-mark" src="./assets/mirai.svg" alt="MIRAI" />
           <img class="misc-mark" src="./assets/misc-white.svg" alt="MISC" />
           <img class="argo-mark" src="./assets/argo.svg" alt="Argo Astronautics" />
@@ -78,6 +80,7 @@
         <div id="theme-picker" role="group" aria-label="飞船主题" hidden>
           <button type="button" data-ship-theme="aegis"><img src="./assets/sc-logo-aegis.svg" alt="">Aegis</button>
           <button type="button" data-ship-theme="argo"><img src="./assets/argo.svg" alt="">Argo</button>
+          <button type="button" data-ship-theme="crusader"><img src="./assets/crusader.svg" alt="">Crusader</button>
           <button type="button" data-ship-theme="drake"><img src="./assets/drake-mark.svg" alt="">Drake</button>
           <button type="button" data-ship-theme="gatac"><img src="./assets/sc-logo-gatac.svg#compact" alt="">Gatac</button>
           <button type="button" data-ship-theme="mirai"><img src="./assets/mirai.svg" alt="">MIRAI</button>
@@ -193,6 +196,14 @@
                         <path d="M-140 0H-67 M67 0H140 M0 -142V-114 M-130 -10V10 M130 -10V10" stroke-width="2"/>
                         <use href="#drake-quadrant"/><use href="#drake-quadrant" transform="rotate(90)"/>
                         <use href="#drake-quadrant" transform="rotate(180)"/><use href="#drake-quadrant" transform="rotate(270)"/>
+                      </g>
+                      <g class="crusader-wings">
+                        <g id="crusader-wing">
+                          <path d="M68 0H112L141 -23H160 M88 6H115L136 -10 M100 -10H114L131 -24" />
+                          <path d="M104 -73A128 128 0 0 1 104 73" stroke-dasharray="1 5" stroke-width="5"/>
+                          <path d="M84 -106A135 135 0 0 1 134 -16 M134 16A135 135 0 0 1 84 106"/>
+                        </g>
+                        <use href="#crusader-wing" transform="scale(-1 1)"/>
                       </g>
                       <g class="mirai-vector">
                         <g id="mirai-wing">

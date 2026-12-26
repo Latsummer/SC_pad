@@ -1,0 +1,129 @@
+.crusader-mark, .crusader-starting .console { display: none; }
+.crusader-boot {
+  position: fixed; inset: 0; z-index: 10000; overflow: hidden; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 47%,#0d223b,#040c19 61%,#02050c);
+  .aura {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 35% 48%,#167ea33b,transparent 43%),
+      radial-gradient(ellipse at 68% 50%,#d4796930,transparent 40%);
+  }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .crest {
+    position: absolute; width: min(99vw,72vh); top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
+  }
+  .daybreak {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 50% 46%,#eff4f6,transparent 65%),
+      linear-gradient(118deg,#afc9d4,#dde2e5 52%,#e3c8bf);
+  }
+}
+
+#theme-picker { max-height: calc(100dvh - 98px); overflow-y: auto; }
+#theme-picker [data-ship-theme="crusader"] {
+  font-size: 17px;
+}
+/* Lift dark lettering only on the two small, navy-backed marks. */
+#theme-picker [data-ship-theme="crusader"] img,
+html[data-theme="crusader"] .brand-mark .crusader-mark {
+  filter: contrast(.55) brightness(1.8);
+}
+html[data-theme="crusader"] {
+  --bg: #071220;
+  --panel: #102338;
+  --card: #152b43;
+  --text: #edf6ff;
+  --text-soft: #c7def4;
+  --muted: #90adc6;
+  --dim: #64829f;
+  --line: #80b9ea40;
+  --line-strong: #5488ae;
+  --cyan: #72caff;
+  --amber: #ffcd65;
+  --red: #ff6164;
+  --green: #67edcc;
+  --quantum: var(--cyan);
+  .brand-mark { width: clamp(42px,7.4vh,74px); }
+  .brand-mark img { display: none; }
+  .brand-mark .crusader-mark { display: block; }
+  .brand-copy .eyebrow { color: var(--cyan); letter-spacing: .18em; }
+  .view-switch button.is-active {
+    color: var(--text); background: linear-gradient(transparent,#187ad543);
+  }
+  .view-switch button.is-active::after {
+    background: #b9edff; box-shadow: 0 0 10px #29a3ff; transform: none;
+  }
+}
+html[data-theme="crusader"][data-view="ship"] {
+  body {
+    background: radial-gradient(ellipse at 85% -20%,#55465b66,transparent 49%),
+      linear-gradient(#112841,#071220 47%,#060f1b);
+  }
+  .topbar { border-bottom-color: #7cbbeb73; }
+  .status-panel, .controls-content .quantum-control {
+    background: linear-gradient(145deg,#122941,#091725 70%);
+    border: 1px solid #355678; border-radius: 14px;
+    box-shadow: inset 0 1px #badfff40,0 4px 10px #01081480;
+  }
+  .module-head h2 {
+    color: #ceeaff; letter-spacing: .13em; padding-left: .7em;
+    border-left: 3px solid var(--cyan);
+  }
+  .shield-module {
+    background: linear-gradient(transparent 49.8%,#81caff36 50%,transparent 50.2%),
+      linear-gradient(#0b2345bf,#0a1b30e8 80%),url("../assets/crusader-sky.webp") center 75% / cover;
+    border-radius: 13px 0 0;
+  }
+  .shield-stage {
+    background: radial-gradient(ellipse,#06192dac,transparent 70%);
+  }
+  .shield-visual::before { background: none; }
+  .shield-engraving > .crusader-wings { display: inline; color: #94d8ff9c; }
+  .flight-grid { gap: 0; background: #040e1c66; }
+  .flight-label, .fuel-strip b, .flight-mode b { color: var(--cyan); }
+  .flight-metric b { font-variant-numeric: tabular-nums; }
+  @media (min-width: 1000px) and (min-height: 700px) {
+    .flight-tape {
+      display: block; width: 100%; height: clamp(14px,2vh,24px);
+      mask-image: linear-gradient(90deg,transparent,black 9% 91%,transparent);
+    }
+  }
+  .annunciator-grid .annunciator { overflow: hidden; border-radius: 6px; }
+  .annunciator-grid .annunciator::before { width: 36%; }
+  .annunciator-grid .annunciator::after { inset: -15%; }
+  .control-grid :is(button.control-card,.control-card-main) {
+    padding-inline: 3px; align-items: center;
+  }
+  .control-grid .control-icon svg { width: clamp(23px,3.9vh,40px); height: auto; aspect-ratio: 1; }
+  .annunciator-grid .annunciator.off { background: #081525; color: #93abc1; }
+  .control-grid { gap: clamp(6px,1vh,12px); }
+  .power-primary .power-toggle, .control-grid .control-card {
+    background: linear-gradient(170deg,#223f5a,#11263e 58%,#0d2036);
+    color: var(--text); border: 1px solid #4c7191; border-radius: 11px;
+    box-shadow: inset 0 1px #b5dcff48,inset 0 -3px #071527,0 3px 4px #0006;
+    transition: transform .16s, filter .16s;
+  }
+  .power-primary .power-toggle::before, .control-grid .control-card::before { display: none; }
+  .power-primary .power-toggle::after, .control-grid .control-card::after {
+    content: ""; position: absolute; inset: 3px 32% auto;
+    width: auto; height: 2px; background: #a7d6f4; border-radius: 2px;
+    box-shadow: 0 0 6px #55bfff9c; transform: none;
+  }
+  .power-primary .power-toggle.is-on, .control-grid .control-card.is-active {
+    color: var(--amber); border-color: #e5b461;
+    background: linear-gradient(170deg,#564334,#211f20);
+  }
+  .power-primary .power-toggle.is-on::after, .control-grid .control-card.is-active::after {
+    background: #ffe198; box-shadow: 0 0 9px #ffab25;
+  }
+  .control-grid .control-icon, .power-primary .power-toggle svg { color: var(--cyan); }
+  .power-primary .power-toggle.is-on svg { color: var(--amber); }
+  .control-grid .control-card .control-accessory { color: #add8ff; border-color: #496986; }
+  .control-grid .control-accessory:is(.is-on,.is-locked) { color: var(--amber); background: #523c25; }
+  .control-grid .control-card:active, .power-primary .power-toggle:active {
+    transform: translateY(2px) scale(.975); filter: brightness(1.4); transition-duration: .05s;
+  }
+  .orbit-art, .quantum-control .quantum-label { color: var(--cyan); }
+  .orbit-art #limb stop { stop-color: #61afff; }
+  .status-footer { color: var(--muted); }
+}

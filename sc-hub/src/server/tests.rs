@@ -249,6 +249,20 @@ async fn control_and_display_surfaces_expose_separate_routes() {
             ("mirai", false)
         );
     }
+    for vehicle in [
+        json!({"manufacturer":"Crusader Industries"}),
+        json!({"manufacturer":"十字军动力"}),
+        json!({"class_name":"CRUS_Intrepid"}),
+        json!({"class_name":"CRUSADER_Star_Runner"}),
+    ] {
+        assert_eq!(
+            initial_theme("", &json!({"vehicle":vehicle})),
+            ("crusader", false)
+        );
+    }
+    let (_, body) = request(display_addr, "GET", "/?theme=crusader&demo=1", "").await;
+    assert!(body.contains(r#"data-theme="crusader" data-view="ship""#));
+    assert!(body.contains("无畏 Intrepid"));
     let (_, body) = request(display_addr, "GET", "/?theme=mirai&demo=1", "").await;
     assert!(body.contains("MIRAI 飞船控制台"));
     let (_, body) = request(display_addr, "GET", "/?theme=misc&demo=1", "").await;
@@ -294,7 +308,7 @@ async fn control_and_display_surfaces_expose_separate_routes() {
         assert!(fallback);
     }
     for theme in [
-        "rsi-mk2", "aegis", "gatac", "origin", "drake", "argo", "misc", "mirai",
+        "rsi-mk2", "aegis", "gatac", "origin", "drake", "argo", "misc", "mirai", "crusader",
     ] {
         assert!(DISPLAY_THEMES.contains(&theme));
     }
@@ -312,6 +326,10 @@ async fn control_and_display_surfaces_expose_separate_routes() {
     assert!(body.contains("鼹鼠 MOLE"));
     for path in [
         "/misc-emblem.js",
+        "/crusader-reveal.js",
+        "/themes/crusader.css",
+        "/assets/crusader.svg",
+        "/assets/crusader-sky.webp",
         "/mirai-reveal.js",
         "/misc-reveal.js",
         "/themes/mirai.css",

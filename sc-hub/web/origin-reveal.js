@@ -131,22 +131,19 @@ const ORIGIN_REVEAL_FRAGMENT = `
       color += vec3(0.025, 0.18, 0.21) * glow * pulse;
     }
 
-    // Frost builds over the same blue silk, never a flat white screen.
-    float pearl = 0.5 + 0.5 * sin(p.x * 3.5 + p.y * 3.2 + time * 1.08 + tide);
-    vec3 mist = mix(vec3(0.54, 0.60, 0.67), vec3(0.63, 0.68, 0.73), pearl);
-    // Fold cyan into the pearl mist as the mark turns to ink. The same
-    // currents drive both layers, with no second directional sweep.
-    if (frost > 0.0) {
-      vec2 drift = p + vec2(tide, wave) * 0.16;
-      float cloud = sin(drift.x * 3.9 + drift.y * 1.8 - time * 1.48 + wave * 0.5);
-      float veil = cos(drift.y * 4.5 - drift.x * 1.9 - time * 1.12 + cloud * 0.65);
-      float haze = smoothstep(-0.85, 0.95, 0.55 * cloud + 0.45 * veil);
-      mist = mix(mist, vec3(0.41, 0.71, 0.79), haze * 0.58);
-    }
-    vec3 frosted = mix(ocean, mist, 0.72);
-    float centerLight = exp(-dot(p, p) * 1.85);
-    frosted += vec3(0.10) * centerLight;
-    frosted += sources * 0.075;
+    if (frost <= 0.0) return color;
+
+    // Keep the blue and silver edges visible in portrait as the silk drifts.
+    vec2 sky = vec2(p.x / uAspect, p.y);
+    vec2 drift = sky + vec2(tide, wave) * 0.13;
+    float current = sin(drift.x * 3.9 + drift.y * 2.2 - time * 1.48 + wave * 0.5);
+    float veil = cos(drift.y * 4.5 - drift.x * 1.9 - time * 1.12 + current * 0.65);
+    float silver = smoothstep(-0.50, 0.50, drift.x - 0.42 * drift.y + 0.19 * current);
+    vec3 mist = mix(vec3(0.64, 0.77, 0.84), vec3(0.77, 0.82, 0.83), silver);
+    vec2 center = drift - vec2(0.12 * veil, 0.08 * current);
+    float pearl = exp(-dot(center, center) * 4.6);
+    mist = mix(mist, vec3(0.93, 0.95, 0.96), pearl * (0.83 + 0.15 * veil));
+    vec3 frosted = mix(ocean, mist, 0.94) + sources * 0.034;
     // Let the center lead slightly, with the full fade duration at every pixel.
     float lead = 0.32 - min(radius, 0.85) + (swirl - 0.5) * 0.32;
     float frostSpread = frost + lead * frost * (1.0 - frost);
