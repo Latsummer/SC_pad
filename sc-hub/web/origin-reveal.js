@@ -77,21 +77,8 @@ const ORIGIN_REVEAL_FRAGMENT = `
       vec3(0.773, 0.796, 0.827) * glowB * (0.66 * uLightIntensity.y);
   }
 
-  void main() {
+  vec3 backdrop(vec2 p, vec3 sources, float lightFill, float frost) {
     float time = uTime;
-    vec2 p = vec2((vUv.x - 0.5) * uAspect, vUv.y - 0.5);
-
-    float reveal = clamp(uReveal, 0.0, 1.0);
-    float settled = smoothstep(0.68, 1.0, reveal);
-    float motion = 1.0 - settled;
-    // The logo settles independently of the moving lights and silk.
-    float flowTime = time;
-    float lightFill = smoothstep(0.14, 0.84, reveal);
-    float frost = smoothstep(0.42, 0.98, reveal);
-    float inkMix = smoothstep(0.66, 1.0, reveal);
-
-    // Orbiting light sources illuminate the darkness first.
-    vec3 sources = lightSources(p, flowTime);
     // Continuous waves avoid lattice boundaries across the full-screen gradients.
     float wave = sin(p.y * 4.8 + time * 0.72 + sin(p.x * 3.1 - time * 0.53));
     float tide = cos(p.x * 4.2 - p.y * 2.1 - time * 0.86 + wave * 0.85);
@@ -102,16 +89,16 @@ const ORIGIN_REVEAL_FRAGMENT = `
     float silkA = pow(
       max(0.0, 1.0 - abs(sin(
         p.x * 1.72 + p.y * 0.56 +
-        sin(p.y * 3.25 + flowTime * 0.22) * 1.08 +
-        sin(p.x * 1.55 - flowTime * 0.09) * 0.34 + flowTime * 0.08
+        sin(p.y * 3.25 + time * 0.22) * 1.08 +
+        sin(p.x * 1.55 - time * 0.09) * 0.34 + time * 0.08
       ))),
       5.0
     );
     float silkB = pow(
       max(0.0, 1.0 - abs(sin(
-        p.x * 1.02 - p.y * 1.58 + flowTime * 0.15 +
-        sin(p.x * 2.65 - flowTime * 0.18) * 1.02 +
-        sin(p.y * 2.1 + flowTime * 0.11) * 0.42
+        p.x * 1.02 - p.y * 1.58 + time * 0.15 +
+        sin(p.x * 2.65 - time * 0.18) * 1.02 +
+        sin(p.y * 2.1 + time * 0.11) * 0.42
       ))),
       7.0
     );
@@ -134,18 +121,55 @@ const ORIGIN_REVEAL_FRAGMENT = `
     vec3 color = mix(darkRoom, ocean, lightSpread);
     color += sources * (0.26 * (1.0 - frost) + 0.055);
 
+    // Sweep the full viewport, including the refracted backdrop. Limit the
+    // diagonal offset on portrait screens so the band spans the full height.
+    float pulse = smoothstep(0.20, 0.31, uReveal) * (1.0 - smoothstep(0.74, 0.85, uReveal));
+    if (pulse > 0.0) {
+      float tilt = min(0.32, 0.18 * uAspect);
+      float across = (p.x - tilt * p.y) / uAspect - (uReveal - 0.515) * 1.8;
+      float glow = exp(-across * across * 48.0);
+      color += vec3(0.025, 0.18, 0.21) * glow * pulse;
+    }
+
     // Frost builds over the same blue silk, never a flat white screen.
     float pearl = 0.5 + 0.5 * sin(p.x * 3.5 + p.y * 3.2 + time * 0.74 + tide);
-    vec3 mist = mix(vec3(0.63, 0.69, 0.76), vec3(0.76, 0.77, 0.79), pearl);
+    vec3 mist = mix(vec3(0.54, 0.60, 0.67), vec3(0.63, 0.68, 0.73), pearl);
+    // Fold cyan into the pearl mist as the mark turns to ink. The same
+    // currents drive both layers, with no second directional sweep.
+    if (frost > 0.0) {
+      vec2 drift = p + vec2(tide, wave) * 0.11;
+      float cloud = sin(drift.x * 3.9 + drift.y * 1.8 + time * 0.85 + wave * 0.5);
+      float veil = cos(drift.y * 4.5 - drift.x * 1.9 - time * 0.65 + tide * 0.5);
+      float haze = smoothstep(-0.7, 0.95, 0.55 * cloud + 0.45 * veil);
+      mist = mix(mist, vec3(0.46, 0.70, 0.77), haze * 0.45);
+    }
     vec3 frosted = mix(ocean, mist, 0.72);
     float centerLight = exp(-dot(p, p) * 1.85);
-    frosted += vec3(0.13, 0.13, 0.12) * centerLight;
-    frosted += sources * 0.10;
-    float frostSpread = smoothstep(
-      0.0, 0.4,
-      frost * 1.38 - radius * 0.62 + (swirl - 0.5) * 0.16
-    );
-    color = mix(color, frosted, frostSpread);
+    frosted += vec3(0.10) * centerLight;
+    frosted += sources * 0.075;
+    // Let the center lead slightly, with the full fade duration at every pixel.
+    float lead = 0.32 - min(radius, 0.85) + (swirl - 0.5) * 0.32;
+    float frostSpread = frost + lead * frost * (1.0 - frost);
+    return mix(color, frosted, frostSpread);
+  }
+
+  void main() {
+    float time = uTime;
+    vec2 p = vec2((vUv.x - 0.5) * uAspect, vUv.y - 0.5);
+
+    float reveal = clamp(uReveal, 0.0, 1.0);
+    float settled = smoothstep(0.68, 1.0, reveal);
+    float motion = 1.0 - settled;
+    // The logo settles independently of the moving lights and silk.
+    float flowTime = time;
+    float lightFill = smoothstep(0.14, 0.84, reveal);
+    // Start lifting the blue just before the ink sets.
+    float frost = smoothstep(0.62, 1.0, reveal);
+    float inkMix = smoothstep(0.66, 1.0, reveal);
+
+    // Orbiting light sources illuminate the darkness first.
+    vec3 sources = lightSources(p, flowTime);
+    vec3 color = backdrop(p, sources, lightFill, frost);
 
     // Static, pixel-scale dithering softens quantization without animated grain.
     float grain = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584))));
@@ -174,9 +198,17 @@ const ORIGIN_REVEAL_FRAGMENT = `
       cos(local.x * 3.6 - flowTime * 0.88 + flowA * 4.0)
     );
     // Use one continuous warp across strokes and the gaps between them.
-    // Stroke timing only affects visibility after sampling the warped shape.
+    // A travelling bend follows the wordmark. Keep its phase independent of
+    // the baked arrival time so the inverse warp stays continuous across gaps.
     float shapeMotion = 1.0 - smoothstep(0.15, 0.88, logoClock);
     vec2 fluidLocal = local + (warp * 0.55 + ripple * 0.20) * (0.07 * shapeMotion * motion);
+
+    float phase = logoClock - (0.35 + 0.32 * local.x - 0.045 * local.y);
+    float bend = smoothstep(-0.14, 0.0, phase) * (1.0 - smoothstep(0.015, 0.145, phase));
+    fluidLocal += bend * vec2(
+      0.014 * sin(local.y * 7.2 + local.x * 5.0 - phase * 19.0),
+      0.021 * cos(local.x * 15.0 + local.y * 2.0 - phase * 23.0)
+    );
 
     vec3 markData = logoData(fluidLocal, logoLod);
     if (markData.r <= 0.0) return;
@@ -184,7 +216,10 @@ const ORIGIN_REVEAL_FRAGMENT = `
     // Sample timing at base resolution so mipmaps cannot mix adjacent letters.
     float arrival = logoData(fluidLocal, 0.0).b;
     float heightC = markData.g;
-    float age = logoClock - arrival + 0.009 * ripple.x - 0.017 * (1.0 - heightC);
+    // A thin stream leads the fill. Its shoulders reach full width behind it.
+    float shoulder = 1.0 - smoothstep(0.45, 0.97, heightC);
+    float age = logoClock - arrival + 0.009 * ripple.x - 0.017 * (1.0 - heightC)
+      - 0.061 * shoulder * bend;
     if (age <= 0.0) return;
     float coverage = markData.r * smoothstep(0.0, 0.009, age);
 
@@ -205,35 +240,32 @@ const ORIGIN_REVEAL_FRAGMENT = `
     vec2 travel = vec2(right.y - left.y, up.y - down.y);
     float front = 1.0 - smoothstep(0.004, 0.035, age);
     vec2 tip = travel * inversesqrt(dot(travel, travel) + 0.000016);
-    vec3 normal = normalize(vec3(slope * 7.5 + tip * front * 2.6, 1.0));
+    vec3 normal = normalize(vec3(slope * 9.5 + tip * front * 2.6, 1.0));
     float grazing = 1.0 - normal.z;
     float edge = smoothstep(0.22, 0.65, grazing);
     float wake = exp(-age * 14.0) * sin(age * 85.0);
-    vec2 innerWave = ripple * (0.12 + 0.48 * wake) * motion * heightC;
-    vec2 refraction = (normal.xy + innerWave) * (0.09 + 0.13 * edge + 0.09 * front);
-    vec2 dispersion = normal.xy * (0.003 + 0.031 * edge);
-    vec3 refrR = lightSources(p + refraction + dispersion, flowTime);
-    vec3 refrG = lightSources(p + refraction, flowTime);
-    vec3 refrB = lightSources(p + refraction - dispersion, flowTime);
+    // A convex stroke bends rays inward. The moving lip and its wake
+    // displace the same background as the bevel, without tinting the face.
+    float depth = heightC * (0.32 + 0.09 * front);
+    vec2 innerWave = ripple * (0.17 + 0.52 * wake) * motion;
+    vec2 bent = p - (normal.xy + innerWave) * depth;
+    vec2 dispersion = normal.xy * depth * (0.025 + 0.10 * edge);
+    vec3 refrR = lightSources(bent + dispersion, flowTime);
+    vec3 refrG = lightSources(bent, flowTime);
+    vec3 refrB = lightSources(bent - dispersion, flowTime);
     vec3 refractedLight = vec3(refrR.r, refrG.g, refrB.b);
-    // Transmit the backdrop through the glass and bend its moving light pools.
-    float lightWeight = mix((0.44 - 0.35 * frost) * (1.0 - lightSpread) +
-      0.26 * (1.0 - frost) + 0.055, 0.10, frostSpread);
-    vec3 transmitted = color + (refractedLight - sources) * lightWeight;
+    vec3 transmitted = backdrop(bent, refractedLight, lightFill, frost);
 
-    // Narrow, moving reflections leave the flat center clear.
+    // Keep the sharp rim separate from the softer light inside the stroke.
     vec2 axis = normalize(vec2(-0.52, 0.85) + ripple * 0.32);
     float facing = dot(normal.xy, axis);
     float glint = pow(max(dot(normal, vec3(axis * 0.8, 0.6)), 0.0), 48.0);
-    float rim = edge * edge * (0.14 + 0.62 * abs(facing));
-    // A soft reflected light band follows the fill, then slides across the face.
-    float band = sin(age * 19.0 + ripple.x * 1.6 + fluidLocal.x * 5.0);
-    float sheen = exp(-band * band * 15.0) * heightC * (0.10 + 0.23 * exp(-age * 9.0));
+    float rim = edge * edge * (0.10 + 0.52 * abs(facing));
     vec3 fringe = mix(vec3(0.56, 0.86, 1.0), vec3(1.0, 0.81, 0.69),
       smoothstep(-0.4, 0.4, facing));
     float lip = front * front * (0.32 + 0.48 * heightC);
     vec3 glassColor = transmitted + fringe * rim +
-      vec3(0.88, 0.97, 1.0) * (glint + lip + sheen);
+      vec3(0.88, 0.97, 1.0) * (glint + lip);
 
     vec3 logoColor = mix(glassColor, ink, inkMix);
     gl_FragColor.rgb = mix(color, logoColor, coverage);
