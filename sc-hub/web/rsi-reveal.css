@@ -52,14 +52,6 @@
   pointer-events: none;
 }
 
-.draft-logo-final {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
-}
-
 html.is-manufacturer-revealing .console.panel {
   pointer-events: none;
 }

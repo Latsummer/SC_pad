@@ -326,6 +326,7 @@ async fn control_and_display_surfaces_expose_separate_routes() {
         "/assets/argo-carriage.webp",
         "/assets/argo-wheel.webp",
         "/assets/argo-rail.webp",
+        "/assets/origin-reveal-logo.webp",
         "/assets/ships/201.webp",
         "/ship-model.js",
         "/ship-projection.js",

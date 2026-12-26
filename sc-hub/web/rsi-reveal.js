@@ -24,25 +24,25 @@ document.body.insertAdjacentHTML('beforeend', `
               <path pathLength="1" d="M149.83 50.84h-.07v-.02h-3.21l-.02.02-4.56 17.86-.03.07h3.23l.03-.07z"/>
             </g>
       </svg>
-      <img class="draft-logo-final" alt="" draggable="false" />
     </div>
   </div>
 `);
 const overlay = document.querySelector('#manufacturer-reveal');
-// Static previews and the embedded server both ship the original two-colour SVG.
-async function preloadLogo(image) {
-  const source = './assets/rsi-logo.svg';
+let finalLogoPaths = [];
+async function preloadLogo() {
   try {
-    const response = await fetch(source);
+    const response = await fetch('./assets/rsi-logo.svg');
     if (!response.ok) throw new Error(response.statusText);
-    const svg = (await response.text()).replace('fill:#808285', 'fill:#e7f1fa');
-    image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-    await image.decode?.();
-  } catch {
-    image.src = source;
+    const logo = new DOMParser().parseFromString(await response.text(), 'image/svg+xml');
+    finalLogoPaths = [...logo.querySelectorAll('svg > path[d]')].map((element) => ({
+      path: new Path2D(element.getAttribute('d')),
+      color: element.classList.contains('cls-2') ? '#e7f1fa' : '#fbb815',
+    }));
+  } catch (error) {
+    console.warn('Unable to load the final RSI logo', error);
   }
 }
-void preloadLogo(overlay.querySelector('.draft-logo-final'));
+void preloadLogo();
 
 let revealToken = 0;
 let revealAnimations = [];
@@ -267,15 +267,12 @@ function buildDraftCanvas(overlay) {
     bottom,
     stageLeft,
     stageTop,
-    stageWidth,
-    stageHeight,
     stageScale,
     guides,
     tickLines,
     tickLabels,
     ink: readPaths('.draft-ink path'),
     amber: readPaths('.draft-amber path'),
-    logo: overlay.querySelector('.draft-logo-final'),
   };
 }
 
@@ -291,8 +288,6 @@ function drawDraftFrame(scene, time) {
     bottom,
     stageLeft,
     stageTop,
-    stageWidth,
-    stageHeight,
     stageScale,
   } = scene;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -417,18 +412,13 @@ function drawDraftFrame(scene, time) {
 
   // Guides and the RSI strokes start together. Their scan traces stay in
   // motion until the solid fill takes over at the end of the outline pass.
-  const logoReady = scene.logo.complete && scene.logo.naturalWidth > 0;
+  const logoReady = finalLogoPaths.length > 0;
   const inkFade = logoReady ? 1 - revealProgress(time, 5400, 500, revealEasing.in) : 1;
+  // The outline and solid mark share the SVG coordinates and one uniform scale.
+  ctx.save();
+  ctx.translate(stageLeft, stageTop - 42 * stageScale);
+  ctx.scale(stageScale, stageScale);
   if (inkFade > 0) {
-    ctx.save();
-    ctx.setTransform(
-      dpr * stageScale,
-      0,
-      0,
-      dpr * stageScale,
-      dpr * stageLeft,
-      dpr * (stageTop - 42 * stageScale),
-    );
     ctx.globalAlpha = inkFade;
     ctx.lineWidth = 2.35 / stageScale;
     ctx.strokeStyle = '#e7f1fa';
@@ -450,16 +440,17 @@ function drawDraftFrame(scene, time) {
       ctx.lineDashOffset = entry.length * (1 - drawn);
       ctx.stroke(entry.path);
     });
-    ctx.restore();
   }
 
   const logoAlpha = revealProgress(time, LOGO_FILL_START, 780, revealEasing.out);
   if (logoAlpha > 0 && logoReady) {
-    ctx.save();
     ctx.globalAlpha = logoAlpha;
-    ctx.drawImage(scene.logo, stageLeft, stageTop, stageWidth, stageHeight);
-    ctx.restore();
+    for (const { path, color } of finalLogoPaths) {
+      ctx.fillStyle = color;
+      ctx.fill(path);
+    }
   }
+  ctx.restore();
 }
 
 export function cancel() {
