@@ -12,6 +12,10 @@
   display: none !important;
 }
 
+.origin-reveal.is-preparing {
+  background: #020610;
+}
+
 .origin-reveal canvas {
   display: block;
   width: 100%;

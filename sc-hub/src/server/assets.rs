@@ -68,12 +68,18 @@ pub(super) async fn try_serve(
             )
             .await?;
         }
-        "/assets/argo-carriage.webp" | "/assets/argo-wheel.webp" | "/assets/argo-rail.webp"
+        "/assets/argo-carriage.webp"
+        | "/assets/argo-wheel.webp"
+        | "/assets/argo-rail.webp"
+        | "/assets/origin-reveal-logo.webp"
             if surface == Surface::Display =>
         {
             let bytes: &[u8] = match path {
                 "/assets/argo-wheel.webp" => include_bytes!("../../web/assets/argo-wheel.webp"),
                 "/assets/argo-rail.webp" => include_bytes!("../../web/assets/argo-rail.webp"),
+                "/assets/origin-reveal-logo.webp" => {
+                    include_bytes!("../../web/assets/origin-reveal-logo.webp")
+                }
                 _ => include_bytes!("../../web/assets/argo-carriage.webp"),
             };
             write_response(stream, "200 OK", "image/webp", bytes, true).await?;

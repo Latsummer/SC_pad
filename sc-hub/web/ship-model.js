@@ -18,6 +18,7 @@ const aliases = {
   CRUS_Star_Runner: 'Mercury',
   CRUS_Starfighter_Inferno: 'Ares Inferno',
   CRUS_Starfighter_Ion: 'Ares Ion',
+  MRAI_Guardian_Military: 'Guardian',
   MISC_Fury_Miru: 'Fury MX',
   MISC_Reliant: 'Reliant Kore',
   XIAN_Scout: 'Khartu-Al',
@@ -42,17 +43,25 @@ for (const [alias, name] of Object.entries(aliases)) {
 
 const classPrefix = /^(?:AEGS|AEGIS|ANVL|ARGO|BANU|CNOU|CRUS|DRAK|DRAKE|ESPR|GAMA|GATAC|GLSN|GRIN|KRIG|MISC|MIRAI|MRAI|ORIG|ORIGIN|RSI|TMBL|VNCL|XIAN|XNAA)_/i;
 const maker = /^(?:Aegis(?: Dynamics)?|Anvil(?: Aerospace)?|Argo(?: Astronautics)?|Banu|Consolidated Outland|Crusader(?: Industries)?|Drake(?: Interplanetary)?|Esperia|Gatac(?: Manufacture)?|Greycat(?: Industrial)?|Kruger|MISC|Mirai|Origin(?: Jumpworks)?|RSI|Roberts Space Industries|Tumbril|Vanduul|Aopoa)\s+/i;
+const wikeloClassSuffix = /_Collector(?:_[a-z0-9]+)*$/i;
+const wikeloNameSuffix = /\s+Wikelo(?:\s+[a-z]+)?\s+Special$/i;
+
+function modelId(value, prefix) {
+  return models.get(key(value)) || models.get(key(value.replace(prefix, '')));
+}
 
 export function shipModel(vehicle) {
   if (!vehicle) return null;
   const type = vehicle.class_name?.trim() || '';
-  const exact = models.get(key(type)) || models.get(key(type.replace(classPrefix, '')));
-  if (exact) return exact;
+  const baseType = type.replace(wikeloClassSuffix, '');
+  const classId = modelId(type, classPrefix) || (baseType !== type && modelId(baseType, classPrefix));
+  if (classId) return classId;
 
   // Localized telemetry can contain a Chinese line and an English line.
   for (const line of (vehicle.name || '').split(/\r?\n/)) {
     const name = line.trim();
-    const id = models.get(key(name)) || models.get(key(name.replace(maker, '')));
+    const baseName = name.replace(wikeloNameSuffix, '');
+    const id = modelId(name, maker) || (baseName !== name && modelId(baseName, maker));
     if (id) return id;
   }
   return null;

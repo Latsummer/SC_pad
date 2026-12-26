@@ -8,7 +8,8 @@ document.body.insertAdjacentHTML('beforeend', `
 const overlay = document.querySelector('#origin-reveal');
 const { clamp } = THREE.MathUtils;
 
-const ORIGIN_REVEAL_VISIBLE_UNTIL = 6720;
+const OPENING_EXTENSION_MS = 1280;
+const ORIGIN_REVEAL_VISIBLE_UNTIL = 6720 + OPENING_EXTENSION_MS;
 const ORIGIN_REVEAL_VERTEX = `
   varying vec2 vUv;
   void main() {
@@ -19,10 +20,13 @@ const ORIGIN_REVEAL_VERTEX = `
 const ORIGIN_REVEAL_FRAGMENT = `
   precision highp float;
   uniform float uTime;
+  uniform float uSequenceTime;
   uniform float uReveal;
   uniform float uFade;
   uniform float uAspect;
+  uniform vec2 uLightIntensity;
   uniform sampler2D uLogo;
+  uniform vec2 uLogoStep;
   varying vec2 vUv;
 
   float hash(vec2 p) {
@@ -53,12 +57,12 @@ const ORIGIN_REVEAL_FRAGMENT = `
     return value;
   }
 
-  vec3 logoData(vec2 local) {
+  vec3 logoData(vec2 local, float lod) {
     vec2 uv = local * 0.5 + 0.5;
     float inside =
       step(0.0, uv.x) * step(uv.x, 1.0) *
       step(0.0, uv.y) * step(uv.y, 1.0);
-    vec4 data = texture2D(uLogo, clamp(uv, 0.0, 1.0));
+    vec4 data = texture2DLodEXT(uLogo, clamp(uv, 0.0, 1.0), lod);
     return data.rgb * inside;
   }
 
@@ -69,25 +73,12 @@ const ORIGIN_REVEAL_FRAGMENT = `
     vec2 b = vec2(-0.46 * cos(angle + 0.32), -0.27 * sin(angle + 0.32));
     float glowA = exp(-dot(p - a, p - a) * 10.0);
     float glowB = exp(-dot(p - b, p - b) * 12.0);
-    return vec3(0.45, 0.73, 1.0) * glowA * 1.08 +
-      vec3(0.773, 0.796, 0.827) * glowB * 0.66;
+    return vec3(0.45, 0.73, 1.0) * glowA * (1.08 * uLightIntensity.x) +
+      vec3(0.773, 0.796, 0.827) * glowB * (0.66 * uLightIntensity.y);
   }
 
-  void main() {
+  vec3 backdrop(vec2 p, vec3 sources, float lightFill, float frost) {
     float time = uTime;
-    vec2 p = vec2((vUv.x - 0.5) * uAspect, vUv.y - 0.5);
-
-    float reveal = clamp(uReveal, 0.0, 1.0);
-    float settled = smoothstep(0.68, 1.0, reveal);
-    float motion = 1.0 - settled;
-    // The logo settles independently of the moving lights and silk.
-    float flowTime = time;
-    float lightFill = smoothstep(0.14, 0.84, reveal);
-    float frost = smoothstep(0.42, 0.98, reveal);
-    float inkMix = smoothstep(0.66, 1.0, reveal);
-
-    // Orbiting light sources illuminate the darkness first.
-    vec3 sources = lightSources(p, flowTime);
     // Continuous waves avoid lattice boundaries across the full-screen gradients.
     float wave = sin(p.y * 4.8 + time * 0.72 + sin(p.x * 3.1 - time * 0.53));
     float tide = cos(p.x * 4.2 - p.y * 2.1 - time * 0.86 + wave * 0.85);
@@ -98,16 +89,16 @@ const ORIGIN_REVEAL_FRAGMENT = `
     float silkA = pow(
       max(0.0, 1.0 - abs(sin(
         p.x * 1.72 + p.y * 0.56 +
-        sin(p.y * 3.25 + flowTime * 0.22) * 1.08 +
-        sin(p.x * 1.55 - flowTime * 0.09) * 0.34 + flowTime * 0.08
+        sin(p.y * 3.25 + time * 0.22) * 1.08 +
+        sin(p.x * 1.55 - time * 0.09) * 0.34 + time * 0.08
       ))),
       5.0
     );
     float silkB = pow(
       max(0.0, 1.0 - abs(sin(
-        p.x * 1.02 - p.y * 1.58 + flowTime * 0.15 +
-        sin(p.x * 2.65 - flowTime * 0.18) * 1.02 +
-        sin(p.y * 2.1 + flowTime * 0.11) * 0.42
+        p.x * 1.02 - p.y * 1.58 + time * 0.15 +
+        sin(p.x * 2.65 - time * 0.18) * 1.02 +
+        sin(p.y * 2.1 + time * 0.11) * 0.42
       ))),
       7.0
     );
@@ -130,33 +121,74 @@ const ORIGIN_REVEAL_FRAGMENT = `
     vec3 color = mix(darkRoom, ocean, lightSpread);
     color += sources * (0.26 * (1.0 - frost) + 0.055);
 
+    // Sweep the full viewport, including the refracted backdrop. Limit the
+    // diagonal offset on portrait screens so the band spans the full height.
+    float pulse = smoothstep(0.20, 0.31, uReveal) * (1.0 - smoothstep(0.74, 0.85, uReveal));
+    if (pulse > 0.0) {
+      float tilt = min(0.32, 0.18 * uAspect);
+      float across = (p.x - tilt * p.y) / uAspect - (uReveal - 0.515) * 1.8;
+      float glow = exp(-across * across * 48.0);
+      color += vec3(0.025, 0.18, 0.21) * glow * pulse;
+    }
+
     // Frost builds over the same blue silk, never a flat white screen.
-    float pearl = 0.5 + 0.5 * sin(p.x * 3.5 + p.y * 3.2 + time * 0.74 + tide);
-    vec3 mist = mix(vec3(0.63, 0.69, 0.76), vec3(0.76, 0.77, 0.79), pearl);
+    float pearl = 0.5 + 0.5 * sin(p.x * 3.5 + p.y * 3.2 + time * 1.08 + tide);
+    vec3 mist = mix(vec3(0.54, 0.60, 0.67), vec3(0.63, 0.68, 0.73), pearl);
+    // Fold cyan into the pearl mist as the mark turns to ink. The same
+    // currents drive both layers, with no second directional sweep.
+    if (frost > 0.0) {
+      vec2 drift = p + vec2(tide, wave) * 0.16;
+      float cloud = sin(drift.x * 3.9 + drift.y * 1.8 - time * 1.48 + wave * 0.5);
+      float veil = cos(drift.y * 4.5 - drift.x * 1.9 - time * 1.12 + cloud * 0.65);
+      float haze = smoothstep(-0.85, 0.95, 0.55 * cloud + 0.45 * veil);
+      mist = mix(mist, vec3(0.41, 0.71, 0.79), haze * 0.58);
+    }
     vec3 frosted = mix(ocean, mist, 0.72);
     float centerLight = exp(-dot(p, p) * 1.85);
-    frosted += vec3(0.13, 0.13, 0.12) * centerLight;
-    frosted += sources * 0.10;
-    float frostSpread = smoothstep(
-      0.0, 0.4,
-      frost * 1.38 - radius * 0.62 + (swirl - 0.5) * 0.16
-    );
-    color = mix(color, frosted, frostSpread);
+    frosted += vec3(0.10) * centerLight;
+    frosted += sources * 0.075;
+    // Let the center lead slightly, with the full fade duration at every pixel.
+    float lead = 0.32 - min(radius, 0.85) + (swirl - 0.5) * 0.32;
+    float frostSpread = frost + lead * frost * (1.0 - frost);
+    return mix(color, frosted, frostSpread);
+  }
+
+  void main() {
+    float time = uTime;
+    vec2 p = vec2((vUv.x - 0.5) * uAspect, vUv.y - 0.5);
+
+    float reveal = clamp(uReveal, 0.0, 1.0);
+    float settled = smoothstep(0.68, 1.0, reveal);
+    float motion = 1.0 - settled;
+    // The logo settles independently of the moving lights and silk.
+    float flowTime = time;
+    float lightFill = smoothstep(0.14, 0.84, reveal);
+    // Start lifting the blue just before the ink sets.
+    float frost = smoothstep(0.62, 1.0, reveal);
+    float inkMix = smoothstep(0.66, 1.0, reveal);
+
+    // Orbiting light sources illuminate the darkness first.
+    vec3 sources = lightSources(p, flowTime);
+    vec3 color = backdrop(p, sources, lightFill, frost);
 
     // Static, pixel-scale dithering softens quantization without animated grain.
     float grain = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584))));
     color += (grain - 0.5) / 255.0;
 
+    gl_FragColor = vec4(color, uFade);
+    float logoClock = clamp((uSequenceTime - 0.95) / 2.75, 0.0, 1.0);
+    if (logoClock <= 0.0) return;
+
     // The mark begins as refractive liquid glass in the dark.
     float halfWidth = min(uAspect * 0.3, 0.72);
     float halfHeight = halfWidth / 2.358974;
-    float logoClock = clamp((time - 0.95) / 2.75, 0.0, 1.0);
     float growthScale = mix(0.9, 1.0, smoothstep(0.0, 0.45, logoClock));
     vec2 local = p / (vec2(halfWidth, halfHeight) * growthScale);
-    float componentStart = logoData(local).b * 0.78;
-    float unit = smoothstep(componentStart, componentStart + 0.22, logoClock);
-    float pieceVisible = smoothstep(0.0, 0.035, unit);
-    float partMotion = 1.0 - smoothstep(0.5, 0.96, unit);
+    // Use a pixel-sized footprint for coverage and bevel on small screens.
+    vec2 footprint = fwidth(local) / uLogoStep;
+    float logoLod = max(0.0, log2(max(footprint.x, footprint.y)));
+    // Leave room around the texture for the maximum liquid warp.
+    if (max(abs(local.x), abs(local.y)) > 1.11) return;
 
     float flowA = fbm(local * 1.55 + vec2(flowTime * 0.23, -flowTime * 0.15));
     float flowB = fbm(local * 1.55 + vec2(5.1 - flowTime * 0.12, 2.7 + flowTime * 0.18));
@@ -165,55 +197,78 @@ const ORIGIN_REVEAL_FRAGMENT = `
       sin(local.y * 4.1 + flowTime * 1.02 + flowB * 4.0),
       cos(local.x * 3.6 - flowTime * 0.88 + flowA * 4.0)
     );
-    float turbulence = (0.008 + (1.0 - unit) * 0.085) * (1.0 - 0.5 * unit) * partMotion * motion;
-    vec2 fluidLocal = local + (warp * 0.88 + ripple * 0.36) * turbulence;
+    // Use one continuous warp across strokes and the gaps between them.
+    // A travelling bend follows the wordmark. Keep its phase independent of
+    // the baked arrival time so the inverse warp stays continuous across gaps.
+    float shapeMotion = 1.0 - smoothstep(0.15, 0.88, logoClock);
+    vec2 fluidLocal = local + (warp * 0.55 + ripple * 0.20) * (0.07 * shapeMotion * motion);
 
-    float cells = fbm(local * 2.1 + vec2(flowTime * 0.21, -flowTime * 0.13) + warp * 0.45);
-    vec3 markData = logoData(fluidLocal);
-    float threshold = mix(1.08, -0.08, unit);
-    float density = markData.r * (0.58 + cells * 0.55);
-    float fragments = smoothstep(threshold, threshold + 0.12, density) * pieceVisible;
-    float solidMorph = smoothstep(0.46, 0.92, unit);
-    float coverage = mix(fragments, smoothstep(0.015, 0.985, markData.r) * pieceVisible, solidMorph);
-
-    // Height-map normals give the flat SVG real liquid thickness and refraction.
-    float texel = 2.0 / 1024.0;
-    float heightC = logoData(fluidLocal).g;
-    float heightL = logoData(fluidLocal - vec2(texel, 0.0)).g;
-    float heightR = logoData(fluidLocal + vec2(texel, 0.0)).g;
-    float heightD = logoData(fluidLocal - vec2(0.0, texel)).g;
-    float heightU = logoData(fluidLocal + vec2(0.0, texel)).g;
-    vec3 normal = normalize(vec3(
-      (heightL - heightR) * 11.0,
-      (heightD - heightU) * 11.0,
-      0.38
-    ));
-    vec2 refraction = normal.xy * 0.115;
-    vec3 refrR = lightSources(p + refraction + vec2(0.009, 0.0), flowTime);
-    vec3 refrG = lightSources(p + refraction, flowTime);
-    vec3 refrB = lightSources(p + refraction - vec2(0.009, 0.0), flowTime);
-    vec3 refractedLight = vec3(refrR.r, refrG.g, refrB.b);
-    vec3 transmitted = refractedLight * (0.9 + 0.35 * motion) +
-      mix(vec3(0.025, 0.07, 0.12), ocean * 0.68, lightFill) * (0.45 + 0.3 * heightC);
-    float specular = pow(
-      max(dot(normal, normalize(vec3(-0.42, 0.58, 0.7))), 0.0),
-      24.0
+    float phase = logoClock - (0.35 + 0.32 * local.x - 0.045 * local.y);
+    float bend = smoothstep(-0.14, 0.0, phase) * (1.0 - smoothstep(0.015, 0.145, phase));
+    fluidLocal += bend * vec2(
+      0.014 * sin(local.y * 7.2 + local.x * 5.0 - phase * 19.0),
+      0.021 * cos(local.x * 15.0 + local.y * 2.0 - phase * 23.0)
     );
-    float rim = pow(1.0 - clamp(normal.z, 0.0, 1.0), 1.65);
-    float caustic = pow(
-      0.5 + 0.5 * sin(fluidLocal.x * 5.2 + fluidLocal.y * 3.8 + flowTime * 1.1),
-      3.0
-    ) * heightC;
-    vec3 glassColor = transmitted +
-      vec3(0.78, 0.95, 1.0) * specular * 1.55 +
-      vec3(0.44, 0.82, 1.0) * rim * 0.92 +
-      vec3(0.3, 0.68, 0.9) * caustic * (0.22 + 0.22 * motion);
+
+    vec3 markData = logoData(fluidLocal, logoLod);
+    if (markData.r <= 0.0) return;
+    // The center runs ahead of the contact line, rounding the advancing tip.
+    // Sample timing at base resolution so mipmaps cannot mix adjacent letters.
+    float arrival = logoData(fluidLocal, 0.0).b;
+    float heightC = markData.g;
+    // A thin stream leads the fill. Its shoulders reach full width behind it.
+    float shoulder = 1.0 - smoothstep(0.45, 0.97, heightC);
+    float age = logoClock - arrival + 0.009 * ripple.x - 0.017 * (1.0 - heightC)
+      - 0.061 * shoulder * bend;
+    if (age <= 0.0) return;
+    float coverage = markData.r * smoothstep(0.0, 0.009, age);
 
     vec3 ink = vec3(0.0015, 0.0035, 0.008);
-    vec3 logoColor = mix(glassColor, ink, inkMix);
-    color = mix(color, logoColor, coverage);
+    if (inkMix >= 1.0) {
+      gl_FragColor.rgb = mix(color, ink, coverage);
+      return;
+    }
 
-    gl_FragColor = vec4(color, uFade);
+    // Match the normal taps to the filtered height map.
+    vec2 bevelStep = uLogoStep * exp2(0.65 * logoLod);
+    vec2 left = logoData(fluidLocal - vec2(bevelStep.x, 0.0), logoLod).gb;
+    vec2 right = logoData(fluidLocal + vec2(bevelStep.x, 0.0), logoLod).gb;
+    vec2 down = logoData(fluidLocal - vec2(0.0, bevelStep.y), logoLod).gb;
+    vec2 up = logoData(fluidLocal + vec2(0.0, bevelStep.y), logoLod).gb;
+    // Bend the surface toward the direction of travel only at the moving tip.
+    vec2 slope = vec2(left.x - right.x, down.x - up.x);
+    vec2 travel = vec2(right.y - left.y, up.y - down.y);
+    float front = 1.0 - smoothstep(0.004, 0.035, age);
+    vec2 tip = travel * inversesqrt(dot(travel, travel) + 0.000016);
+    vec3 normal = normalize(vec3(slope * 9.5 + tip * front * 2.6, 1.0));
+    float grazing = 1.0 - normal.z;
+    float edge = smoothstep(0.22, 0.65, grazing);
+    float wake = exp(-age * 14.0) * sin(age * 85.0);
+    // A convex stroke bends rays inward. The moving lip and its wake
+    // displace the same background as the bevel, without tinting the face.
+    float depth = heightC * (0.32 + 0.09 * front);
+    vec2 innerWave = ripple * (0.17 + 0.52 * wake) * motion;
+    vec2 bent = p - (normal.xy + innerWave) * depth;
+    vec2 dispersion = normal.xy * depth * (0.025 + 0.10 * edge);
+    vec3 refrR = lightSources(bent + dispersion, flowTime);
+    vec3 refrG = lightSources(bent, flowTime);
+    vec3 refrB = lightSources(bent - dispersion, flowTime);
+    vec3 refractedLight = vec3(refrR.r, refrG.g, refrB.b);
+    vec3 transmitted = backdrop(bent, refractedLight, lightFill, frost);
+
+    // Keep the sharp rim separate from the softer light inside the stroke.
+    vec2 axis = normalize(vec2(-0.52, 0.85) + ripple * 0.32);
+    float facing = dot(normal.xy, axis);
+    float glint = pow(max(dot(normal, vec3(axis * 0.8, 0.6)), 0.0), 48.0);
+    float rim = edge * edge * (0.10 + 0.52 * abs(facing));
+    vec3 fringe = mix(vec3(0.56, 0.86, 1.0), vec3(1.0, 0.81, 0.69),
+      smoothstep(-0.4, 0.4, facing));
+    float lip = front * front * (0.32 + 0.48 * heightC);
+    vec3 glassColor = transmitted + fringe * rim +
+      vec3(0.88, 0.97, 1.0) * (glint + lip);
+
+    vec3 logoColor = mix(glassColor, ink, inkMix);
+    gl_FragColor.rgb = mix(color, logoColor, coverage);
   }
 `;
 
@@ -224,12 +279,19 @@ let originRevealRenderer = null;
 let originRevealScene = null;
 let originRevealCamera = null;
 let originRevealMaterial = null;
-let originRevealTexture = null;
+let originRevealLogo = null;
 let originRevealCanvasKey = '';
 
 function revealSmoothstep(edge0, edge1, value) {
   const progress = clamp((value - edge0) / (edge1 - edge0), 0, 1);
   return progress * progress * (3 - 2 * progress);
+}
+
+function heartbeat(time) {
+  const phase = time % 1.02;
+  const first = revealSmoothstep(0.04, 0.13, phase) * (1 - revealSmoothstep(0.13, 0.29, phase));
+  const second = revealSmoothstep(0.29, 0.36, phase) * (1 - revealSmoothstep(0.36, 0.56, phase));
+  return first + 0.48 * second;
 }
 
 function ensureOriginRevealScene(overlay) {
@@ -248,10 +310,13 @@ function ensureOriginRevealScene(overlay) {
   originRevealMaterial = new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
+      uSequenceTime: { value: 0 },
       uReveal: { value: 0 },
       uFade: { value: 1 },
       uAspect: { value: 1 },
+      uLightIntensity: { value: new THREE.Vector2(1, 1) },
       uLogo: { value: null },
+      uLogoStep: { value: new THREE.Vector2() },
     },
     vertexShader: ORIGIN_REVEAL_VERTEX,
     fragmentShader: ORIGIN_REVEAL_FRAGMENT,
@@ -264,113 +329,16 @@ function ensureOriginRevealScene(overlay) {
   originRevealScene.add(plane);
 }
 
-async function ensureOriginRevealLogo() {
-  if (originRevealTexture) return;
-  const image = new Image();
-  image.src = './assets/origin-logo.svg';
-  await image.decode();
-  const width = 1024;
-  const height = 434;
-  const mask = document.createElement('canvas');
-  mask.width = width;
-  mask.height = height;
-  const maskContext = mask.getContext('2d', { willReadFrequently: true });
-  maskContext.drawImage(image, 0, 0, width, height);
-  maskContext.globalCompositeOperation = 'source-in';
-  maskContext.fillStyle = '#fff';
-  maskContext.fillRect(0, 0, width, height);
-  const maskPixels = maskContext.getImageData(0, 0, width, height).data;
-
-  const relief = document.createElement('canvas');
-  relief.width = width;
-  relief.height = height;
-  const reliefContext = relief.getContext('2d', { willReadFrequently: true });
-  reliefContext.fillStyle = '#000';
-  reliefContext.fillRect(0, 0, width, height);
-  reliefContext.filter = 'blur(4px)';
-  reliefContext.drawImage(mask, 0, 0);
-  const reliefPixels = reliefContext.getImageData(0, 0, width, height).data;
-
-  // Label each disconnected stroke/letter so the shader can grow the mark
-  // component by component instead of fading the whole logo at once.
-  const pixelCount = width * height;
-  const labels = new Int32Array(pixelCount).fill(-1);
-  const stack = new Int32Array(pixelCount);
-  const components = [];
-  for (let start = 0; start < pixelCount; start += 1) {
-    if (maskPixels[start * 4 + 3] < 24 || labels[start] >= 0) continue;
-    const id = components.length;
-    let top = 0;
-    let count = 0;
-    let sumX = 0;
-    let sumY = 0;
-    stack[top++] = start;
-    labels[start] = id;
-    while (top) {
-      const current = stack[--top];
-      const x = current % width;
-      const y = (current / width) | 0;
-      count += 1;
-      sumX += x;
-      sumY += y;
-      for (let dy = -1; dy <= 1; dy += 1) {
-        const ny = y + dy;
-        if (ny < 0 || ny >= height) continue;
-        for (let dx = -1; dx <= 1; dx += 1) {
-          if (!dx && !dy) continue;
-          const nx = x + dx;
-          if (nx < 0 || nx >= width) continue;
-          const next = ny * width + nx;
-          if (labels[next] >= 0 || maskPixels[next * 4 + 3] < 24) continue;
-          labels[next] = id;
-          stack[top++] = next;
-        }
-      }
-    }
-    components.push({ id, count, x: sumX / count, y: sumY / count });
+function loadOriginRevealLogo() {
+  if (!originRevealLogo) {
+    // Lossless RGB packs the mask, bevel height, and liquid arrival time.
+    originRevealLogo = new THREE.TextureLoader().loadAsync('./assets/origin-reveal-logo.webp')
+      .catch((error) => {
+        originRevealLogo = null;
+        throw error;
+      });
   }
-  const orbit = [];
-  const wordmark = [];
-  const caption = [];
-  for (const component of components) {
-    if (component.x < width * 0.38) orbit.push(component);
-    else if (component.y > height * 0.78) caption.push(component);
-    else wordmark.push(component);
-  }
-  const byPosition = (a, b) => a.x - b.x || a.y - b.y;
-  orbit.sort(byPosition);
-  wordmark.sort(byPosition);
-  caption.sort(byPosition);
-  const orderedComponents = [...orbit, ...wordmark, ...caption];
-  const componentOrder = new Float32Array(components.length);
-  orderedComponents.forEach((component, index) => {
-    componentOrder[component.id] = index / Math.max(1, orderedComponents.length - 1);
-  });
-
-  const surface = document.createElement('canvas');
-  surface.width = width;
-  surface.height = height;
-  const context = surface.getContext('2d');
-  const texturePixels = context.createImageData(width, height);
-  for (let index = 0; index < maskPixels.length; index += 4) {
-    const covered = maskPixels[index + 3];
-    const reliefHeight = reliefPixels[index];
-    const label = labels[index / 4];
-    const order = label >= 0 ? Math.round(componentOrder[label] * 255) : 0;
-    texturePixels.data[index] = covered;
-    texturePixels.data[index + 1] = reliefHeight;
-    texturePixels.data[index + 2] = order;
-    texturePixels.data[index + 3] = 255;
-  }
-  context.putImageData(texturePixels, 0, 0);
-  originRevealTexture = new THREE.CanvasTexture(surface);
-  originRevealTexture.generateMipmaps = false;
-  originRevealTexture.minFilter = THREE.LinearFilter;
-  originRevealTexture.magFilter = THREE.LinearFilter;
-  originRevealTexture.wrapS = THREE.ClampToEdgeWrapping;
-  originRevealTexture.wrapT = THREE.ClampToEdgeWrapping;
-  originRevealTexture.colorSpace = THREE.NoColorSpace;
-  originRevealMaterial.uniforms.uLogo.value = originRevealTexture;
+  return originRevealLogo;
 }
 
 function resizeOriginReveal(overlay) {
@@ -385,6 +353,12 @@ function resizeOriginReveal(overlay) {
   originRevealMaterial.uniforms.uAspect.value = width / height;
 }
 
+function afterPaint() {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(resolve));
+  });
+}
+
 export function cancel() {
   originRevealToken += 1;
   if (originRevealFrame !== null) {
@@ -394,32 +368,49 @@ export function cancel() {
   originRevealAnimations.forEach((animation) => animation.cancel());
   originRevealAnimations = [];
   document.documentElement.classList.remove('is-origin-revealing');
+  overlay.classList.remove('is-preparing');
   overlay.hidden = true;
 }
 
 export async function play(parts) {
   cancel();
   const token = originRevealToken;
+  const root = document.documentElement;
+  root.classList.add('is-origin-revealing');
+  overlay.classList.add('is-preparing');
+  overlay.hidden = false;
   try {
+    // Load the texture while the dashboard's initial shield draw settles.
+    const [logo] = await Promise.all([loadOriginRevealLogo(), afterPaint()]);
+    if (token !== originRevealToken) return;
     ensureOriginRevealScene(overlay);
-    await ensureOriginRevealLogo();
+    resizeOriginReveal(overlay);
+    const { uTime, uSequenceTime, uReveal, uFade, uLightIntensity, uLogo, uLogoStep } =
+      originRevealMaterial.uniforms;
+    uLogo.value = logo;
+    uLogoStep.value.set(2 / logo.image.width, 2 / logo.image.height);
+    uTime.value = 0;
+    uSequenceTime.value = 0;
+    uReveal.value = 0;
+    uFade.value = 1;
+    uLightIntensity.value.set(1, 1);
+    originRevealRenderer.render(originRevealScene, originRevealCamera);
+    // Give the browser a frame to composite the initial shader and texture.
+    await afterPaint();
   } catch (error) {
     console.warn('Unable to initialize Origin reveal', error);
-    if (token === originRevealToken) overlay.hidden = true;
+    if (token === originRevealToken) cancel();
     return;
   }
   if (token !== originRevealToken) return;
-  const root = document.documentElement;
-  root.classList.add('is-origin-revealing');
-  overlay.hidden = false;
-  resizeOriginReveal(overlay);
+  overlay.classList.remove('is-preparing');
   const startedAt = performance.now();
   originRevealAnimations = [];
   const animateOrigin = (target, delay, duration, keyframes) => {
     if (!target || target.closest('[hidden]')) return null;
     const animation = target.animate(keyframes, {
       duration,
-      delay,
+      delay: delay + OPENING_EXTENSION_MS,
       easing: 'cubic-bezier(0.22, 0.68, 0.25, 1)',
       fill: 'backwards',
     });
@@ -443,7 +434,7 @@ export async function play(parts) {
   parts.cards.forEach((card, index) => {
     const animation = card.animate(pearlArrival, {
       duration: 360,
-      delay: 6980 + index * 75,
+      delay: 6980 + OPENING_EXTENSION_MS + index * 75,
       easing: 'cubic-bezier(0.22, 0.68, 0.25, 1)',
       fill: 'backwards',
     });
@@ -460,12 +451,19 @@ export async function play(parts) {
     });
   const paint = (now) => {
     if (token !== originRevealToken) return;
-    const elapsed = now - startedAt;
+    const elapsed = Math.max(0, now - startedAt);
     const seconds = elapsed / 1000;
+    const sequenceSeconds = (elapsed - OPENING_EXTENSION_MS) / 1000;
+    const heartbeatFade = 1 - revealSmoothstep(1.23, 2.25, sequenceSeconds);
+    originRevealMaterial.uniforms.uLightIntensity.value.set(
+      1 + 0.48 * heartbeatFade * heartbeat(seconds),
+      1 + 0.40 * heartbeatFade * heartbeat(Math.max(0, seconds - 0.06)),
+    );
     originRevealMaterial.uniforms.uTime.value = seconds;
-    originRevealMaterial.uniforms.uReveal.value = clamp((seconds - 0.08) / 4.15, 0, 1);
+    originRevealMaterial.uniforms.uSequenceTime.value = sequenceSeconds;
+    originRevealMaterial.uniforms.uReveal.value = clamp((sequenceSeconds - 0.08) / 4.15, 0, 1);
     originRevealMaterial.uniforms.uFade.value =
-      1 - revealSmoothstep(6.12, 6.72, seconds);
+      1 - revealSmoothstep(6.12, 6.72, sequenceSeconds);
     originRevealRenderer.render(originRevealScene, originRevealCamera);
     if (elapsed < ORIGIN_REVEAL_VISIBLE_UNTIL) {
       originRevealFrame = requestAnimationFrame(paint);
