@@ -8,7 +8,8 @@ document.body.insertAdjacentHTML('beforeend', `
 const overlay = document.querySelector('#origin-reveal');
 const { clamp } = THREE.MathUtils;
 
-const ORIGIN_REVEAL_VISIBLE_UNTIL = 6720;
+const OPENING_EXTENSION_MS = 1280;
+const ORIGIN_REVEAL_VISIBLE_UNTIL = 6720 + OPENING_EXTENSION_MS;
 const ORIGIN_REVEAL_VERTEX = `
   varying vec2 vUv;
   void main() {
@@ -19,9 +20,11 @@ const ORIGIN_REVEAL_VERTEX = `
 const ORIGIN_REVEAL_FRAGMENT = `
   precision highp float;
   uniform float uTime;
+  uniform float uSequenceTime;
   uniform float uReveal;
   uniform float uFade;
   uniform float uAspect;
+  uniform vec2 uLightIntensity;
   uniform sampler2D uLogo;
   uniform vec2 uLogoStep;
   varying vec2 vUv;
@@ -63,6 +66,15 @@ const ORIGIN_REVEAL_FRAGMENT = `
     return data.rgb * inside;
   }
 
+  float strokeProgress(vec2 local, float clock) {
+    ivec2 size = textureSize(uLogo, 0);
+    vec2 uv = clamp(local * 0.5 + 0.5, 0.0, 1.0);
+    ivec2 pixel = min(ivec2(uv * vec2(size)), size - 1);
+    // Stroke order is categorical, so neighboring texels must not blend.
+    float start = texelFetch(uLogo, pixel, 0).b * 0.78;
+    return smoothstep(start, start + 0.22, clock);
+  }
+
   vec3 lightSources(vec2 p, float time) {
     // Offset elliptical paths keep the two pools of light distinct as they cross.
     float angle = time * 0.92 - 0.88;
@@ -70,8 +82,8 @@ const ORIGIN_REVEAL_FRAGMENT = `
     vec2 b = vec2(-0.46 * cos(angle + 0.32), -0.27 * sin(angle + 0.32));
     float glowA = exp(-dot(p - a, p - a) * 10.0);
     float glowB = exp(-dot(p - b, p - b) * 12.0);
-    return vec3(0.45, 0.73, 1.0) * glowA * 1.08 +
-      vec3(0.773, 0.796, 0.827) * glowB * 0.66;
+    return vec3(0.45, 0.73, 1.0) * glowA * (1.08 * uLightIntensity.x) +
+      vec3(0.773, 0.796, 0.827) * glowB * (0.66 * uLightIntensity.y);
   }
 
   void main() {
@@ -149,7 +161,7 @@ const ORIGIN_REVEAL_FRAGMENT = `
     color += (grain - 0.5) / 255.0;
 
     gl_FragColor = vec4(color, uFade);
-    float logoClock = clamp((time - 0.95) / 2.75, 0.0, 1.0);
+    float logoClock = clamp((uSequenceTime - 0.95) / 2.75, 0.0, 1.0);
     if (logoClock <= 0.0) return;
 
     // The mark begins as refractive liquid glass in the dark.
@@ -163,12 +175,6 @@ const ORIGIN_REVEAL_FRAGMENT = `
     // Leave room around the texture for the maximum liquid warp.
     if (max(abs(local.x), abs(local.y)) > 1.11) return;
 
-    float componentStart = logoData(local, 0.0).b * 0.78;
-    float unit = smoothstep(componentStart, componentStart + 0.22, logoClock);
-    if (unit <= 0.0) return;
-    float pieceVisible = smoothstep(0.0, 0.035, unit);
-    float partMotion = 1.0 - smoothstep(0.5, 0.96, unit);
-
     float flowA = fbm(local * 1.55 + vec2(flowTime * 0.23, -flowTime * 0.15));
     float flowB = fbm(local * 1.55 + vec2(5.1 - flowTime * 0.12, 2.7 + flowTime * 0.18));
     vec2 warp = vec2(flowA, flowB) - 0.5;
@@ -176,11 +182,17 @@ const ORIGIN_REVEAL_FRAGMENT = `
       sin(local.y * 4.1 + flowTime * 1.02 + flowB * 4.0),
       cos(local.x * 3.6 - flowTime * 0.88 + flowA * 4.0)
     );
-    float turbulence = (0.008 + (1.0 - unit) * 0.1) * (1.0 - 0.5 * unit) * partMotion * motion;
-    vec2 fluidLocal = local + (warp * 0.88 + ripple * 0.46) * turbulence;
+    // Use one continuous warp across strokes and the gaps between them.
+    // Stroke timing only affects visibility after sampling the warped shape.
+    float shapeMotion = 1.0 - smoothstep(0.15, 0.88, logoClock);
+    vec2 fluidLocal = local + (warp * 0.55 + ripple * 0.20) * (0.07 * shapeMotion * motion);
 
     vec3 markData = logoData(fluidLocal, logoLod);
     if (markData.r <= 0.0) return;
+    // The warped sample owns both the shape and its reveal time.
+    float unit = strokeProgress(fluidLocal, logoClock);
+    if (unit <= 0.0) return;
+    float pieceVisible = smoothstep(0.0, 0.035, unit);
 
     float cells = fbm(local * 2.1 + vec2(flowTime * 0.21, -flowTime * 0.13) + warp * 0.45);
     float threshold = mix(1.08, -0.08, unit);
@@ -211,7 +223,9 @@ const ORIGIN_REVEAL_FRAGMENT = `
     // Moving internal waves bend light even across the flatter faces of the glass.
     vec2 innerWave = ripple * (0.14 + 0.16 * (1.0 - unit)) * motion * heightC;
     vec2 refraction = (normal.xy + innerWave) * 0.16;
-    vec2 dispersion = normal.xy * 0.022;
+    float grazing = 1.0 - clamp(normal.z, 0.0, 1.0);
+    float edge = smoothstep(0.14, 0.68, grazing);
+    vec2 dispersion = normal.xy * (0.012 + 0.063 * edge);
     vec3 refrR = lightSources(p + refraction + dispersion, flowTime);
     vec3 refrG = lightSources(p + refraction, flowTime);
     vec3 refrB = lightSources(p + refraction - dispersion, flowTime);
@@ -222,14 +236,19 @@ const ORIGIN_REVEAL_FRAGMENT = `
       max(dot(normal, normalize(vec3(-0.42, 0.58, 0.7))), 0.0),
       34.0
     );
-    float rim = pow(1.0 - clamp(normal.z, 0.0, 1.0), 1.65);
+    float rim = pow(grazing, 1.65);
+    // Opposite slopes of the bevel catch different ends of the spectrum.
+    vec2 prismAxis = vec2(0.78, 0.62) + ripple * 0.14;
+    float prism = smoothstep(-0.46, 0.46, dot(normal.xy, prismAxis));
+    vec3 fringe = mix(vec3(0.27, 0.68, 1.0), vec3(1.0, 0.56, 0.33), prism);
+    vec3 rimColor = mix(vec3(0.44, 0.82, 1.0), fringe, edge * 0.72);
     float caustic = pow(
       0.5 + 0.5 * sin(fluidLocal.x * 5.2 + fluidLocal.y * 3.8 + flowTime * 1.4 + flowA * 3.4),
       4.0
     ) * heightC;
     vec3 glassColor = transmitted +
       vec3(0.82, 0.96, 1.0) * specular * 1.62 +
-      vec3(0.44, 0.82, 1.0) * rim * 0.85 +
+      rimColor * rim * 0.85 +
       vec3(0.28, 0.69, 0.96) * caustic * (0.24 + 0.34 * motion);
 
     vec3 logoColor = mix(glassColor, ink, inkMix);
@@ -252,6 +271,13 @@ function revealSmoothstep(edge0, edge1, value) {
   return progress * progress * (3 - 2 * progress);
 }
 
+function heartbeat(time) {
+  const phase = time % 1.02;
+  const first = revealSmoothstep(0.04, 0.13, phase) * (1 - revealSmoothstep(0.13, 0.29, phase));
+  const second = revealSmoothstep(0.29, 0.36, phase) * (1 - revealSmoothstep(0.36, 0.56, phase));
+  return first + 0.48 * second;
+}
+
 function ensureOriginRevealScene(overlay) {
   if (originRevealRenderer) return;
   const canvas = overlay.querySelector('#origin-reveal-canvas');
@@ -268,9 +294,11 @@ function ensureOriginRevealScene(overlay) {
   originRevealMaterial = new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
+      uSequenceTime: { value: 0 },
       uReveal: { value: 0 },
       uFade: { value: 1 },
       uAspect: { value: 1 },
+      uLightIntensity: { value: new THREE.Vector2(1, 1) },
       uLogo: { value: null },
       uLogoStep: { value: new THREE.Vector2() },
     },
@@ -341,12 +369,15 @@ export async function play(parts) {
     if (token !== originRevealToken) return;
     ensureOriginRevealScene(overlay);
     resizeOriginReveal(overlay);
-    const { uTime, uReveal, uFade, uLogo, uLogoStep } = originRevealMaterial.uniforms;
+    const { uTime, uSequenceTime, uReveal, uFade, uLightIntensity, uLogo, uLogoStep } =
+      originRevealMaterial.uniforms;
     uLogo.value = logo;
     uLogoStep.value.set(2 / logo.image.width, 2 / logo.image.height);
     uTime.value = 0;
+    uSequenceTime.value = 0;
     uReveal.value = 0;
     uFade.value = 1;
+    uLightIntensity.value.set(1, 1);
     originRevealRenderer.render(originRevealScene, originRevealCamera);
     // Give the browser a frame to composite the initial shader and texture.
     await afterPaint();
@@ -363,7 +394,7 @@ export async function play(parts) {
     if (!target || target.closest('[hidden]')) return null;
     const animation = target.animate(keyframes, {
       duration,
-      delay,
+      delay: delay + OPENING_EXTENSION_MS,
       easing: 'cubic-bezier(0.22, 0.68, 0.25, 1)',
       fill: 'backwards',
     });
@@ -387,7 +418,7 @@ export async function play(parts) {
   parts.cards.forEach((card, index) => {
     const animation = card.animate(pearlArrival, {
       duration: 360,
-      delay: 6980 + index * 75,
+      delay: 6980 + OPENING_EXTENSION_MS + index * 75,
       easing: 'cubic-bezier(0.22, 0.68, 0.25, 1)',
       fill: 'backwards',
     });
@@ -406,10 +437,17 @@ export async function play(parts) {
     if (token !== originRevealToken) return;
     const elapsed = Math.max(0, now - startedAt);
     const seconds = elapsed / 1000;
+    const sequenceSeconds = (elapsed - OPENING_EXTENSION_MS) / 1000;
+    const heartbeatFade = 1 - revealSmoothstep(1.23, 2.25, sequenceSeconds);
+    originRevealMaterial.uniforms.uLightIntensity.value.set(
+      1 + 0.48 * heartbeatFade * heartbeat(seconds),
+      1 + 0.40 * heartbeatFade * heartbeat(Math.max(0, seconds - 0.06)),
+    );
     originRevealMaterial.uniforms.uTime.value = seconds;
-    originRevealMaterial.uniforms.uReveal.value = clamp((seconds - 0.08) / 4.15, 0, 1);
+    originRevealMaterial.uniforms.uSequenceTime.value = sequenceSeconds;
+    originRevealMaterial.uniforms.uReveal.value = clamp((sequenceSeconds - 0.08) / 4.15, 0, 1);
     originRevealMaterial.uniforms.uFade.value =
-      1 - revealSmoothstep(6.12, 6.72, seconds);
+      1 - revealSmoothstep(6.12, 6.72, sequenceSeconds);
     originRevealRenderer.render(originRevealScene, originRevealCamera);
     if (elapsed < ORIGIN_REVEAL_VISIBLE_UNTIL) {
       originRevealFrame = requestAnimationFrame(paint);

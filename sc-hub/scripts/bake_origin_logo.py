@@ -13,6 +13,22 @@ ASSETS = Path(__file__).resolve().parents[1] / "web" / "assets"
 WIDTH, HEIGHT = 1536, 652
 
 
+def pad_stroke_labels(labels, width, height):
+    # Give antialiased samples beyond a stroke's solid mask the same timing.
+    frontier = [index for index, label in enumerate(labels) if label]
+    for _ in range(8):
+        expanded = []
+        for index in frontier:
+            y, x = divmod(index, width)
+            for ny in range(max(0, y - 1), min(height, y + 2)):
+                for nx in range(max(0, x - 1), min(width, x + 2)):
+                    neighbor = ny * width + nx
+                    if not labels[neighbor]:
+                        labels[neighbor] = labels[index]
+                        expanded.append(neighbor)
+        frontier = expanded
+
+
 def stroke_order(mask):
     width, height = mask.size
     pixels = mask.tobytes()
@@ -43,7 +59,9 @@ def stroke_order(mask):
         group = 0 if x < width * 0.38 else 2 if y > height * 0.78 else 1
         components.append((group, x, y, label))
 
+    pad_stroke_labels(labels, width, height)
     levels = bytearray(len(components) + 1)
+    levels[0] = 255
     for index, (_, _, _, label) in enumerate(sorted(components)):
         levels[label] = round(255 * index / max(1, len(components) - 1))
     return Image.frombytes("L", mask.size, bytes(levels[label] for label in labels))
