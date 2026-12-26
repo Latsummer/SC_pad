@@ -132,16 +132,16 @@ const ORIGIN_REVEAL_FRAGMENT = `
     }
 
     // Frost builds over the same blue silk, never a flat white screen.
-    float pearl = 0.5 + 0.5 * sin(p.x * 3.5 + p.y * 3.2 + time * 0.74 + tide);
+    float pearl = 0.5 + 0.5 * sin(p.x * 3.5 + p.y * 3.2 + time * 1.08 + tide);
     vec3 mist = mix(vec3(0.54, 0.60, 0.67), vec3(0.63, 0.68, 0.73), pearl);
     // Fold cyan into the pearl mist as the mark turns to ink. The same
     // currents drive both layers, with no second directional sweep.
     if (frost > 0.0) {
-      vec2 drift = p + vec2(tide, wave) * 0.11;
-      float cloud = sin(drift.x * 3.9 + drift.y * 1.8 + time * 0.85 + wave * 0.5);
-      float veil = cos(drift.y * 4.5 - drift.x * 1.9 - time * 0.65 + tide * 0.5);
-      float haze = smoothstep(-0.7, 0.95, 0.55 * cloud + 0.45 * veil);
-      mist = mix(mist, vec3(0.46, 0.70, 0.77), haze * 0.45);
+      vec2 drift = p + vec2(tide, wave) * 0.16;
+      float cloud = sin(drift.x * 3.9 + drift.y * 1.8 - time * 1.48 + wave * 0.5);
+      float veil = cos(drift.y * 4.5 - drift.x * 1.9 - time * 1.12 + cloud * 0.65);
+      float haze = smoothstep(-0.85, 0.95, 0.55 * cloud + 0.45 * veil);
+      mist = mix(mist, vec3(0.41, 0.71, 0.79), haze * 0.58);
     }
     vec3 frosted = mix(ocean, mist, 0.72);
     float centerLight = exp(-dot(p, p) * 1.85);
