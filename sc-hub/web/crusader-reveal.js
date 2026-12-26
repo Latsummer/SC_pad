@@ -16,6 +16,17 @@ function mix(from, to, fraction) {
   return from + (to - from) * fraction;
 }
 
+// Repeat the same spectrum along the flight path and around the curled ribbon.
+const spectrum = ['#568bd6', '#62d5ec', '#b4eee7', '#fff3e2', '#ffb28e', '#e78eaa', '#948fce'];
+
+function tintWake(gradient, cycles) {
+  const count = spectrum.length * cycles;
+  for (let i = 0; i <= count; i++) {
+    gradient.addColorStop(i / count, spectrum[i % spectrum.length]);
+  }
+  return gradient;
+}
+
 // Use the same coordinate space as the crest, whose blue ring is centred at
 // (97,89). Each streamline keeps its position across the ribbon as it curls.
 function drawWake(ctx, time, span) {
@@ -23,17 +34,16 @@ function drawWake(ctx, time, span) {
   const settle = ease(3.35, 4.98, time);
   const width = mix(span, 91, curl);
   const sweep = time * 1.56;
-  const tint = ctx.createLinearGradient(-width, 25, width, -25);
-  tint.addColorStop(0, '#3868bb');
-  tint.addColorStop(.23, '#81dee6');
-  tint.addColorStop(.44, '#f5ffff');
-  tint.addColorStop(.61, '#ffbd9d');
-  tint.addColorStop(.83, '#db8191');
-  tint.addColorStop(1, '#5465ba');
+  const travel = time * .34;
+  const origin = width * (2 * (travel % 1) - 3);
+  const stream = tintWake(ctx.createLinearGradient(origin, 0, origin + 4 * width, 0), 2);
+  const turn = ease(2.35, 3.58, time);
+  const orbit = turn && tintWake(ctx.createConicGradient(TAU * travel, 0, 0), 1);
   ctx.lineCap = 'round';
 
-  for (let line = 0; line <= 48; line++) {
-    const band = line / 48;
+  const intervals = 28;
+  for (let line = 0; line <= intervals; line++) {
+    const band = line / intervals;
     const offset = band - .5;
     const start = .08 + band * .61;
     const head = ease(start, start + 1.27, time);
@@ -47,7 +57,7 @@ function drawWake(ctx, time, span) {
     const flatten = mix(.5, 1, settle);
     const gap = Math.asin(7.6 / radius);
     const steps = 116;
-    const lead = line % 12 === 0;
+    const lead = line % (intervals / 4) === 0;
     ctx.beginPath();
     for (let i = 0; i <= steps; i++) {
       const u = head * i / steps;
@@ -63,17 +73,26 @@ function drawWake(ctx, time, span) {
       const py = mix(y, rx * sinTilt + ry * cosTilt, wrap);
       ctx.lineTo(px, py);
     }
-    ctx.globalAlpha = (.52 + .46 * Math.pow(Math.cos(offset * 6 + sweep), 4))
+    const opacity = (.52 + .46 * Math.pow(Math.cos(offset * 6 + sweep), 4))
       * (1 - ease(4.68, WAKE_END, time));
-    ctx.strokeStyle = tint;
-    ctx.lineWidth = lead ? .43 : .21;
-    ctx.stroke();
+    ctx.lineWidth = lead ? .48 : .28;
+    if (turn < 1) {
+      ctx.globalAlpha = opacity * (1 - turn);
+      ctx.strokeStyle = stream;
+      ctx.stroke();
+    }
+    if (turn > 0) {
+      ctx.globalAlpha = opacity * turn;
+      ctx.strokeStyle = orbit;
+      ctx.stroke();
+    }
   }
   ctx.globalAlpha = 1;
 }
 
 function fly(stage, clock) {
   const canvas = stage.querySelector('canvas');
+  const crest = stage.querySelector('.crest');
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   let frame;
@@ -91,7 +110,7 @@ function fly(stage, clock) {
       }
       ctx.resetTransform();
       ctx.clearRect(0, 0, w, h);
-      const scale = Math.min(.84 * w, .61 * h) / 192;
+      const scale = crest.getBoundingClientRect().width * ratio / 192;
       const span = w / (2 * scale) + 2;
       ctx.setTransform(scale, 0, 0, scale, w / 2 + scale, h / 2 - scale * 7);
       if (time < WAKE_END) drawWake(ctx, time, span);
@@ -100,6 +119,21 @@ function fly(stage, clock) {
   }
   paint();
   return () => cancelAnimationFrame(frame);
+}
+
+// Mirror the moving colour band at the wordmark's centreline.
+function wordmark(row) {
+  return `<g class="${row}">
+    <g clip-path="url(#crusader-${row})">
+      <use href="#crusader-art"/>
+      <g mask="url(#crusader-type)">
+        <g clip-path="url(#crusader-half)"><use class="wash" href="#crusader-band"/></g>
+        <g transform="translate(192 0) scale(-1 1)" clip-path="url(#crusader-half)">
+          <use class="wash" href="#crusader-band"/>
+        </g>
+      </g>
+    </g>
+  </g>`;
 }
 
 export function play(parts) {
@@ -116,13 +150,33 @@ export function play(parts) {
           <path clip-rule="evenodd" d="M62 55H131V123H62Z M88 55H105V105H88Z"/>
         </clipPath>
         <clipPath id="crusader-blade"><path d="M70 8H124V54H104V104H89V54H70Z"/></clipPath>
-        <clipPath id="crusader-name"><rect y="124" width="192" height="46"/></clipPath>
+        <mask id="crusader-steel" mask-type="alpha" maskUnits="userSpaceOnUse" x="70" y="8" width="54" height="96">
+          <use href="#crusader-art" clip-path="url(#crusader-blade)"/>
+        </mask>
+        <linearGradient id="crusader-current" x2="0" y2="1">
+          <stop stop-color="#568bd6" stop-opacity="0"/>
+          <stop offset=".48" stop-color="#449acb"/>
+          <stop offset=".76" stop-color="#77d6dc"/>
+          <stop offset="1" stop-color="#f4b492"/>
+        </linearGradient>
+        <linearGradient id="crusader-ink" href="#crusader-current" x2="1" y2="0"/>
+        <mask id="crusader-type" mask-type="alpha" maskUnits="userSpaceOnUse" x="0" y="124" width="192" height="68">
+          <use href="#crusader-art"/>
+        </mask>
+        <rect id="crusader-band" x="60" y="124" width="36" height="68" fill="url(#crusader-ink)"/>
+        <clipPath id="crusader-half"><rect x="96" y="124" width="96" height="68"/></clipPath>
+        <clipPath id="crusader-letters"><rect y="124" width="192" height="46"/></clipPath>
         <clipPath id="crusader-signature"><rect y="170" width="192" height="22"/></clipPath>
       </defs>
       <use class="ring" href="#crusader-art" clip-path="url(#crusader-ring)"/>
-      <g class="blade"><use href="#crusader-art" clip-path="url(#crusader-blade)"/></g>
-      <g class="letters"><use href="#crusader-art" clip-path="url(#crusader-name)"/></g>
-      <g class="signature"><use href="#crusader-art" clip-path="url(#crusader-signature)"/></g>
+      <g class="blade">
+        <use href="#crusader-art" clip-path="url(#crusader-blade)"/>
+        <g mask="url(#crusader-steel)">
+          <rect class="current" x="70" y="-46" width="54" height="48" fill="url(#crusader-current)"/>
+        </g>
+      </g>
+      ${wordmark('letters')}
+      ${wordmark('signature')}
     </svg>
     <canvas></canvas>`;
   document.body.append(stage);
@@ -142,9 +196,18 @@ export function play(parts) {
   animate('.daybreak', fade, 3830, 1660);
   animate('.ring', fade, 4580, 530);
   animate('.blade', { clipPath: ['inset(0 0 94%)', 'inset(0 0 44%)'] }, 4830, 820);
-  const expand = { clipPath: ['inset(0 50%)', 'inset(0)'] };
-  animate('.letters', expand, 5510, 940);
-  animate('.signature', expand, 6220, 650);
+  // Track the reveal edge in the SVG's 192-unit viewBox, then clear the tip.
+  animate('.current', { transform: ['translateY(11.52px)', 'translateY(107.52px)'] }, 4830, 820);
+  animate('.current', { opacity: [1, 0] }, 5500, 350);
+  function expand(row, delay, duration) {
+    const group = stage.querySelector(row);
+    animate(group, { clipPath: ['inset(0 50%)', 'inset(0)'] }, delay, duration);
+    group.querySelectorAll('.wash').forEach(band => {
+      animate(band, { transform: ['translateX(0)', 'translateX(96px)'] }, delay, duration);
+    });
+  }
+  expand('.letters', 5510, 940);
+  expand('.signature', 6220, 650);
   [parts.topbar, parts.shield, parts.flight, parts.alerts, parts.power, parts.quantum, ...parts.cards]
     .forEach((node, i) => animate(node, fade, INTRO_MS + i * 26, 370));
   const release = fly(stage, clock);
