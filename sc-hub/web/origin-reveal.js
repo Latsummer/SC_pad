@@ -147,14 +147,21 @@ const ORIGIN_REVEAL_FRAGMENT = `
     float grain = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584))));
     color += (grain - 0.5) / 255.0;
 
+    gl_FragColor = vec4(color, uFade);
+    float logoClock = clamp((time - 0.95) / 2.75, 0.0, 1.0);
+    if (logoClock <= 0.0) return;
+
     // The mark begins as refractive liquid glass in the dark.
     float halfWidth = min(uAspect * 0.3, 0.72);
     float halfHeight = halfWidth / 2.358974;
-    float logoClock = clamp((time - 0.95) / 2.75, 0.0, 1.0);
     float growthScale = mix(0.9, 1.0, smoothstep(0.0, 0.45, logoClock));
     vec2 local = p / (vec2(halfWidth, halfHeight) * growthScale);
+    // The texture spans [-1, 1]; the liquid warp can move it by less than 0.08.
+    if (max(abs(local.x), abs(local.y)) > 1.08) return;
+
     float componentStart = logoData(local).b * 0.78;
     float unit = smoothstep(componentStart, componentStart + 0.22, logoClock);
+    if (unit <= 0.0) return;
     float pieceVisible = smoothstep(0.0, 0.035, unit);
     float partMotion = 1.0 - smoothstep(0.5, 0.96, unit);
 
@@ -168,17 +175,26 @@ const ORIGIN_REVEAL_FRAGMENT = `
     float turbulence = (0.008 + (1.0 - unit) * 0.085) * (1.0 - 0.5 * unit) * partMotion * motion;
     vec2 fluidLocal = local + (warp * 0.88 + ripple * 0.36) * turbulence;
 
-    float cells = fbm(local * 2.1 + vec2(flowTime * 0.21, -flowTime * 0.13) + warp * 0.45);
     vec3 markData = logoData(fluidLocal);
+    if (markData.r <= 0.0) return;
+
+    float cells = fbm(local * 2.1 + vec2(flowTime * 0.21, -flowTime * 0.13) + warp * 0.45);
     float threshold = mix(1.08, -0.08, unit);
     float density = markData.r * (0.58 + cells * 0.55);
     float fragments = smoothstep(threshold, threshold + 0.12, density) * pieceVisible;
     float solidMorph = smoothstep(0.46, 0.92, unit);
     float coverage = mix(fragments, smoothstep(0.015, 0.985, markData.r) * pieceVisible, solidMorph);
+    if (coverage <= 0.0) return;
+
+    vec3 ink = vec3(0.0015, 0.0035, 0.008);
+    if (inkMix >= 1.0) {
+      gl_FragColor.rgb = mix(color, ink, coverage);
+      return;
+    }
 
     // Height-map normals give the flat SVG real liquid thickness and refraction.
     float texel = 2.0 / 1024.0;
-    float heightC = logoData(fluidLocal).g;
+    float heightC = markData.g;
     float heightL = logoData(fluidLocal - vec2(texel, 0.0)).g;
     float heightR = logoData(fluidLocal + vec2(texel, 0.0)).g;
     float heightD = logoData(fluidLocal - vec2(0.0, texel)).g;
@@ -209,11 +225,8 @@ const ORIGIN_REVEAL_FRAGMENT = `
       vec3(0.44, 0.82, 1.0) * rim * 0.92 +
       vec3(0.3, 0.68, 0.9) * caustic * (0.22 + 0.22 * motion);
 
-    vec3 ink = vec3(0.0015, 0.0035, 0.008);
     vec3 logoColor = mix(glassColor, ink, inkMix);
-    color = mix(color, logoColor, coverage);
-
-    gl_FragColor = vec4(color, uFade);
+    gl_FragColor.rgb = mix(color, logoColor, coverage);
   }
 `;
 
@@ -385,6 +398,12 @@ function resizeOriginReveal(overlay) {
   originRevealMaterial.uniforms.uAspect.value = width / height;
 }
 
+function afterPaint() {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(resolve));
+  });
+}
+
 export function cancel() {
   originRevealToken += 1;
   if (originRevealFrame !== null) {
@@ -394,25 +413,39 @@ export function cancel() {
   originRevealAnimations.forEach((animation) => animation.cancel());
   originRevealAnimations = [];
   document.documentElement.classList.remove('is-origin-revealing');
+  overlay.classList.remove('is-preparing');
   overlay.hidden = true;
 }
 
 export async function play(parts) {
   cancel();
   const token = originRevealToken;
+  const root = document.documentElement;
+  root.classList.add('is-origin-revealing');
+  overlay.classList.add('is-preparing');
+  overlay.hidden = false;
   try {
+    // Let the dashboard's initial shield draw settle before submitting the reveal.
+    await afterPaint();
+    if (token !== originRevealToken) return;
     ensureOriginRevealScene(overlay);
     await ensureOriginRevealLogo();
+    if (token !== originRevealToken) return;
+    resizeOriginReveal(overlay);
+    const { uTime, uReveal, uFade } = originRevealMaterial.uniforms;
+    uTime.value = 0;
+    uReveal.value = 0;
+    uFade.value = 1;
+    originRevealRenderer.render(originRevealScene, originRevealCamera);
+    // Give the browser a frame to composite the initial shader and texture.
+    await afterPaint();
   } catch (error) {
     console.warn('Unable to initialize Origin reveal', error);
-    if (token === originRevealToken) overlay.hidden = true;
+    if (token === originRevealToken) cancel();
     return;
   }
   if (token !== originRevealToken) return;
-  const root = document.documentElement;
-  root.classList.add('is-origin-revealing');
-  overlay.hidden = false;
-  resizeOriginReveal(overlay);
+  overlay.classList.remove('is-preparing');
   const startedAt = performance.now();
   originRevealAnimations = [];
   const animateOrigin = (target, delay, duration, keyframes) => {
@@ -460,7 +493,7 @@ export async function play(parts) {
     });
   const paint = (now) => {
     if (token !== originRevealToken) return;
-    const elapsed = now - startedAt;
+    const elapsed = Math.max(0, now - startedAt);
     const seconds = elapsed / 1000;
     originRevealMaterial.uniforms.uTime.value = seconds;
     originRevealMaterial.uniforms.uReveal.value = clamp((seconds - 0.08) / 4.15, 0, 1);
