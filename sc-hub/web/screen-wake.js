@@ -9,6 +9,7 @@ let wakeRequest = null;
 let fallbackVideo = null;
 let fallbackRequest = null;
 let fallbackUnavailable = false;
+let hasUserInteracted = false;
 
 function setState(state) {
   document.documentElement.dataset.screenWake = state;
@@ -18,6 +19,12 @@ function supportsWakeLock() {
   return Boolean(
     navigator.wakeLock && typeof navigator.wakeLock.request === 'function',
   );
+}
+
+function requiresAudibleFallback() {
+  const userAgent = navigator.userAgent || '';
+  return /iPad|iPhone|iPod/.test(userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 }
 
 function releaseWakeLock() {
@@ -68,27 +75,30 @@ async function acquireWakeLock() {
 function getFallbackVideo() {
   if (fallbackVideo) return fallbackVideo;
   const video = document.createElement('video');
-  video.muted = true;
-  video.defaultMuted = true;
+  // WebKit keeps the display awake for active media with an audio track.
+  // Chromium accepts a muted video when it covers enough of the viewport.
+  const audible = requiresAudibleFallback();
+  video.muted = !audible;
+  video.defaultMuted = !audible;
   video.loop = true;
   video.playsInline = true;
   video.preload = 'auto';
   video.tabIndex = -1;
   for (const attribute of [
-    'muted',
     'playsinline',
     'webkit-playsinline',
     'disablepictureinpicture',
   ]) {
     video.setAttribute(attribute, '');
   }
+  if (!audible) video.setAttribute('muted', '');
   video.setAttribute('aria-hidden', 'true');
   Object.assign(video.style, {
     position: 'fixed',
-    left: '0',
-    top: '0',
-    width: '1px',
-    height: '1px',
+    inset: '0',
+    width: '100%',
+    height: '100%',
+    objectFit: 'cover',
     opacity: '0.01',
     pointerEvents: 'none',
     zIndex: '-1',
@@ -115,6 +125,10 @@ async function startFallback() {
   if (fallbackUnavailable || document.visibilityState !== 'visible' || sentinel) {
     return false;
   }
+  if (requiresAudibleFallback() && !hasUserInteracted) {
+    setState('awaiting-interaction');
+    return false;
+  }
   const video = getFallbackVideo();
   if (!video.paused && video.readyState >= 2) {
     setState('fallback');
@@ -132,14 +146,18 @@ async function startFallback() {
     }
   })();
   const playing = await fallbackRequest;
-  if (!sentinel) setState(playing ? 'fallback' : 'inactive');
+  if (!sentinel) {
+    setState(playing ? 'fallback' : fallbackUnavailable ? 'inactive' : 'awaiting-interaction');
+  }
   return playing;
 }
 
-async function ensureAwake() {
-  if (document.visibilityState !== 'visible') return;
-  if (await acquireWakeLock()) return;
-  await startFallback();
+function ensureAwake() {
+  if (document.visibilityState !== 'visible') return Promise.resolve(false);
+  if (supportsWakeLock()) {
+    return acquireWakeLock().then((active) => (active ? true : startFallback()));
+  }
+  return startFallback();
 }
 
 function suspend() {
@@ -157,9 +175,9 @@ function handleVisibilityChange() {
 }
 
 function handleInteraction() {
-  if (document.visibilityState === 'visible' && !sentinel) {
-    void ensureAwake();
-  }
+  if (document.visibilityState !== 'visible') return;
+  hasUserInteracted = true;
+  if (!sentinel) void ensureAwake();
 }
 
 function handlePageShow() {
