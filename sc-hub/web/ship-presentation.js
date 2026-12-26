@@ -1,3 +1,4 @@
+import * as crusaderReveal from './crusader-reveal.js';
 import * as miraiReveal from './mirai-reveal.js';
 import * as miscReveal from './misc-reveal.js';
 import * as argoReveal from './argo-reveal.js';
@@ -13,6 +14,13 @@ const themes = {
     demoClass: 'RSI_Zeus_ES',
     tape: { major: '#acc8eb', minor: '#526e92', track: '#2b435f', fill: '#83bbff', pointer: '#ffb76b' },
     shield: [0.37, 0.65, 1], shieldBrightness: 1.24, hullSegments: 20, reveal: rsiReveal,
+  },
+  crusader: {
+    name: 'Crusader', manufacturer: 'CRUSADER INDUSTRIES',
+    demoShip: '无畏 Intrepid', demoClass: 'CRUS_Intrepid',
+    tape: { major: '#d7ecff', minor: '#6789ac', track: '#1c3550', fill: '#62baff', pointer: '#ffcd65' },
+    shield: [.23, .67, 1], shieldThickness: .76, shieldBrightness: 1.32,
+    shieldCaption: '#94d4ff', shieldText: '#f2f8ff', hullSegments: 16, reveal: crusaderReveal,
   },
   mirai: {
     name: 'MIRAI', manufacturer: 'MIRAI',
@@ -122,6 +130,8 @@ function matchedTheme(vehicle) {
   if (demo || (usePreview && Object.hasOwn(themes, previewTheme))) return shipTheme.initial;
   const manufacturer = vehicle?.manufacturer?.trim();
   const className = vehicle?.class_name;
+  if (/^(?:crus(?:ader)?(?:$|[ _-]|industries)|十字军|十字軍)/i.test(manufacturer) ||
+      /^(?:crus|crusader)_/i.test(className)) return 'crusader';
   // Some Mirai models retain legacy MISC class names.
   const mirai = /^(?:mirai|mrai|未来)/i.test(manufacturer) ||
     /^(?:mirai_|mrai_|misc_(?:razor|fury|guardian))/i.test(className);

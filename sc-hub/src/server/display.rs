@@ -13,8 +13,8 @@ use super::{
 };
 use crate::hub::UiHub;
 
-pub(super) const DISPLAY_THEMES: [&str; 8] = [
-    "rsi-mk2", "aegis", "gatac", "origin", "drake", "argo", "misc", "mirai",
+pub(super) const DISPLAY_THEMES: [&str; 9] = [
+    "rsi-mk2", "aegis", "gatac", "origin", "drake", "argo", "misc", "mirai", "crusader",
 ];
 
 fn random_fallback_theme() -> &'static str {
@@ -31,6 +31,7 @@ fn random_fallback_theme() -> &'static str {
 // The boolean reports whether the theme came from the random unknown-ship fallback.
 pub(super) fn initial_theme(query: &str, state: &Value) -> (&'static str, bool) {
     match query_value(query, "theme").as_deref() {
+        Some("crusader") => return ("crusader", false),
         Some("mirai") => return ("mirai", false),
         Some("misc") => return ("misc", false),
         Some("argo") => return ("argo", false),
@@ -72,7 +73,14 @@ pub(super) fn initial_theme(query: &str, state: &Value) -> (&'static str, bool) 
         ]
         .iter()
         .any(|name| class.starts_with(name));
-    if mirai {
+    if maker.starts_with("十字军")
+        || maker.starts_with("十字軍")
+        || matches_maker("crusader", "industries")
+        || matches_maker("crus", "industries")
+        || matches!(prefix, Some("crus" | "crusader"))
+    {
+        ("crusader", false)
+    } else if mirai {
         ("mirai", false)
     } else if maker.starts_with("武藏")
         || maker.starts_with("musashi")
@@ -129,6 +137,7 @@ pub(super) async fn serve_index(
     let mut html = String::from(RSI_INDEX_HTML);
     if theme != "rsi-mk2" {
         let (brand, ship) = match theme {
+            "crusader" => ("Crusader", "无畏 Intrepid"),
             "mirai" => ("MIRAI", "守护者 MX"),
             "misc" => ("MISC", "勘探者 Prospector"),
             "argo" => ("Argo", "鼹鼠 MOLE"),
