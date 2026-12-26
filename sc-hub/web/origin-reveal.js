@@ -66,15 +66,6 @@ const ORIGIN_REVEAL_FRAGMENT = `
     return data.rgb * inside;
   }
 
-  float strokeProgress(vec2 local, float clock) {
-    ivec2 size = textureSize(uLogo, 0);
-    vec2 uv = clamp(local * 0.5 + 0.5, 0.0, 1.0);
-    ivec2 pixel = min(ivec2(uv * vec2(size)), size - 1);
-    // Stroke order is categorical, so neighboring texels must not blend.
-    float start = texelFetch(uLogo, pixel, 0).b * 0.78;
-    return smoothstep(start, start + 0.22, clock);
-  }
-
   vec3 lightSources(vec2 p, float time) {
     // Offset elliptical paths keep the two pools of light distinct as they cross.
     float angle = time * 0.92 - 0.88;
@@ -189,18 +180,13 @@ const ORIGIN_REVEAL_FRAGMENT = `
 
     vec3 markData = logoData(fluidLocal, logoLod);
     if (markData.r <= 0.0) return;
-    // The warped sample owns both the shape and its reveal time.
-    float unit = strokeProgress(fluidLocal, logoClock);
-    if (unit <= 0.0) return;
-    float pieceVisible = smoothstep(0.0, 0.035, unit);
-
-    float cells = fbm(local * 2.1 + vec2(flowTime * 0.21, -flowTime * 0.13) + warp * 0.45);
-    float threshold = mix(1.08, -0.08, unit);
-    float density = markData.r * (0.58 + cells * 0.55);
-    float fragments = smoothstep(threshold, threshold + 0.12, density) * pieceVisible;
-    float solidMorph = smoothstep(0.46, 0.92, unit);
-    float coverage = mix(fragments, markData.r * pieceVisible, solidMorph);
-    if (coverage <= 0.0) return;
+    // The center runs ahead of the contact line, rounding the advancing tip.
+    // Sample timing at base resolution so mipmaps cannot mix adjacent letters.
+    float arrival = logoData(fluidLocal, 0.0).b;
+    float heightC = markData.g;
+    float age = logoClock - arrival + 0.009 * ripple.x - 0.017 * (1.0 - heightC);
+    if (age <= 0.0) return;
+    float coverage = markData.r * smoothstep(0.0, 0.009, age);
 
     vec3 ink = vec3(0.0015, 0.0035, 0.008);
     if (inkMix >= 1.0) {
@@ -210,46 +196,44 @@ const ORIGIN_REVEAL_FRAGMENT = `
 
     // Match the normal taps to the filtered height map.
     vec2 bevelStep = uLogoStep * exp2(0.65 * logoLod);
-    float heightC = markData.g;
-    float heightL = logoData(fluidLocal - vec2(bevelStep.x, 0.0), logoLod).g;
-    float heightR = logoData(fluidLocal + vec2(bevelStep.x, 0.0), logoLod).g;
-    float heightD = logoData(fluidLocal - vec2(0.0, bevelStep.y), logoLod).g;
-    float heightU = logoData(fluidLocal + vec2(0.0, bevelStep.y), logoLod).g;
-    vec3 normal = normalize(vec3(
-      (heightL - heightR) * 13.5,
-      (heightD - heightU) * 13.5,
-      0.48
-    ));
-    // Moving internal waves bend light even across the flatter faces of the glass.
-    vec2 innerWave = ripple * (0.14 + 0.16 * (1.0 - unit)) * motion * heightC;
-    vec2 refraction = (normal.xy + innerWave) * 0.16;
-    float grazing = 1.0 - clamp(normal.z, 0.0, 1.0);
-    float edge = smoothstep(0.14, 0.68, grazing);
-    vec2 dispersion = normal.xy * (0.012 + 0.063 * edge);
+    vec2 left = logoData(fluidLocal - vec2(bevelStep.x, 0.0), logoLod).gb;
+    vec2 right = logoData(fluidLocal + vec2(bevelStep.x, 0.0), logoLod).gb;
+    vec2 down = logoData(fluidLocal - vec2(0.0, bevelStep.y), logoLod).gb;
+    vec2 up = logoData(fluidLocal + vec2(0.0, bevelStep.y), logoLod).gb;
+    // Bend the surface toward the direction of travel only at the moving tip.
+    vec2 slope = vec2(left.x - right.x, down.x - up.x);
+    vec2 travel = vec2(right.y - left.y, up.y - down.y);
+    float front = 1.0 - smoothstep(0.004, 0.035, age);
+    vec2 tip = travel * inversesqrt(dot(travel, travel) + 0.000016);
+    vec3 normal = normalize(vec3(slope * 7.5 + tip * front * 2.6, 1.0));
+    float grazing = 1.0 - normal.z;
+    float edge = smoothstep(0.22, 0.65, grazing);
+    float wake = exp(-age * 14.0) * sin(age * 85.0);
+    vec2 innerWave = ripple * (0.12 + 0.48 * wake) * motion * heightC;
+    vec2 refraction = (normal.xy + innerWave) * (0.09 + 0.13 * edge + 0.09 * front);
+    vec2 dispersion = normal.xy * (0.003 + 0.031 * edge);
     vec3 refrR = lightSources(p + refraction + dispersion, flowTime);
     vec3 refrG = lightSources(p + refraction, flowTime);
     vec3 refrB = lightSources(p + refraction - dispersion, flowTime);
     vec3 refractedLight = vec3(refrR.r, refrG.g, refrB.b);
-    vec3 transmitted = refractedLight * (0.92 + 0.38 * motion) +
-      mix(vec3(0.02, 0.06, 0.10), ocean * 0.68, lightFill) * (0.42 + 0.34 * heightC);
-    float specular = pow(
-      max(dot(normal, normalize(vec3(-0.42, 0.58, 0.7))), 0.0),
-      34.0
-    );
-    float rim = pow(grazing, 1.65);
-    // Opposite slopes of the bevel catch different ends of the spectrum.
-    vec2 prismAxis = vec2(0.78, 0.62) + ripple * 0.14;
-    float prism = smoothstep(-0.46, 0.46, dot(normal.xy, prismAxis));
-    vec3 fringe = mix(vec3(0.27, 0.68, 1.0), vec3(1.0, 0.56, 0.33), prism);
-    vec3 rimColor = mix(vec3(0.44, 0.82, 1.0), fringe, edge * 0.72);
-    float caustic = pow(
-      0.5 + 0.5 * sin(fluidLocal.x * 5.2 + fluidLocal.y * 3.8 + flowTime * 1.4 + flowA * 3.4),
-      4.0
-    ) * heightC;
-    vec3 glassColor = transmitted +
-      vec3(0.82, 0.96, 1.0) * specular * 1.62 +
-      rimColor * rim * 0.85 +
-      vec3(0.28, 0.69, 0.96) * caustic * (0.24 + 0.34 * motion);
+    // Transmit the backdrop through the glass and bend its moving light pools.
+    float lightWeight = mix((0.44 - 0.35 * frost) * (1.0 - lightSpread) +
+      0.26 * (1.0 - frost) + 0.055, 0.10, frostSpread);
+    vec3 transmitted = color + (refractedLight - sources) * lightWeight;
+
+    // Narrow, moving reflections leave the flat center clear.
+    vec2 axis = normalize(vec2(-0.52, 0.85) + ripple * 0.32);
+    float facing = dot(normal.xy, axis);
+    float glint = pow(max(dot(normal, vec3(axis * 0.8, 0.6)), 0.0), 48.0);
+    float rim = edge * edge * (0.14 + 0.62 * abs(facing));
+    // A soft reflected light band follows the fill, then slides across the face.
+    float band = sin(age * 19.0 + ripple.x * 1.6 + fluidLocal.x * 5.0);
+    float sheen = exp(-band * band * 15.0) * heightC * (0.10 + 0.23 * exp(-age * 9.0));
+    vec3 fringe = mix(vec3(0.56, 0.86, 1.0), vec3(1.0, 0.81, 0.69),
+      smoothstep(-0.4, 0.4, facing));
+    float lip = front * front * (0.32 + 0.48 * heightC);
+    vec3 glassColor = transmitted + fringe * rim +
+      vec3(0.88, 0.97, 1.0) * (glint + lip + sheen);
 
     vec3 logoColor = mix(glassColor, ink, inkMix);
     gl_FragColor.rgb = mix(color, logoColor, coverage);
@@ -315,7 +299,7 @@ function ensureOriginRevealScene(overlay) {
 
 function loadOriginRevealLogo() {
   if (!originRevealLogo) {
-    // Lossless RGB packs the mask, bevel height, and stroke order.
+    // Lossless RGB packs the mask, bevel height, and liquid arrival time.
     originRevealLogo = new THREE.TextureLoader().loadAsync('./assets/origin-reveal-logo.webp')
       .catch((error) => {
         originRevealLogo = null;
