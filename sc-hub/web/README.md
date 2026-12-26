@@ -52,7 +52,7 @@ python3 -m http.server 8080 -d sc-hub/web
 
 平板上点击右上角全屏按钮可调用 Fullscreen API 隐藏浏览器地址栏、标签页和系统状态栏；再次点击退出。iPad Safari 若不支持文档全屏，可通过“添加到主屏幕”以独立窗口打开。
 
-展示页会尝试通过 Screen Wake Lock API 保持屏幕常亮，并在页面切回前台时自动重新申请。局域网 `http://` 页面通常不具备安全上下文，浏览器会隐藏 Wake Lock，此时页面会在首次触摸或按键后播放隐藏的静音循环视频作为兜底。浏览器若限制自动播放，需要先在页面内点一下。
+展示页会尝试通过 Screen Wake Lock API 保持屏幕常亮，并在页面切回前台时自动重新申请。局域网 `http://` 页面通常不具备安全上下文，浏览器会隐藏 Wake Lock，此时页面自动改用覆盖整个视口的低透明度循环视频兜底。Android Chrome 可直接静音播放；iPad 和 iPhone 的浏览器需要在页面内触摸或按键一次，才会启动带静音音轨的视频保活。仍受系统低电量模式或浏览器媒体策略限制时，请关闭系统自动锁定，或改用 HTTPS 以申请原生 Wake Lock。
 
 SDR 广色域使用浏览器广色域（`display-p3`）和 Canvas/WebGL 色彩与高光层次增强，仍属于 SDR，不依赖 WebGPU，适合局域网 HTTP 下的平板访问。关闭后使用标准 sRGB；不支持 `display-p3` 的浏览器会自动退回 sRGB 色彩。
 
