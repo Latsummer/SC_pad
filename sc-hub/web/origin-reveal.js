@@ -329,7 +329,7 @@ function ensureOriginRevealScene(overlay) {
   originRevealScene.add(plane);
 }
 
-function loadOriginRevealLogo() {
+export function preload() {
   if (!originRevealLogo) {
     // Lossless RGB packs the mask, bevel height, and liquid arrival time.
     originRevealLogo = new THREE.TextureLoader().loadAsync('./assets/origin-reveal-logo.webp')
@@ -372,6 +372,49 @@ export function cancel() {
   overlay.hidden = true;
 }
 
+let ready = false;
+
+function drawOpening() {
+  resizeOriginReveal(overlay);
+  const { uTime, uSequenceTime, uReveal, uFade, uLightIntensity } =
+    originRevealMaterial.uniforms;
+  uTime.value = 0;
+  uSequenceTime.value = 0;
+  uReveal.value = 0;
+  uFade.value = 1;
+  uLightIntensity.value.set(1, 1);
+  originRevealRenderer.render(originRevealScene, originRevealCamera);
+}
+
+export function prepare(logo) {
+  if (ready) return;
+  ensureOriginRevealScene(overlay);
+  const { uLogo, uLogoStep } = originRevealMaterial.uniforms;
+  uLogo.value = logo;
+  uLogoStep.value.set(2 / logo.image.width, 2 / logo.image.height);
+  drawOpening();
+  // A hidden canvas may leave GPU work queued until its first composite.
+  // Fence the warm-up draw without waiting for a readback on the main thread.
+  const gl = originRevealRenderer.getContext();
+  const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  if (fence) gl.deleteSync(fence);
+  ready = true;
+}
+
+export function dispose() {
+  if (!overlay.hidden) return;
+  originRevealMaterial?.uniforms.uLogo.value?.dispose();
+  originRevealMaterial?.dispose();
+  originRevealScene?.children[0]?.geometry.dispose();
+  originRevealRenderer?.setSize(1, 1, false);
+  originRevealRenderer?.dispose();
+  originRevealRenderer = originRevealMaterial = originRevealScene = originRevealCamera = null;
+  originRevealLogo = null;
+  originRevealCanvasKey = '';
+  ready = false;
+}
+
 export async function play(parts) {
   cancel();
   const token = originRevealToken;
@@ -380,23 +423,15 @@ export async function play(parts) {
   overlay.classList.add('is-preparing');
   overlay.hidden = false;
   try {
-    // Load the texture while the dashboard's initial shield draw settles.
-    const [logo] = await Promise.all([loadOriginRevealLogo(), afterPaint()]);
-    if (token !== originRevealToken) return;
-    ensureOriginRevealScene(overlay);
-    resizeOriginReveal(overlay);
-    const { uTime, uSequenceTime, uReveal, uFade, uLightIntensity, uLogo, uLogoStep } =
-      originRevealMaterial.uniforms;
-    uLogo.value = logo;
-    uLogoStep.value.set(2 / logo.image.width, 2 / logo.image.height);
-    uTime.value = 0;
-    uSequenceTime.value = 0;
-    uReveal.value = 0;
-    uFade.value = 1;
-    uLightIntensity.value.set(1, 1);
-    originRevealRenderer.render(originRevealScene, originRevealCamera);
-    // Give the browser a frame to composite the initial shader and texture.
-    await afterPaint();
+    if (!ready) {
+      const [logo] = await Promise.all([preload(), afterPaint()]);
+      if (token !== originRevealToken) return;
+      prepare(logo);
+      await afterPaint();
+    } else {
+      // WebGL may discard the drawing buffer between frames.
+      drawOpening();
+    }
   } catch (error) {
     console.warn('Unable to initialize Origin reveal', error);
     if (token === originRevealToken) cancel();

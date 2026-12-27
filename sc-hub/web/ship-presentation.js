@@ -88,11 +88,15 @@ function dashboardParts() {
 
 export function play() {
   if (document.documentElement.dataset.view !== 'ship' ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      reducedMotion.matches) return;
+  // Leave the film and its dashboard handoff free of unrelated GPU work.
+  deferWarmupUntil = performance.now() + 10000;
   void current().reveal.play(dashboardParts());
 }
 
 export function leave() {
+  deferWarmupUntil = 0;
+  scheduleWarmup();
   toggleThemePicker(false);
   current().reveal.cancel();
 }
@@ -120,6 +124,16 @@ function randomFallbackTheme() {
 
 function matchedTheme(vehicle) {
   if (demo || (usePreview && Object.hasOwn(themes, previewTheme))) return shipTheme.initial;
+  const known = manufacturerTheme(vehicle);
+  if (known) return known;
+  if (!fallbackTheme) fallbackTheme = randomFallbackTheme();
+  fallbackThemeUsed = true;
+  return fallbackTheme;
+}
+
+// Seat names use the same class prefixes. A hint must never choose a random
+// fallback, persist a preference or change what is currently displayed.
+function manufacturerTheme(vehicle) {
   const manufacturer = vehicle?.manufacturer?.trim();
   const className = vehicle?.class_name;
   // Some Mirai models retain legacy MISC class names.
@@ -140,9 +154,81 @@ function matchedTheme(vehicle) {
       /^orig(?:in)?_/i.test(className)) return 'origin';
   if (/^(?:rsi(?:$| )|roberts(?:$|[ _-]|spaceindustries)|罗伯茨)/i.test(manufacturer) ||
       /^rsi_/i.test(className)) return 'rsi-mk2';
-  if (!fallbackTheme) fallbackTheme = randomFallbackTheme();
-  fallbackThemeUsed = true;
-  return fallbackTheme;
+  return null;
+}
+
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const warmable = themeIds.filter(id => themes[id].reveal.prepare);
+let pending;
+let deferWarmupUntil = 0;
+let scheduled = false;
+let wakeTimer;
+let priority;
+let releaseTimer;
+
+function scheduleWarmup() {
+  if (scheduled || !pending.size || document.hidden || reducedMotion.matches) return;
+  clearTimeout(wakeTimer);
+  const remaining = deferWarmupUntil - performance.now();
+  if (remaining > 0) {
+    wakeTimer = setTimeout(scheduleWarmup, remaining);
+    return;
+  }
+  scheduled = true;
+  if (window.requestIdleCallback) window.requestIdleCallback(warmNext, { timeout: 1000 });
+  else setTimeout(warmNext, 80);
+}
+
+// Decode and draw in separate idle slots. A slow download must not hold up
+// other manufacturers, and completing it must not interrupt a running film.
+function warmNext() {
+  scheduled = false;
+  if (!pending.size || document.hidden || reducedMotion.matches) return;
+  if (performance.now() < deferWarmupUntil) {
+    scheduleWarmup();
+    return;
+  }
+  const id = pending.has(priority) ? priority : pending.keys().next().value;
+  const task = pending.get(id);
+  pending.delete(id);
+  Promise.resolve().then(task).catch(error => console.warn('动画预热失败', id, error));
+  wakeTimer = setTimeout(scheduleWarmup, 400);
+}
+
+function resetWarmup() {
+  const queue = new Map();
+  pending = queue;
+  for (const id of warmable) {
+    const reveal = themes[id].reveal;
+    if (!reveal.preload) queue.set(id, reveal.prepare);
+    else queue.set(id, async () => {
+      const resources = await reveal.preload();
+      if (queue !== pending) return;
+      queue.set(id, () => reveal.prepare(resources));
+      scheduleWarmup();
+    });
+  }
+}
+
+function initializeWarmup() {
+  const resume = () => {
+    clearTimeout(releaseTimer);
+    if (document.hidden || reducedMotion.matches) {
+      releaseTimer = setTimeout(() => {
+        for (const id of warmable) themes[id].reveal.dispose?.();
+        resetWarmup();
+      }, 60000);
+    } else scheduleWarmup();
+  };
+  resetWarmup();
+  document.addEventListener('visibilitychange', resume);
+  reducedMotion.addEventListener('change', resume);
+  wakeTimer = setTimeout(scheduleWarmup, 600);
+}
+
+export function hintSeat(seatName) {
+  priority = seatName ? manufacturerTheme({ class_name: seatName }) : null;
+  if (pending.has(priority)) scheduleWarmup();
 }
 
 function toggleThemePicker(open) {
@@ -153,6 +239,13 @@ function toggleThemePicker(open) {
 let redrawDashboard;
 export function initialize({ redraw, feedback }) {
   redrawDashboard = redraw;
+  initializeWarmup();
+  themePicker.addEventListener('pointerdown', event => {
+    const id = event.target.closest('[data-ship-theme]')?.dataset.shipTheme;
+    if (!id || reducedMotion.matches) return;
+    priority = id;
+    themes[id].reveal.preload?.().catch(error => console.warn('动画资源预加载失败', id, error));
+  });
   themeTrigger.addEventListener('click', () => toggleThemePicker(themePicker.hidden));
   themePicker.addEventListener('click', event => {
     const button = event.target.closest('[data-ship-theme]');

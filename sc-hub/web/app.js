@@ -267,6 +267,7 @@ let shieldCamera = null;
 let shipGroup = null;
 let shipProjection = null;
 let shieldRenderPending = false;
+let shieldWarmupPending = false;
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function clamp(value, min, max) {
@@ -1005,6 +1006,7 @@ function createShieldScene() {
       Math.min(3, Math.max(window.devicePixelRatio || 1, 2)),
     );
     shieldRenderer.setSize(width, height, false);
+    shieldWarmupPending = true;
     shieldCamera.aspect = width / height;
     const halfFov = THREE.MathUtils.degToRad(shieldCamera.fov / 2);
     const widthFittedDistance =
@@ -1041,6 +1043,15 @@ function renderShieldFrame() {
   }
 
   shieldRenderer.render(shieldScene, shieldCamera);
+  // Drake fully clips the shield until 7.05s. Submit the initial draw while
+  // the terminal is still covering it, rather than on the first visible frame.
+  if (shieldWarmupPending && document.documentElement.dataset.theme === 'drake') {
+    const gl = shieldRenderer.getContext();
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    if (fence) gl.deleteSync(fence);
+  }
+  shieldWarmupPending = false;
   if (needsAnotherFrame) requestShieldRender();
 }
 
@@ -3045,12 +3056,14 @@ function mapTelemetryActor(actor) {
       hasActorOccupancy = true;
       walkState.locomotion = actorState.locomotion;
       if (['ON_FOOT', 'EVA'].includes(actorState.locomotion)) {
+        if (walkState.seatName) presentation.hintSeat(null);
         walkState.seatName = '';
         shipIdentityKnown = false;
       } else if (typeof actorState.seat_name === 'string') {
         const seatName = actorState.seat_name.trim();
         if (seatName && seatName !== walkState.seatName) {
           walkState.seatName = seatName;
+          if (actorState.locomotion === 'SEATED') presentation.hintSeat(seatName);
           shipIdentityKnown = false;
         }
       }
@@ -3444,6 +3457,7 @@ initializeScreenWake();
 presentation.initialize({
   feedback: showTelemetryFeedback,
   redraw() {
+    shieldWarmupPending = true;
     shieldSegments.forEach(segment => { segment.ratio = null; });
     renderHealth();
     renderFlight();

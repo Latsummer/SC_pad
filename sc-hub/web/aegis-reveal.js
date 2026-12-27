@@ -8,6 +8,18 @@ let overlay;
 let sequence = [];
 let frame;
 
+// Exercise the single and overlapping impact paths without advancing the film clock.
+export function prepare() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 384;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const w = innerWidth, h = innerHeight;
+  ctx.scale(canvas.width / w, canvas.height / h);
+  for (const t of [1.31, 2.22]) drawField(ctx, t, w, h, 0);
+}
+
 export function cancel() {
   cancelAnimationFrame(frame);
   for (const animation of sequence) animation.cancel();

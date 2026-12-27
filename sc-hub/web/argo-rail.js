@@ -141,7 +141,8 @@ export function createRail(canvas, [carriageImage, wheelImage, railImage]) {
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       const scale = Math.min(devicePixelRatio, 1600 / width, 1100 / height);
-      renderer.setSize(width * scale, height * scale, false);
+      const w = Math.floor(width * scale), h = Math.floor(height * scale);
+      if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false);
     },
     draw(t, ease) {
       const align = ease(0, 2650);
