@@ -7,6 +7,10 @@ function key(value) {
 
 const models = new Map(Object.entries(catalog).map(([id, name]) => [key(name), id]));
 
+// Supplement the generated scsh catalog with the FleetYards flight model (RSI ID 315).
+// https://fleetyards.net/ships/orig-m80/
+models.set(key('M80'), '315');
+
 // SDK class identifiers that differ from the model names in the ship catalog.
 const aliases = {
   AEGS_Vanguard: 'Vanguard Warden',
