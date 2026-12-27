@@ -7,23 +7,24 @@ svg.setAttribute('width', '1600');
 svg.setAttribute('height', '1000');
 source.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
 
-function drawLens(key, bounds, radius, sample, bevelLimit = 16) {
-  let lens = key.querySelector('.origin-lens');
+// The canvas itself holds the cached pixels. Keep only the last completed
+// layout for each lens, so a cancelled pass cannot publish a partial result.
+const painted = new WeakMap();
+
+function* drawLens({ key, lens, signature, bounds, radius, bevelLimit }, scale, sample) {
   if (!lens) {
     lens = document.createElement('canvas');
     lens.className = 'origin-lens';
-    lens.setAttribute('aria-hidden', 'true');
-    key.append(lens);
   }
-  const scale = Math.min(window.devicePixelRatio || 1, 2);
-  const w = lens.width = Math.round(bounds.width * scale);
-  const h = lens.height = Math.round(bounds.height * scale);
+  const w = Math.round(bounds.width * scale);
+  const h = Math.round(bounds.height * scale);
   const ctx = lens.getContext('2d');
   const pixels = ctx.createImageData(w, h);
   const r = Math.min(radius * scale, w / 2, h / 2);
   const bevel = Math.min(bevelLimit * scale, r * .62);
   const refractionScale = Math.min(1, bevel / (16 * scale));
   for (let y = 0; y < h; y++) {
+    if (y % 4 === 0) yield;
     for (let x = 0; x < w; x++) {
       // Distance and outward normal of a rounded rectangle.
       const dx = x + .5 - w / 2;
@@ -50,13 +51,45 @@ function drawLens(key, bounds, radius, sample, bevelLimit = 16) {
       pixels.data[offset + 3] = 215 * (1 - depth) ** 1.5;
     }
   }
+  // Publish only complete lenses. A resize may cancel the work between rows.
+  if (lens.width !== w) lens.width = w;
+  if (lens.height !== h) lens.height = h;
   ctx.putImageData(pixels, 0, 0);
+  if (!lens.parentNode) key.append(lens);
+  painted.set(lens, signature);
+  yield;
 }
 
-function render() {
+function* render() {
   const root = document.documentElement;
   if (root.dataset.theme !== 'origin' || !source.naturalWidth || !silk.clientWidth) return;
   const backdrop = silk.getBoundingClientRect();
+  const keys = root.dataset.view === 'walk'
+    ? document.querySelectorAll(
+      '.walk-card, .vital-secondary .vital-stat, .environment-reading, ' +
+      '.environment-secondary > div, .atmosphere-state'
+    )
+    : document.querySelectorAll('.control-card, .power-toggle, .quantum-control, .annunciator');
+  const scale = Math.min(window.devicePixelRatio || 1, 2);
+  const changed = [];
+  for (const key of keys) {
+    const bounds = key.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) continue;
+    const lens = key.querySelector('.origin-lens');
+    const radius = parseFloat(getComputedStyle(key).borderTopLeftRadius);
+    const bevelLimit = key.matches(
+      '.vital-secondary .vital-stat, .environment-reading, ' +
+      '.environment-secondary > div, .atmosphere-state'
+    ) ? 8 : 16;
+    // The silk source is static. Scrolling moves both rectangles together.
+    const signature = [backdrop.width, backdrop.height, bounds.left - backdrop.left,
+      bounds.top - backdrop.top, bounds.width, bounds.height, radius, bevelLimit, scale].join(':');
+    if (painted.get(lens) !== signature) {
+      changed.push({ key, lens, signature, bounds, radius, bevelLimit });
+    }
+  }
+  if (!changed.length) return;
+
   const buffer = document.createElement('canvas');
   const width = buffer.width = Math.ceil(backdrop.width / 2);
   const height = buffer.height = Math.ceil(backdrop.height / 2);
@@ -68,28 +101,31 @@ function render() {
     const v = Math.max(0, Math.min(height - 1, Math.floor((y - backdrop.top) / 2)));
     return data[4 * (v * width + u) + channel];
   };
-  const keys = root.dataset.view === 'walk'
-    ? document.querySelectorAll(
-      '.walk-card, .vital-secondary .vital-stat, .environment-reading, ' +
-      '.environment-secondary > div, .atmosphere-state'
-    )
-    : document.querySelectorAll('.control-card, .power-toggle, .quantum-control, .annunciator');
-  const layout = Array.from(keys, key => [
-    key, key.getBoundingClientRect(), parseFloat(getComputedStyle(key).borderTopLeftRadius),
-  ]);
-  for (const [key, bounds, radius] of layout) {
-    const compactEdge = key.matches(
-      '.vital-secondary .vital-stat, .environment-reading, ' +
-      '.environment-secondary > div, .atmosphere-state'
-    );
-    if (bounds.width && bounds.height) drawLens(key, bounds, radius, sample, compactEdge ? 8 : 16);
-  }
+  for (const item of changed) yield* drawLens(item, scale, sample);
 }
 
+// The full-screen reveal covers the dashboard for several seconds. Spread the
+// per-pixel refraction over that time instead of blocking the first heartbeat.
 let timer;
+let frame;
+function startRender() {
+  const work = render();
+  function step() {
+    const root = document.documentElement;
+    if (root.dataset.theme !== 'origin') return;
+    const deadline = performance.now() + (root.classList.contains('is-origin-revealing') ? 2 : 6);
+    do {
+      if (work.next().done) return;
+    } while (performance.now() < deadline);
+    frame = requestAnimationFrame(step);
+  }
+  frame = requestAnimationFrame(step);
+}
+
 export function refreshGlass() {
   clearTimeout(timer);
-  timer = setTimeout(render, 90);
+  cancelAnimationFrame(frame);
+  timer = setTimeout(startRender, 90);
 }
 source.onload = refreshGlass;
 const observer = new ResizeObserver(refreshGlass);

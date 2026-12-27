@@ -273,7 +273,10 @@ export function play(parts) {
   run(parts.fuel, raster, 7160, 165);
   run(parts.flight, raster, 7160, 240);
   run(parts.quantum, raster, 7290, 220);
-  parts.cards.forEach((card, i) => run(card, latch, 7430 + Math.floor(i / 2) * 105, 145, 'steps(7)'));
+  // Overlap the pairs so the wipe stays continuous through the mechanical rebound.
+  parts.cards.forEach((card, i) => {
+    run(card, latch, 7430 + Math.floor(i / 2) * 88, 220, 'cubic-bezier(.24, .04, .4, 1)');
+  });
   run(parts.footer, latch, 7850, 150);
   sequence.at(-1).onfinish = () => {
     if (sequence === animations) cancel();
