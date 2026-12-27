@@ -346,11 +346,6 @@ html[data-theme="gatac"]:is([data-view="ship"], [data-view="walk"]) {
     color: #f5edff;
     filter: drop-shadow(0 0 5px #b680ff80);
   }
-  .control-grid .control-card .control-accessory:is(.is-locked, .is-on) {
-    color: #decaff;
-    background: #5e236824;
-    box-shadow: inset 0 -3px #9e70d6;
-  }
   .power-primary {
     padding: 10px var(--pad) 8px;
     gap: 8px;
@@ -372,12 +367,6 @@ html[data-theme="gatac"]:is([data-view="ship"], [data-view="walk"]) {
     background: #bca2ff;
     box-shadow: 0 0 8px #a97aff;
   }
-  .control-grid .control-card:active,
-  .power-primary .power-toggle:active {
-    transform: translateY(1px) scale(.986);
-    filter: brightness(1.14);
-  }
-
   .walk-dashboard .walk-card {
     color: var(--text);
   }
@@ -590,14 +579,16 @@ html[data-theme="gatac"][data-view="ship"] {
     gap: clamp(6px, 1vh, 12px);
     padding: 4px 0;
   }
-  .control-grid .control-card, .power-primary .power-toggle {
+  .control-grid .control-card,
+  .power-primary .power-toggle {
     --edge: #8370db66;
+    -webkit-tap-highlight-color: transparent;
     border: none;
     border-radius: 0;
     box-shadow: none;
     background:
-      linear-gradient(var(--edge),var(--edge)) top center / 60% 1px no-repeat,
-      linear-gradient(var(--edge),var(--edge)) bottom center / 60% 1px no-repeat,
+      linear-gradient(var(--edge),var(--edge)) top center / 60% var(--rail-height, 1px) no-repeat,
+      linear-gradient(var(--edge),var(--edge)) bottom center / 60% var(--rail-height, 1px) no-repeat,
       radial-gradient(ellipse, #6649b033, transparent 76%);
     color: #e4deff;
   }
@@ -605,13 +596,53 @@ html[data-theme="gatac"][data-view="ship"] {
     align-items: center;
     padding: 0;
   }
-  .control-card-main {
+  /* The two keys share the outer rails, with a chevron at the touch boundary. */
+  .control-grid div.control-card {
+    --side: max(40%, 60px);
+    container-type: inline-size;
+    background: none;
+    overflow: visible;
+  }
+  .control-grid div.control-card::before {
+    content: none;
+  }
+  .control-grid div.control-card::after {
+    inset: 28% var(--side) 28% auto;
+    width: 8px;
+    transform: translateX(50%);
+    background: #a890f580;
+    box-shadow: none;
+    clip-path: polygon(0 0, 20% 0, 100% 50%, 20% 100%, 0 100%, 80% 50%);
+  }
+  .control-grid div.control-card > button {
+    --rail: linear-gradient(var(--edge), var(--edge));
+    --length: calc(100% - 20cqw) var(--rail-height, 1px);
+    background:
+      var(--rail) var(--join) top / var(--length) no-repeat,
+      var(--rail) var(--join) bottom / var(--length) no-repeat,
+      radial-gradient(ellipse closest-side, var(--reflection, #6649b033), transparent);
+    transition: transform .14s, color .2s, filter .2s;
+    border: none;
+  }
+  .control-grid div.control-card .control-card-main {
+    --join: right;
+    isolation: isolate;
     align-items: center;
     padding: 0;
-    margin-right: max(35%, 50px);
+    margin-right: var(--side);
   }
-  .control-grid .control-card::before,
+  .control-grid div.control-card .control-accessory {
+    --join: left;
+    width: var(--side);
+    padding-right: min(8cqw, 14px);
+    color: #bfb2e6;
+  }
+  .control-grid :is(button.control-card, .control-card-main)::before,
   .power-primary .power-toggle::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    z-index: -1;
     inset: 0;
     background: radial-gradient(ellipse, #7959ff70, transparent 72%);
     transform-origin: left;
@@ -619,13 +650,18 @@ html[data-theme="gatac"][data-view="ship"] {
     opacity: 0;
     transition: opacity .36s, transform .55s cubic-bezier(.22, .72, .3, 1);
   }
-  .control-grid .control-card.is-active::before,
+  .control-grid button.control-card.is-active::before,
+  .control-grid .is-active .control-card-main::before,
   .power-primary .power-toggle.is-on::before {
     transform: scaleX(1);
     opacity: 1;
   }
-  .control-grid .control-card::after,
+  .control-grid :is(button.control-card, .control-card-main, .control-accessory)::after,
   .power-primary .power-toggle::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    z-index: -1;
     inset: 25% 0;
     height: auto;
     width: auto;
@@ -633,11 +669,33 @@ html[data-theme="gatac"][data-view="ship"] {
     box-shadow: none;
     clip-path: polygon(0 50%, 12px 0, 14px 0, 2px 50%, 14px 100%, 12px 100%, 0 50%, 100% 50%, calc(100% - 12px) 0, calc(100% - 14px) 0, calc(100% - 2px) 50%, calc(100% - 14px) 100%, calc(100% - 12px) 100%,100% 50%);
   }
-  .control-grid .control-card:is(.is-active, .is-busy, :hover), .power-primary .power-toggle.is-on {
+  .control-grid div.control-card .control-card-main::after,
+  .control-grid div.control-card .control-accessory::after {
+    width: 14px;
+    clip-path: polygon(0 50%, 12px 0, 14px 0, 2px 50%, 14px 100%, 12px 100%);
+  }
+  .control-grid div.control-card .control-accessory::after {
+    left: auto;
+    transform: scaleX(-1);
+  }
+  .control-grid button.control-card:is(.is-active, .is-busy),
+  .control-grid :is(.is-active, .is-busy) .control-card-main,
+  .control-grid .control-card .control-accessory:is(.is-locked, .is-on),
+  .power-primary .power-toggle.is-on {
+    --reflection: #8052ef52;
     box-shadow: none;
     --edge: #f1eaff;
     color: white;
-    filter: drop-shadow(0 0 5px #9978ff);
+    filter: drop-shadow(0 0 4px #9978ff99);
+    text-shadow: 0 0 5px #cfbaff99, 0 0 11px #894fffaa;
+  }
+  .control-grid :is(button.control-card, .control-card-main, .control-accessory):enabled:active,
+  .power-primary .power-toggle:enabled:active {
+    --edge: #fff;
+    --rail-height: 2px;
+    transform: translateY(1px) scale(.96);
+    filter: drop-shadow(0 0 4px #ab80ff);
+    transition-duration: .06s;
   }
   .control-grid .control-icon svg { display: none; }
   .control-grid .control-icon .gatac-glyph {
@@ -650,12 +708,7 @@ html[data-theme="gatac"][data-view="ship"] {
     color: #ede8ff;
     filter: drop-shadow(0 0 4px #ac88ff) drop-shadow(0 0 12px #8153ff88);
   }
-  .control-grid .control-copy b { font-weight: 500; letter-spacing: .08em; }
-  .control-grid .control-card .control-accessory {
-    background: var(--gatac-rail) left center / 2px 60% no-repeat;
-    border: none;
-    color: #bfb2e6;
-  }
+  .control-grid .control-copy b { overflow: visible; font-weight: 500; letter-spacing: .08em; }
   .power-primary .power-toggle {
     padding: 0;
     flex-direction: column;
