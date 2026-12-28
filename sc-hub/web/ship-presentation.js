@@ -1,3 +1,4 @@
+import * as anvilReveal from './anvil-reveal.js';
 import * as crusaderReveal from './crusader-reveal.js';
 import * as miraiReveal from './mirai-reveal.js';
 import * as miscReveal from './misc-reveal.js';
@@ -13,41 +14,50 @@ const themes = {
     name: 'RSI', manufacturer: 'ROBERTS SPACE INDUSTRIES', demoShip: '宙斯 Mk II ES',
     demoClass: 'RSI_Zeus_ES',
     tape: { major: '#acc8eb', minor: '#526e92', track: '#2b435f', fill: '#83bbff', pointer: '#ffb76b' },
-    shield: [0.37, 0.65, 1], shieldBrightness: 1.24, hullSegments: 20, reveal: rsiReveal,
+    shield: [0.44, 0.72, 1], shieldBrightness: 1.18, shieldThickness: .58,
+    projectionColor: 0xcdeaff, shieldCaption: '#96b7d9', hullSegments: 10, reveal: rsiReveal,
+  },
+  anvil: {
+    name: 'Anvil', manufacturer: 'ANVIL AEROSPACE',
+    demoShip: '大黄蜂 F7C Mk II', demoClass: 'ANVL_Hornet_F7C_Mk2',
+    tape: { vertical: true, major: '#a3ebd9', minor: '#487973', track: '#1d4140', fill: '#56e8c1', pointer: '#ffb36b' },
+    shield: [.24, .94, .76], shieldThickness: .52, shieldBrightness: 1.18,
+    projectionColor: 0x74ffda, shieldCaption: '#83cdbd', shieldText: '#dcfff4', hullSegments: 20, reveal: anvilReveal,
   },
   crusader: {
     name: 'Crusader', manufacturer: 'CRUSADER INDUSTRIES',
     demoShip: '无畏 Intrepid', demoClass: 'CRUS_Intrepid',
-    tape: { major: '#d7ecff', minor: '#6789ac', track: '#1c3550', fill: '#62baff', pointer: '#ffcd65' },
-    shield: [.23, .67, 1], shieldThickness: .76, shieldBrightness: 1.32,
+    courseArc: true,
+    shield: [.23, .67, 1], shieldThickness: .49, shieldBrightness: 1.5,
     shieldCaption: '#94d4ff', shieldText: '#f2f8ff', hullSegments: 16, reveal: crusaderReveal,
   },
   mirai: {
     name: 'MIRAI', manufacturer: 'MIRAI',
     demoShip: '守护者 MX', demoClass: 'MRAI_Guardian_MX',
-    tape: { major: '#acefff', minor: '#6385bb', track: '#282d54', fill: '#58ceff', pointer: '#ff5475' },
+    tape: { speedScale: [0, 50, 100, 150, 200, 300, 400, 800, 1600], major: '#acefff', minor: '#6385bb', track: '#282d54', fill: '#58ceff', pointer: '#ff5475' },
     shield: [.27, .74, 1], shieldThickness: .68, shieldBrightness: 1.36,
-    shieldCaption: '#95dfff', shieldText: '#ecfaff', hullSegments: 12, reveal: miraiReveal,
+    projectionColor: 0xb3efff, shieldCaption: '#95dfff', shieldText: '#ecfaff', hullSegments: 12, reveal: miraiReveal,
   },
   misc: {
     name: 'MISC', manufacturer: 'MUSASHI INDUSTRIAL & STARFLIGHT CONCERN',
     demoShip: '勘探者 Prospector', demoClass: 'MISC_Prospector',
     tape: { major: '#ffe198', minor: '#997f50', track: '#383630', fill: '#59ddc8', pointer: '#ffdd84' },
     shield: [.22, .89, .79], shieldThickness: .71, shieldBrightness: 1.32,
-    shieldCaption: '#f7d889', shieldText: '#d4fff7', hullSegments: 15, reveal: miscReveal,
+    projectionColor: 0xb3ffe8, shieldCaption: '#f7d889', shieldText: '#d4fff7', hullSegments: 15, reveal: miscReveal,
   },
   argo: {
     name: 'Argo', manufacturer: 'ARGO ASTRONAUTICS', demoShip: '鼹鼠 MOLE',
     demoClass: 'ARGO_MOLE', shieldThickness: .84,
-    tape: { major: '#ffd0a2', minor: '#a27858', track: '#604936', fill: '#ffad49', pointer: '#ff782a', fontSize: 27 },
+    speedHistory: true, projectionColor: 0xffdeb5,
     shield: [1, .52, .18], shieldBrightness: 2.15, shieldCaption: '#ffac71',
     shieldText: '#fff2dd', hullSegments: 12, reveal: argoReveal,
   },
   aegis: {
     name: 'Aegis', manufacturer: 'AEGIS DYNAMICS', demoShip: '短剑 Gladius',
     demoClass: 'AEGS_Gladius',
-    shield: [0.42, 0.85, 0.87], shieldBrightness: 1.1, shieldText: '#edfaff',
-    shieldCaption: '#9fbfc7', hullSegments: 16, barScale: .65, reveal: aegisReveal,
+    shield: [0.42, 0.85, 0.87], shieldThickness: .82, shieldBrightness: 1.22, shieldText: '#edfaff',
+    shieldCaption: '#a1d9de', hullSegments: 10, projectionColor: 0xc6f8f4,
+    barScale: .65, reveal: aegisReveal,
   },
   gatac: {
     name: 'Gatac', manufacturer: 'GATAC MANUFACTURE', demoShip: '速伦 Syulen',
@@ -59,7 +69,7 @@ const themes = {
   drake: {
     name: 'Drake', manufacturer: 'DRAKE INTERPLANETARY', demoShip: '黑弯刀',
     demoClass: 'DRAK_Cutlass_Black',
-    shieldText: "#ffedc8", shieldCaption: "#d3ba8d",
+    shieldText: "#caffd9", shieldCaption: "#8bd7a1", projectionColor: 0x82ffab,
     shield: [1, 0.61, 0.18], reveal: drakeReveal,
   },
   origin: {
@@ -144,6 +154,8 @@ function matchedTheme(vehicle) {
 function manufacturerTheme(vehicle) {
   const manufacturer = vehicle?.manufacturer?.trim();
   const className = vehicle?.class_name;
+  if (/^(?:anv(?:il|l)(?:$|[ _-]|aerospace)|铁砧|鐵砧)/i.test(manufacturer) ||
+      /^(?:anvl|anvil)_/i.test(className)) return 'anvil';
   if (/^(?:crus(?:ader)?(?:$|[ _-]|industries)|十字军|十字軍)/i.test(manufacturer) ||
       /^(?:crus|crusader)_/i.test(className)) return 'crusader';
   // Some Mirai models retain legacy MISC class names.

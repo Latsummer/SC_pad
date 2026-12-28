@@ -217,8 +217,10 @@ const SHIELD_SIDE_BULGE = 0.1;
 const SHIELD_CORNER_RADIUS = 0.028;
 const SHIELD_CORNER_STEPS = 4;
 const SHIELD_MAX_SPAN = 70;
-const SHIELD_MAX_PITCH = 0.62;
-const SHIELD_MAX_ROLL = 0.46;
+const SHIELD_MAX_PITCH = 0.36;
+const SHIELD_MAX_ROLL = 0.24;
+const SHIELD_MAX_TURN = Math.PI / 4;
+const SHIELD_FULL_TURN_RATE = 45; // degrees per second
 const SHIELD_SEGMENTS = [
   { key: 'front', angle: 90 },
   { key: 'back', angle: -90 },
@@ -1027,20 +1029,32 @@ function createShieldScene() {
   requestShieldRender();
 }
 
-function renderShieldFrame() {
+const shieldEngraving = document.querySelector('.shield-engraving');
+let lastMotionFrame = null;
+function renderShieldFrame(now) {
   if (!shieldRenderer) return;
   shieldRenderPending = false;
-  const targetPitch = -shieldDynamics.pitch * SHIELD_MAX_PITCH;
-  const targetRoll = -shieldDynamics.lateral * SHIELD_MAX_ROLL;
+  // Use elapsed time so a busy tablet and a high-refresh display settle alike.
+  const elapsed = lastMotionFrame == null ? 16 : clamp(now - lastMotionFrame, 0, 64);
+  const blend = reduceMotion ? 1 : -Math.expm1(-elapsed / 155);
   let needsAnotherFrame = false;
-  if (shipGroup) {
-    const blend = reduceMotion ? 1 : 0.18;
-    shipGroup.rotation.x += (targetPitch - shipGroup.rotation.x) * blend;
-    shipGroup.rotation.y += (targetRoll - shipGroup.rotation.y) * blend;
-    needsAnotherFrame =
-      Math.abs(targetPitch - shipGroup.rotation.x) > 0.001 ||
-      Math.abs(targetRoll - shipGroup.rotation.y) > 0.001;
+  function approach(current, target) {
+    const next = current + (target - current) * blend;
+    if (Math.abs(next - target) < 0.0005) return target;
+    needsAnotherFrame = true;
+    return next;
   }
+  const { pitch, lateral } = shieldDynamics;
+  const rotation = shipGroup.rotation;
+  rotation.x = approach(rotation.x, -pitch * SHIELD_MAX_PITCH);
+  rotation.y = approach(rotation.y, -lateral * SHIELD_MAX_ROLL);
+  rotation.z = approach(rotation.z, -lateral * SHIELD_MAX_TURN);
+  // SVG uses a downward Y axis. Keep its ticks aligned with the rotating shield.
+  shieldEngraving.style.transform = rotation.z ? `rotate(${-rotation.z}rad)` : '';
+  // Labels follow their quadrant, but remain readable in a hard turn.
+  shieldHealthLabels.forEach(({ group }) => { group.rotation.z = -rotation.z; });
+  hullHealthLabel.group.rotation.z = -rotation.z;
+  lastMotionFrame = needsAnotherFrame ? now : null;
 
   shieldRenderer.render(shieldScene, shieldCamera);
   // Drake fully clips the shield until 7.05s. Submit the initial draw while
@@ -1061,48 +1075,76 @@ function requestShieldRender() {
   requestAnimationFrame(renderShieldFrame);
 }
 
-function applyShieldDynamics({ pitch = 0, lateral = 0 } = {}) {
+function updateShieldDynamics({ pitch = 0, lateral = 0 } = {}) {
   shieldDynamics.pitch = clamp(pitch, -1, 1);
   shieldDynamics.lateral = clamp(lateral, -1, 1);
   requestShieldRender();
 }
 
-function updateShieldDynamics(values = {}) {
-  applyShieldDynamics(values);
+let lastShieldSample = null;
+let shieldIdleTimer;
+function resetShieldMotion() {
+  lastShieldSample = null;
+  clearTimeout(shieldIdleTimer);
+  if (shieldDynamics.pitch || shieldDynamics.lateral) {
+    updateShieldDynamics();
+  }
 }
 
-// Flight instruments expose climb rate and heading, not Euler angles.
-// Approximate tilt from the flight path and bank from the shortest signed turn.
-let lastShieldSample = null;
+// Only flight-path cues are available. Never integrate them into an absolute attitude.
+function sampleShieldMotion({ time, source, ship, heading, speed, climb }) {
+  const previous = lastShieldSample;
+  const dt = previous ? (time - previous.time) / 1000 : 0;
+  const continuous = previous && previous.source === source && previous.ship === ship &&
+    dt >= 0 && dt <= (source === 'demo' ? 1.2 : .55);
+  // Accumulate short intervals instead of differentiating noisy individual packets.
+  if (continuous && dt < .085) return;
+  if (!continuous) resetShieldMotion();
+  const delta = continuous && heading != null && previous.heading != null
+    ? ((heading - previous.heading + 540) % 360) - 180 : 0;
+  // Reject heading resets. A median of three rates removes a single bad packet
+  // and its opposite correction without clipping sustained fast turns.
+  const rate = continuous && Math.abs(delta) < 90 ? delta / dt : 0;
+  const priorRate = continuous ? previous.rate : 0;
+  const turnRate = continuous && dt < .25
+    ? clamp(rate, Math.min(priorRate, previous.priorRate), Math.max(priorRate, previous.priorRate))
+    : rate;
+  lastShieldSample = { time, source, ship, heading, rate, priorRate };
+  clearTimeout(shieldIdleTimer);
+  shieldIdleTimer = setTimeout(resetShieldMotion, source === 'demo' ? 1450 : 600);
+
+  // Speed is unsigned. It only normalizes climb, never infers forward thrust.
+  const deadBand = (v, threshold) => Math.sign(v) * Math.max(0, Math.abs(v) - threshold);
+  const pitch = clamp(deadBand(climb, .65) / Math.max(24, speed ?? 0), -1, 1);
+  const lateral = clamp(deadBand(turnRate, .65) / (SHIELD_FULL_TURN_RATE - .65), -1, 1);
+  const weight = -Math.expm1(-(continuous ? dt : .1) / .17);
+  const filter = (current, target) => {
+    const next = current + (target - current) * weight;
+    if (Math.abs(next) < .005) return 0;
+    return Math.abs(next - target) < .001 ? target : next;
+  };
+  const nextPitch = filter(shieldDynamics.pitch, pitch);
+  const nextTurn = filter(shieldDynamics.lateral, lateral);
+  if (nextPitch !== shieldDynamics.pitch || nextTurn !== shieldDynamics.lateral) {
+    updateShieldDynamics({ pitch: nextPitch, lateral: nextTurn });
+  }
+}
+
 function trackShieldMotion(vehicle) {
   const instruments = vehicle?.flight?.instruments;
   if (walkState.view !== 'ship' || !instruments || vehicle.flight.state?.is_landed ||
-      vehicle.quantum_travel?.state === 'TRAVELING') {
-    lastShieldSample = null;
-    if (shieldDynamics.pitch || shieldDynamics.lateral) applyShieldDynamics();
+      vehicle.quantum_travel?.state === 'TRAVELING' || reduceMotion) {
+    resetShieldMotion();
     return;
   }
-
-  const heading = finiteNumber(instruments.heading);
-  const time = finiteNumber(transportMeta.received_at_unix_ms);
-  const speed = finiteNumber(instruments.speed) ?? 0;
-  const climb = finiteNumber(instruments.vertical_speed_indicator) ?? 0;
-  const previous = lastShieldSample;
-  const dt = previous && time != null ? (time - previous.time) / 1000 : 0;
-  const sameShip = previous && previous.ship === vehicle.class_name &&
-    previous.source === transportMeta.source;
-  if (sameShip && dt === 0 && heading === previous.heading && climb === previous.climb) return;
-  const continuous = sameShip && dt > 0 && dt <= 0.35;
-  const delta = continuous && heading != null && previous.heading != null
-    ? ((heading - previous.heading + 540) % 360) - 180 : 0;
-  const turnRate = continuous && Math.abs(delta) < 120 * dt ? delta / dt : 0;
-  const lateral = Math.abs(turnRate) < 0.5 ? 0 : Math.tanh(turnRate / 24);
-  const pitch = Math.abs(climb) < 0.5 ? 0 : clamp(climb / Math.max(20, speed * 0.65), -1, 1);
-  lastShieldSample = time == null ? null :
-    { time, heading, climb, ship: vehicle.class_name, source: transportMeta.source };
-  if (pitch !== shieldDynamics.pitch || lateral !== shieldDynamics.lateral) {
-    applyShieldDynamics({ pitch, lateral });
-  }
+  const heading = instrumentNumber(instruments.heading);
+  sampleShieldMotion({
+    time: finiteNumber(transportMeta.received_at_unix_ms) ?? performance.now(),
+    source: transportMeta.source, ship: vehicle.class_name,
+    heading: heading >= 0 && heading <= 360 ? heading : null,
+    speed: instrumentNumber(instruments.speed),
+    climb: instrumentNumber(instruments.vertical_speed_indicator) ?? 0,
+  });
 }
 
 function renderShield(ratios = healthDisplayState) {
@@ -1345,7 +1387,8 @@ function formatQuantumEta(seconds) {
 }
 
 function formatQuantumDistance(meters) {
-  if (meters >= 1000000) return `${(meters / 1000000).toFixed(2)} Mm`;
+  if (meters >= 1_000_000_000) return `${(meters / 1_000_000_000).toFixed(2)} Gm`;
+  if (meters >= 1_000_000) return `${(meters / 1_000_000).toFixed(2)} Mm`;
   if (meters >= 10000) return `${Math.round(meters / 1000)} km`;
   if (meters >= 1000) return `${(meters / 1000).toFixed(1)} km`;
   return `${Math.max(0, Math.round(meters))} m`;
@@ -1365,15 +1408,84 @@ function isQuantumReady() {
 }
 
 function renderQuantum() {
+  if (walkState.view !== 'ship') return;
+  const { quantumThermalPhase: thermalPhase, quantumThermalProgress: thermalProgress,
+    quantumCalibrationProgress: calibrationProgress } = dashboardState;
+  const visualPhase = isQuantumReady() ? 'ready' : thermalPhase;
+  // Only progress changes every frame. Do not rewrite button state or route labels with it.
+  renderChanged(renderQuantumState, visualPhase, dashboardState.quantumCooling,
+    dashboardState.quantumCalibrationActive, calibrationProgress >= 1,
+    !liveTelemetry || telemetrySourceCommandable());
+  const route = dashboardState.quantumRoute || QUANTUM_ROUTE;
+  const theme = document.documentElement.dataset.theme;
+  renderChanged(renderQuantumRoute, route.destination, route.etaSeconds, route.distanceMeters,
+    dashboardState.quantumCooling, liveTelemetry, !liveTelemetry && thermalPhase === 'traveling' ? thermalProgress : 0);
+  setQuantumFlight(visualPhase, thermalProgress, calibrationProgress);
+  // Crusader draws both progress values directly on its canvas.
+  if (theme === 'crusader') return;
+  const card = document.querySelector('#quantum-control');
+  // Keep inherited progress changes local to the SVG where possible.
+  if (theme === 'origin') {
+    const lens = card.querySelector('.origin-drive');
+    const heat = thermalPhase === 'spooling' ? thermalProgress : ['spooled', 'traveling'].includes(thermalPhase) ? 1 : 0;
+    const gap = thermalPhase === 'traveling' ? 0 : 1 - calibrationProgress;
+    lens.style.setProperty('--heat', heat);
+    lens.style.setProperty('--gap', gap);
+    return;
+  }
+  if (theme === 'rsi-mk2') {
+    const plot = card.querySelector('.rsi-drive');
+    const heat = thermalPhase === 'spooling' ? thermalProgress : ['spooled', 'traveling'].includes(thermalPhase) ? 1 : 0;
+    const alignment = thermalPhase === 'traveling' ? 1 : calibrationProgress;
+    plot.style.setProperty('--orbit-gap', 1 - heat);
+    plot.style.setProperty('--orbit-angle', (24 - 44 * alignment) + 'deg');
+    return;
+  }
+  const drive = ['misc', 'argo', 'aegis', 'drake', 'gatac'].includes(theme) ? card.querySelector('.' + theme + '-drive') : card;
+  if (drive === card && theme !== 'mirai' && theme !== 'anvil') {
+    card.querySelector('.drive-frame rect').style.strokeDashoffset = String(100 * (1 - calibrationProgress));
+  }
+  let fill = 0;
+  if (thermalPhase === 'spooling') fill = thermalProgress * 100;
+  if (thermalPhase === 'spooled') fill = 100;
+  if (theme === 'aegis') {
+    // Keep the locked reticle intact while it opens into the first transit gate.
+    const remaining = thermalPhase === 'traveling' ? 0 : 1 - calibrationProgress;
+    drive.style.setProperty('--lock-angle', (-120 * remaining * remaining) + 'deg');
+    if (thermalPhase === 'traveling') fill = 100;
+  }
+  drive.style.setProperty('--quantum-fill', `${fill}%`);
+  if (theme === 'gatac') {
+    drive.style.setProperty('--wing-angle', (calibrationProgress - 1) * 86 + 'deg');
+    return;
+  }
+  drive.style.setProperty(
+    '--quantum-calibration-sweep',
+    `${calibrationProgress * 100}%`,
+  );
+}
+
+function renderQuantumRoute() {
+  const route = dashboardState.quantumRoute || QUANTUM_ROUTE;
+  const progress = dashboardState.quantumThermalPhase === 'traveling' ? 1 - dashboardState.quantumThermalProgress : 1;
+  const eta = liveTelemetry ? route.etaSeconds : QUANTUM_ROUTE.etaSeconds * progress;
+  const distance = liveTelemetry ? route.distanceMeters : QUANTUM_ROUTE.distanceMeters * progress;
+  const card = document.querySelector('#quantum-control');
+  card.classList.toggle('no-destination', !route.destination);
+  card.classList.toggle('no-eta', eta == null);
+  card.classList.toggle('no-distance', distance == null);
+  setInstrumentText('#quantum-destination', route.destination);
+  setInstrumentText('#quantum-eta', dashboardState.quantumCooling || eta == null ? '—' : formatQuantumEta(eta));
+  setInstrumentText('#quantum-distance', dashboardState.quantumCooling || distance == null ? '—' : formatQuantumDistance(distance));
+}
+
+function renderQuantumState() {
   const card = document.querySelector('#quantum-control');
   const modeToggle = document.querySelector('#quantum-mode-toggle');
   const startButton = document.querySelector('#quantum-start');
   const thermalPhase = dashboardState.quantumThermalPhase;
-  const thermalProgress = dashboardState.quantumThermalProgress;
-  const calibrationProgress = dashboardState.quantumCalibrationProgress;
   const calibrating = dashboardState.quantumCalibrationActive;
-  const calibrationComplete =
-    calibrationProgress >= 1 && thermalPhase !== 'off';
+  const calibrationComplete = dashboardState.quantumCalibrationProgress >= 1 && thermalPhase !== 'off';
   const ready = isQuantumReady();
   const visualPhase = ready ? 'ready' : thermalPhase;
 
@@ -1383,49 +1495,23 @@ function renderQuantum() {
   });
   card.classList.toggle('is-calibrating', calibrating);
   card.classList.toggle('is-calibrated', calibrationComplete);
-  const frame = card.querySelector('.drive-frame rect');
-  frame.style.strokeDashoffset = String(100 * (1 - calibrationProgress));
   const phase = { spooling: '预热', spooled: '预热完成', arrived: '跃迁结束', ready: '就绪', traveling: '跃迁中' };
   const calibration = calibrationComplete ? '校准完成' : calibrating ? '校准中' : '等待校准';
+  if (thermalPhase === 'spooling' || thermalPhase === 'spooled') {
+    setInstrumentText('#quantum-heat-status', thermalPhase === 'spooled' ? '预热完成' : '预热中');
+    setInstrumentText('#quantum-alignment-status', calibration);
+  }
   const label = card.querySelector('.quantum-title .eyebrow');
   const status = ['spooling', 'spooled'].includes(visualPhase)
     ? phase[visualPhase] + ' · ' + calibration
     : phase[visualPhase] || '量子模式';
   if (label.textContent !== status) label.textContent = status;
   card.dataset.phase = visualPhase;
-  setQuantumFlight(visualPhase === 'traveling');
   card.dataset.calibration = calibrating
     ? 'calibrating'
     : calibrationComplete
       ? 'calibrated'
       : 'idle';
-
-  let fill = 0;
-  if (thermalPhase === 'spooling') fill = thermalProgress * 100;
-  if (thermalPhase === 'spooled') fill = 100;
-  card.style.setProperty('--quantum-fill', `${fill}%`);
-  card.style.setProperty(
-    '--quantum-calibration-sweep',
-    `${calibrationProgress * 100}%`,
-  );
-  let travelProgress = 1;
-  if (thermalPhase === 'traveling') travelProgress = 1 - thermalProgress;
-  const route = dashboardState.quantumRoute || QUANTUM_ROUTE;
-  document.querySelector('#quantum-destination').textContent = route.destination;
-  if (dashboardState.quantumCooling) {
-    document.querySelector('#quantum-eta').textContent = '—';
-    document.querySelector('#quantum-distance').textContent = '—';
-  } else if (liveTelemetry) {
-    document.querySelector('#quantum-eta').textContent =
-      route.etaSeconds == null ? '—' : formatQuantumEta(route.etaSeconds);
-    document.querySelector('#quantum-distance').textContent =
-      route.distanceMeters == null ? '—' : formatQuantumDistance(route.distanceMeters);
-  } else {
-    document.querySelector('#quantum-eta').textContent =
-      formatQuantumEta(QUANTUM_ROUTE.etaSeconds * travelProgress);
-    document.querySelector('#quantum-distance').textContent =
-      formatQuantumDistance(QUANTUM_ROUTE.distanceMeters * travelProgress);
-  }
 
   const commandAvailable = !liveTelemetry || telemetrySourceCommandable();
   modeToggle.disabled = !commandAvailable;
@@ -1498,6 +1584,7 @@ function enableQuantumMode() {
 function startQuantumTravel() {
   if (!isQuantumReady()) return;
   stopQuantumFrame();
+  resetShieldMotion();
   startThermalPhase('traveling');
   renderQuantum();
   renderAlerts();
@@ -1764,9 +1851,68 @@ function setInstrumentText(selector, value) {
   if (element.textContent !== text) element.textContent = text;
 }
 
+// A theme can hide individual tapes at compact sizes. Observe layout changes
+// instead of forcing a layout read on every telemetry packet.
+const visibleTapes = new Set();
+const tapeReadings = new WeakMap();
+const tapeObserver = new ResizeObserver(entries => {
+  let revealed = false;
+  for (const { target, contentRect } of entries) {
+    if (!contentRect.width || !contentRect.height) {
+      visibleTapes.delete(target);
+    } else if (!visibleTapes.has(target)) {
+      visibleTapes.add(target);
+      revealed = true;
+    }
+  }
+  if (revealed) renderFlight();
+});
+document.querySelectorAll('.flight-tape').forEach(tape => tapeObserver.observe(tape));
+
+function needsTapeDraw(tape, value, palette) {
+  if (!visibleTapes.has(tape)) return false;
+  const previous = tapeReadings.get(tape);
+  if (previous && previous.palette === palette && Object.is(previous.value, value)) return false;
+  tapeReadings.set(tape, { palette, value });
+  return true;
+}
+
 // Each tape spans four major intervals. Keep the exact reading above it.
+// The two tapes face inwards, with the live readout covering the centre tick.
+function drawVerticalTape(tape, value, interval, palette, left) {
+  const ctx = tape.getContext('2d');
+  const { width, height } = tape;
+  ctx.clearRect(0, 0, width, height);
+  if (!Number.isFinite(value)) return;
+  const step = interval / 5;
+  const centre = value / step;
+  if (ctx.font !== '24px monospace') ctx.font = '24px monospace';
+  ctx.textAlign = left ? 'right' : 'left';
+  ctx.textBaseline = 'middle';
+  for (let i = Math.ceil(centre - 12); i <= centre + 12; i++) {
+    if (left && i < 0) continue;
+    const y = Math.round(height * (.5 - (i - centre) / 24));
+    const major = i % 5 === 0;
+    const length = major ? 29 : 13;
+    ctx.fillStyle = major ? palette.major : palette.minor;
+    ctx.fillRect(left ? width - length : 0, y - 1, length, 2);
+    if (major && Math.abs(y - height / 2) > 46) {
+      ctx.fillText(Math.round(i * step), left ? width - 40 : 40, y, width - 44);
+    }
+  }
+}
+
 function drawFlightTape(id, value, interval, palette, compass = false) {
   const tape = document.getElementById(id).closest('.flight-metric').querySelector('.flight-tape');
+  if (!needsTapeDraw(tape, value, palette)) return;
+  const vertical = palette.vertical && !compass;
+  // Restore the shared canvas when switching back to horizontal instruments.
+  const targetWidth = vertical ? 144 : 400;
+  if (tape.width !== targetWidth) {
+    tape.width = targetWidth;
+    tape.height = vertical ? 480 : 44;
+  }
+  if (vertical) return drawVerticalTape(tape, value, interval, palette, id === 'speed');
   const ctx = tape.getContext('2d');
   const { width, height } = tape;
   ctx.clearRect(0, 0, width, height);
@@ -1774,7 +1920,8 @@ function drawFlightTape(id, value, interval, palette, compass = false) {
   const step = interval / 5;
   const centre = value / step;
   const cardinal = ['N', 'E', 'S', 'W'];
-  ctx.font = `${palette.fontSize ?? 23}px monospace`;
+  const font = `${palette.fontSize ?? 23}px monospace`;
+  if (ctx.font !== font) ctx.font = font;
   ctx.textAlign = 'center';
   for (let i = Math.ceil(centre - 10); i <= centre + 10; i++) {
     if (id === 'speed' && i < 0) continue;
@@ -1794,6 +1941,7 @@ function drawFlightTape(id, value, interval, palette, compass = false) {
 // A fixed zero mark shows the direction of climb and acceleration.
 function drawBipolarGauge(id, value, range, palette) {
   const tape = document.getElementById(id).closest('.flight-metric').querySelector('.flight-tape');
+  if (!needsTapeDraw(tape, value, palette)) return;
   const ctx = tape.getContext('2d');
   const { width, height } = tape;
   ctx.clearRect(0, 0, width, height);
@@ -1808,13 +1956,118 @@ function drawBipolarGauge(id, value, range, palette) {
   ctx.fillStyle = palette.pointer;
   ctx.fillRect(centre - 2, 7, 4, 30);
   ctx.fillStyle = palette.major;
-  ctx.font = `${palette.fontSize ?? 22}px monospace`;
+  const font = `${palette.fontSize ?? 22}px monospace`;
+  if (ctx.font !== font) ctx.font = font;
   ctx.textAlign = 'center';
   ctx.fillText('−' + range, margin / 2, 30);
   ctx.fillText('+' + range, width - margin / 2, 30);
 }
 
+// Mirai devotes half of its sweep to the first 200 m/s. The digital readout
+// stays uncapped above the last graduation.
+function updateSpeedArc(speed, scale) {
+  const dial = document.querySelector('.mirai-speed');
+  const value = Number.isFinite(speed) ? clamp(speed, 0, scale.at(-1)) : 0;
+  const upper = scale.findIndex((mark, i) => i > 0 && value <= mark);
+  const lower = scale[upper - 1];
+  const ratio = (upper - 1 + (value - lower) / (scale[upper] - lower)) / (scale.length - 1);
+  dial.style.setProperty('--sweep', ratio * 100);
+  dial.style.setProperty('--needle', (ratio * 240 - 120) + 'deg');
+}
+
+// The ARGO strip chart uses sample time, so replay speed and redraws do not
+// change the time span. Drop history on a seek, signal gap or vehicle change.
+const argoHistory = { samples: [], source: null, ship: null };
+
+function renderArgoFlight(speed, climb, gLoad) {
+  const grid = document.querySelector('.flight-grid');
+  for (const [id, value, range] of [['flight-vsi', climb, 20], ['flight-g', gLoad, 5]]) {
+    const metric = document.getElementById(id).closest('.flight-metric');
+    const level = Number.isFinite(value) ? clamp(value / range, -1, 1) : 0;
+    metric.style.setProperty('--argo-top', (50 - Math.max(0, level) * 50) + '%');
+    metric.style.setProperty('--argo-bottom', (50 - Math.min(0, level) * 50) + '%');
+  }
+
+  const canvas = grid.querySelector('.flight-metric-speed .flight-tape');
+  const now = liveTelemetry ? finiteNumber(transportMeta.received_at_unix_ms) ?? performance.now() : performance.now();
+  const source = liveTelemetry ? transportMeta.source : 'demo';
+  const ship = dashboardState.telemetryVehicle?.class_name;
+  const { samples } = argoHistory;
+  const elapsed = samples.length ? now - samples.at(-1).time : 0;
+  if (source !== argoHistory.source || ship !== argoHistory.ship || elapsed < 0 ||
+      elapsed > 2500 || !Number.isFinite(speed)) samples.length = 0;
+  argoHistory.source = source;
+  argoHistory.ship = ship;
+  if (Number.isFinite(speed) && (!samples.length || elapsed >= 100)) {
+    samples.push({ time: now, speed });
+    while (samples[0].time < now - 12000) samples.shift();
+  }
+  // Keep scrolling between samples, but skip duplicate packets and repeated clears.
+  if (!needsTapeDraw(canvas, samples.length ? now : null, 'history')) return;
+  if (canvas.width !== 400) {
+    canvas.width = 400;
+    canvas.height = 44;
+  }
+  const ctx = canvas.getContext('2d');
+  const { width, height } = canvas;
+  ctx.clearRect(0, 0, width, height);
+  if (!samples.length) return;
+
+  const values = samples.map(sample => sample.speed);
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const mid = (low + high) / 2;
+  const span = Math.max(12, high - low);
+  ctx.beginPath();
+  for (const point of samples) {
+    const x = width * (1 - (now - point.time) / 12000);
+    ctx.lineTo(x, height * (.5 - .8 * (point.speed - mid) / span));
+  }
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#ff9a4a';
+  ctx.stroke();
+  ctx.lineTo(width, height);
+  ctx.lineTo(width * (1 - (now - samples[0].time) / 12000), height);
+  ctx.fillStyle = '#ff802733';
+  ctx.fill();
+}
+
+// A rolling compass rose. Its curvature is fixed, independent of ship attitude.
+function drawCourseArc(heading) {
+  const tape = document.querySelector('#flight-heading').closest('.flight-metric').querySelector('canvas');
+  if (!needsTapeDraw(tape, heading, 'course')) return;
+  if (tape.width !== 800) {
+    tape.width = 800;
+    tape.height = 164;
+  }
+  const ctx = tape.getContext('2d');
+  ctx.clearRect(0, 0, 800, 164);
+  if (!Number.isFinite(heading)) return;
+  if (ctx.font !== '500 29px system-ui') ctx.font = '500 29px system-ui';
+  ctx.save();
+  ctx.translate(400, 1100);
+  ctx.strokeStyle = '#99deff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 1080, -2, -1.1);
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  for (let i = Math.ceil(heading / 5 - 9); i <= heading / 5 + 9; i++) {
+    ctx.save();
+    ctx.rotate((i * 5 - heading) * .009);
+    const bearing = (i * 5 % 360 + 360) % 360;
+    ctx.fillStyle = bearing % 90 ? '#bfdef7' : '#86e5ff';
+    ctx.fillRect(-1.5, -1074, 3, bearing % 15 ? 9 : 19);
+    if (!(bearing % 15)) ctx.fillText(['N','E','S','W'][bearing / 90] ?? bearing, 0, -1020);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 function renderFlight() {
+  if (walkState.view !== 'ship') return;
+  // Canvas text metrics can force a style flush. Draw before changing the readouts.
+  drawFlightInstruments(dashboardState.flight);
   const { speed, radarAltitude, verticalSpeed, gLoad, heading } = dashboardState.flight;
   const numberText = (value, digits, fallback = '—') =>
     Number.isFinite(value) ? value.toFixed(digits) : fallback;
@@ -1826,12 +2079,24 @@ function renderFlight() {
       ? `${verticalSign}${Math.abs(verticalSpeed).toFixed(1)}`
       : '—');
   setInstrumentText('#flight-g', numberText(gLoad, 1));
+  if (document.documentElement.dataset.theme === 'gatac') {
+    const bearing = document.querySelector('#flight-heading');
+    if (roundedHeading == null) bearing.style.removeProperty('--bearing');
+    else bearing.style.setProperty('--bearing', roundedHeading + 'deg');
+  }
   setInstrumentText('#flight-heading', roundedHeading == null
       ? '—'
       : String(roundedHeading < 0 ? roundedHeading + 360 : roundedHeading).padStart(3, '0'));
-  const palette = presentation.current().tape;
+}
+
+function drawFlightInstruments({ speed, radarAltitude, verticalSpeed, gLoad, heading }) {
+  const { tape: palette, speedHistory, courseArc } = presentation.current();
+  if (speedHistory) return renderArgoFlight(speed, verticalSpeed, gLoad);
+  argoHistory.samples.length = 0;
+  if (courseArc) return drawCourseArc(heading);
   if (palette) {
-    drawFlightTape('speed', speed, 50, palette);
+    if (palette.speedScale) updateSpeedArc(speed, palette.speedScale);
+    else drawFlightTape('speed', speed, 50, palette);
     drawFlightTape('flight-altitude', radarAltitude, 10, palette);
     drawBipolarGauge('flight-vsi', verticalSpeed, 20, palette);
     drawBipolarGauge('flight-g', gLoad, 5, palette);
@@ -1854,6 +2119,13 @@ function updateFlightDemo() {
     gLoad: Math.max(0, gBase + Math.sin(time * 0.36 + 1.1) * (damaged ? 0.7 : 0.38)),
     heading: (headingBase + Math.sin(time * 0.18) * 14 + 360) % 360,
   };
+  if (walkState.view === 'ship' && dashboardState.quantumThermalPhase !== 'traveling' && !reduceMotion) {
+    const { speed, verticalSpeed, heading } = dashboardState.flight;
+    sampleShieldMotion({
+      time: performance.now(), source: 'demo', ship: presentation.demoVehicle.class_name,
+      heading, speed, climb: verticalSpeed,
+    });
+  }
   renderFlight();
 }
 
@@ -2037,13 +2309,20 @@ function renderWalkContract() {
   document.querySelector('#walk-contract-giver').textContent = contract.giver;
   document.querySelector('#walk-contract-objective').textContent = contract.objective;
   document.querySelector('#walk-contract-fraction').textContent = `${completed} / ${total}`;
+  body.style.setProperty('--completed', progress);
+  body.style.setProperty('--objectives', Math.max(1, total));
   document.querySelector('#walk-contract-progress-bar').style.width = `${progress * 100}%`;
-  document.querySelector('#walk-contract-remaining').textContent = formatContractCountdown(
-    contract.endsAtUnixMs
-      ? Math.max(0, (contract.endsAtUnixMs - telemetryNowMs()) / 1000)
-      : contract.remainingSeconds,
-  );
   status.textContent = finished ? '目标完成' : '进行中';
+  renderContractCountdown();
+}
+
+function renderContractCountdown() {
+  const contract = walkState.contract;
+  if (!walkState.contractTracked || !contract || walkState.view !== 'walk') return;
+  const remaining = contract.endsAtUnixMs
+    ? (contract.endsAtUnixMs - telemetryNowMs()) / 1000
+    : contract.remainingSeconds;
+  setInstrumentText('#walk-contract-remaining', formatContractCountdown(remaining));
 }
 
 function renderWalkLocation() {
@@ -2185,9 +2464,15 @@ function renderView() {
   renderTopbar();
   renderFooterState();
   if (liveTelemetry) updateFooterCaption();
-  if (view !== 'walk') closeWalkEmotePopover();
+  if (view !== 'walk') {
+    closeWalkEmotePopover();
+    renderFlight();
+    renderQuantum();
+  }
   if (view === 'walk') {
+    resetShieldMotion();
     presentation.leave();
+    renderContractCountdown();
     scheduleWalkLocationFit();
   }
   if (previousView === 'walk' && view === 'ship' && (!liveTelemetry || shipIdentityKnown)) {
@@ -2239,17 +2524,13 @@ function toggleWalkEva() {
 }
 
 function tickWalkContract() {
-  if (liveTelemetry) {
-    if (walkState.view === 'walk' && walkState.contractTracked && !telemetryRuntime.replay?.active) {
-      scheduleTelemetryRender();
-    }
-    return;
+  if (!walkState.contractTracked || !walkState.contract) return;
+  // Replay time follows recorded packets, not the wall clock.
+  if (liveTelemetry && telemetryRuntime.replay?.active) return;
+  if (!liveTelemetry && walkState.contract.remainingSeconds > 0) {
+    walkState.contract.remainingSeconds -= 1;
   }
-  if (!walkState.contractTracked || !walkState.contract || walkState.contract.remainingSeconds <= 0) {
-    return;
-  }
-  walkState.contract.remainingSeconds -= 1;
-  renderWalkContract();
+  renderContractCountdown();
 }
 
 function setWalkEmoteStatus(message, tone = 'idle') {
@@ -2494,6 +2775,7 @@ function renderDashboard() {
 }
 
 function resetDemo() {
+  resetShieldMotion();
   state.front = 1;
   state.right = 1;
   state.back = 1;
@@ -2519,6 +2801,7 @@ function resetDemo() {
 }
 
 function simulateDamage() {
+  resetShieldMotion();
   state.front = 0.68;
   state.right = 0.42;
   state.hull = 0.8;
@@ -2962,7 +3245,7 @@ function mapTelemetryQuantum(actorState, vehicle) {
   const calibration = clamp(finiteNumber(quantum.calibration_ratio) ?? 0, 0, 1);
 
   dashboardState.quantumRoute = {
-    destination: quantum.destination?.display_name || '未选择目的地',
+    destination: quantum.destination?.display_name || '',
     etaSeconds: finiteNumber(quantum.eta_seconds),
     distanceMeters: finiteNumber(quantum.remaining_distance_m),
   };
@@ -3210,9 +3493,8 @@ function applyTelemetryState() {
     renderChanged(renderWalkEnvironment, walkState.environment, walkState.locomotion);
     renderChanged(renderWalkLocation, walkState.location, walkState.jurisdiction,
       walkState.armisticeZone, walkState.uecBalance);
-    const endsAt = walkState.contractTracked && walkState.contract?.endsAtUnixMs;
-    const remaining = endsAt ? Math.ceil((endsAt - telemetryNowMs()) / 1000) : null;
-    renderChanged(renderWalkContract, walkState.contractTracked, walkState.contract, remaining);
+    renderChanged(renderWalkContract, walkState.contractTracked, walkState.contract);
+    if (telemetryRuntime.replay?.active) renderContractCountdown();
     return;
   }
   const ship = dashboardState;
@@ -3326,7 +3608,7 @@ function connectTelemetryEvents() {
     try {
       const payload = JSON.parse(event.data);
       const revision = Number(payload.revision || 0);
-      lastShieldSample = null;
+      resetShieldMotion();
       // A reconnect may reach a restarted hub with a lower revision.
       transportRevision = revision;
       transportState = isObject(payload.state) ? payload.state : {};
@@ -3461,6 +3743,7 @@ presentation.initialize({
     shieldSegments.forEach(segment => { segment.ratio = null; });
     renderHealth();
     renderFlight();
+    renderQuantum();
     renderTopbar();
   },
 });

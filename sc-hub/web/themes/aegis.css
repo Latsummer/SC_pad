@@ -6,7 +6,7 @@
 .brand-mark .aegis-mark { display: none; }
 html[data-theme="aegis"] {
   .brand-mark img { display: none; }
-  .brand-mark .aegis-mark { display: block; width: auto; height: clamp(52px,8vh,78px); margin: auto; filter: brightness(0) invert(1); }
+  .brand-mark .aegis-mark { display: block; width: auto; height: var(--mark-size); margin: auto; filter: brightness(0) invert(1); }
   #theme-picker { background: #151b20; border-radius: 3px; }
 }
 html[data-theme="aegis"]:is([data-view="ship"],[data-view="walk"]) {
@@ -34,10 +34,16 @@ html[data-theme="aegis"]:is([data-view="ship"],[data-view="walk"]) {
     radial-gradient(ellipse 49% 60% at 50% -8%,#21e8d558,#159b9b21 48%,transparent 90%),
     linear-gradient(125deg,#10282f,#07131a 70%);
   .console.panel { background: linear-gradient(#222a30,#0d1115 11%,#0b0f12); }
-  .brand-mark { position: relative; }
+  .brand-mark { position: relative; --mark-size: clamp(52px,8vh,78px); }
+  @media (orientation:portrait), (max-width:910px), (max-height:620px) {
+    .brand-mark { --mark-size: 42px; }
+  }
+  @media (max-width:620px), (orientation:landscape) and (max-width:910px), (max-height:620px) {
+    .brand-mark { --mark-size: 36px; }
+  }
   .brand-mark::after {
     content: ""; position: absolute; inset: 0; pointer-events: none;
-    mask: url('../assets/sc-logo-aegis.svg') center / auto clamp(52px,8vh,78px) no-repeat;
+    mask: url('../assets/sc-logo-aegis.svg') center / auto var(--mark-size) no-repeat;
     background: var(--red); clip-path: inset(76% 0 0);
   }
   .brand-copy .eyebrow { color: #f78280; }
@@ -64,7 +70,7 @@ html[data-theme="aegis"]:is([data-view="ship"],[data-view="walk"]) {
     background: radial-gradient(ellipse 25% 10% at 50% 10%,#18beb632,transparent),
       linear-gradient(90deg,#00131933,transparent 2% 98%,#01050966),var(--metal);
   }
-  :is(.shield-module,.flight-module,.emote-card,.contract-card,.personnel-card) .module-head::after, .quantum-control.is-off::before {
+  :is(.shield-module,.flight-module,.emote-card,.contract-card,.personnel-card) .module-head::after {
     content: ""; position: absolute; inset: auto auto 2px 50%; transform: translateX(-50%);
     width: min(21%,90px); height: 5px; border-radius: 8px 8px 1px 1px;
     background: linear-gradient(90deg,#177f84,#adfff6 46% 54%,#177f84);
@@ -82,7 +88,7 @@ html[data-theme="aegis"][data-view="ship"] {
     background: linear-gradient(#a0faff09 1px,transparent 1px) center / 32px 32px,
       linear-gradient(90deg,#a0faff09 1px,transparent 1px) center / 32px 32px,var(--screen);
   }
-  .shield-visual { width: 100%; }
+
   .shield-visual::before {
     background: repeating-conic-gradient(#b5e6ec 0 .42deg,transparent .42deg 15deg),
       repeating-conic-gradient(#83c7d08c 0 .22deg,transparent .22deg 3deg);
@@ -90,14 +96,70 @@ html[data-theme="aegis"][data-view="ship"] {
       repeating-conic-gradient(transparent 0 13deg, black 14deg 76deg, transparent 77deg 90deg);
     mask-composite: intersect;
   }
-  .fuel-strip { margin: 0 calc(var(--rim-size) + 10px) calc(var(--rim-size) + 8px) 0; }
-  .flight-grid { padding: 6px clamp(8px,1.15vw,20px); }
-  .flight-metric + .flight-metric { border-top: 1px solid #a2ced426; }
-  .flight-metric b { color: #e3f6f9; }
+  /* The four readings share the shield viewport, leaving its axis clear. */
+  @media (min-width:621px) and (orientation:portrait), (min-width:911px) and (min-height:621px) {
+    .ship-dashboard .status-panel {
+      grid-template-columns: repeat(2,minmax(0,1fr));
+      grid-template-areas: "shield shield" "power alarms";
+    }
+  }
+  .shield-module .shield-stage { margin-right: var(--rim-size); }
+  .shield-stage .shield-visual { width: 68%; left: 16%; }
+  .ship-dashboard .status-panel .flight-module {
+    display: flex; flex-direction: column; grid-area: shield; z-index: 1; pointer-events: none;
+    background: none; border: 1px solid transparent; box-shadow: none;
+    .module-head { justify-content: center; background: none; }
+    .module-head h2, .module-head::after, .flight-mode small { display: none; }
+    .flight-grid {
+      position: relative; flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+      padding: clamp(8px,2vh,24px) clamp(9px,1.4vw,24px) clamp(32px,5vh,58px);
+      background: none; box-shadow: none; container-type: size;
+    }
+    .flight-metric {
+      display: flex; grid-area: auto; place-self: start; flex-direction: column; align-items: start;
+      gap: 5px; padding: 0 0 7px; min-width: 19cqw;
+      border-bottom: 1px solid #83efed66;
+      background: linear-gradient(var(--cyan) 0 0) bottom right / 14px 2px no-repeat;
+    }
+    .flight-metric:nth-child(even) { justify-self: end; align-items: end; background-position: bottom left; }
+    .flight-metric:nth-child(n+3) { align-self: end; }
+    .flight-label { color: #a1c5cc; letter-spacing: .1em; }
+    .flight-metric b {
+      flex-direction: row; align-items: baseline; color: #e3f6f9;
+      font-size: clamp(16px,min(4.4cqw,10cqh),46px);
+    }
+    .flight-metric-speed b { color: var(--cyan); }
+    .flight-metric:last-child {
+      position: absolute; top: 50%; left: clamp(9px,1.4vw,24px); transform: translateY(-50%); border: none; background: none;
+    }
+    .flight-metric:last-child b { font-size: clamp(15px,3.6cqw,32px); }
+  }
+  .ship-dashboard .status-panel .fuel-strip {
+    place-self: center end; grid-template-columns: 1fr; gap: 10px;
+    margin: 24px calc(var(--rim-size) + clamp(9px,1.4vw,24px)) 0 0;
+    .fuel-label { flex-direction: row; justify-content: end; }
+    .fuel-label b { color: var(--cyan); }
+  }
+  @media (max-width:620px), (max-height:620px), (max-width:910px) and (orientation:landscape) {
+    --rim-size: 5px;
+    .ship-dashboard .status-panel .flight-module {
+      .module-head { padding-bottom: 6px; }
+      .flight-grid { padding: 7px; }
+      .flight-metric { gap: 1px; padding: 0; border: none; background: none; }
+      .flight-label, .flight-metric b small { font-size: 10px; }
+      .flight-metric b { gap: 1px; }
+    }
+    .ship-dashboard .status-panel .fuel-strip { gap: 3px; margin-right: 12px; }
+  }
+  @media (orientation:landscape) and (max-height:620px), (orientation:landscape) and (max-width:910px) {
+    .ship-dashboard .status-panel .flight-module .module-head { display: none; }
+    .ship-dashboard .status-panel .fuel-strip { margin-top: 0; }
+  }
+  @media (max-width:420px) {
+    .shield-stage .shield-visual { width: 62%; left: 19%; }
+    .ship-dashboard .status-panel .fuel-strip .fuel-label { flex-direction: column; align-items: end; gap: 0; }
+  }
   .controls-content .quantum-control { border: var(--rim-size) solid #283137; border-radius: 7px; box-shadow: var(--glass),var(--lip); }
-  .quantum-control.is-off { background: var(--screen); }
-  .controls-content .quantum-control.is-off::before { top: 2px; bottom: auto; }
-  .quantum-control .orbit-art { filter: hue-rotate(-36deg) saturate(.65); }
   .quantum-idle-label::after {
     content: 'QD   /   MASTER DRIVE'; display: block; margin-top: 8px;
     font: 11px var(--mono); letter-spacing: .14em; color: var(--cyan);
@@ -178,7 +240,6 @@ html[data-theme="aegis"][data-view="ship"] {
   }
   @media (max-width: 620px) {
     .status-panel { grid-template-columns: 1fr; }
-    .shield-visual { width: 90%; }
   }
 }
 
@@ -191,12 +252,6 @@ html[data-theme="aegis"][data-view="walk"] {
   .location-body,.wallet-body { background: linear-gradient(125deg,#14272e,#09141a); }
   .location-tags span { border-radius: 2px; background: #76e7df0d; border-color: #59979282; }
   .location-english { color: var(--muted); }
-  .contract-objective-block {
-    background: linear-gradient(90deg,#77e3df10,transparent 60%),
-      linear-gradient(#a0faff08 1px,transparent 1px) center / 32px 32px,
-      linear-gradient(90deg,#a0faff08 1px,transparent 1px) center / 32px 32px;
-    border: 1px solid #709da241; border-left: 3px solid var(--cyan); border-radius: 2px;
-  }
   .contract-kicker { color: var(--cyan); }
   .contract-progress-track {
     height: 7px; border-radius: 0; background: #25353c;
@@ -204,13 +259,37 @@ html[data-theme="aegis"][data-view="walk"] {
   }
   .contract-progress-track i { background: var(--cyan); }
   .contract-time-block b { text-shadow: none; }
-  .vital-ring-dial { background: #07151c88; }
-  .vital-ring-dial::before {
-    mask: radial-gradient(farthest-side,transparent 84%,black 86%),
-      repeating-conic-gradient(black 0 10deg,transparent 10deg 12deg);
-    mask-composite: intersect;
+  --walk-mark: url('../assets/sc-logo-aegis.svg');
+  --walk-radius: 7px;
+  .brand::before { filter: invert(1) hue-rotate(180deg) saturate(4); }
+  .vital-rings {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    grid-template-rows: repeat(2,minmax(0,1fr));
+    gap: 4px clamp(8px,1vw,16px);
+  }
+  .vital-ring-dial {
+    gap: 1px; padding-bottom: 5px;
+    &::before {
+      inset: auto 0 0; height: 4px;
+      background: linear-gradient(90deg,var(--ring-color) var(--value),#355058 var(--value));
+      mask: repeating-linear-gradient(90deg,black 0 18%,transparent 18% 20%);
+    }
   }
   .vital-ring:not(.is-warning,.is-danger) .vital-ring-reading strong { color: var(--text); }
+  .contract-objective-block {
+    position: relative; border: none;
+    background: linear-gradient(90deg,#77e3df14,transparent),
+      linear-gradient(#a0faff09 1px,transparent 1px) center / 32px 32px,
+      linear-gradient(90deg,#a0faff09 1px,transparent 1px) center / 32px 32px;
+    &::before, &::after {
+      content: ""; position: absolute; width: 16px; height: 16px; border: solid var(--cyan);
+    }
+    &::before { inset: 0 auto auto 0; border-width: 2px 0 0 2px; }
+    &::after { inset: auto 0 0 auto; border-width: 0 2px 2px 0; }
+  }
+  .emote-button {
+    border-radius: 4px; background: var(--metal); box-shadow: var(--lip); border-color: #080d10;
+  }
   .environment-card:not(.is-hazard) .atmosphere-state {
     background: #72dbd410; border-radius: 2px; border-left-color: var(--cyan);
   }
@@ -230,12 +309,64 @@ html[data-theme="aegis"][data-view="walk"] {
   @media (min-width: 911px) and (max-height: 680px) {
     .vital-secondary .vital-stat { padding-block: 4px; gap: 2px; }
     .vital-secondary .vital-stat b { font-size: 18px; }
-    .vital-ring-dial { width: min(50cqw - 10px,50cqh - 8px); gap: 1px; }
-    .vital-ring-reading strong { font-size: 25cqw; }
     .atmosphere-copy { display: flex; align-items: center; gap: 8px; }
     .atmosphere-icon { width: 24px; height: 24px; }
     .wallet-value strong { font-size: 26px; }
   }
+}
+
+html[data-theme="aegis"][data-view="ship"] #quantum-control {
+  background: var(--screen);
+  .aegis-drive { display: block; color: var(--cyan); }
+  .aegis-heat {
+    stroke: var(--amber);
+    /* SVG dash percentages use the normalized diagonal of the viewBox. */
+    stroke-dashoffset: calc((100% - var(--quantum-fill,0%)) * 1.411);
+  }
+  .aegis-locks use { transform: translateY(calc((var(--quantum-calibration-sweep,0%) - 100%) * .1)); }
+  .aegis-vector { fill: currentColor; fill-opacity: 0; }
+  .aegis-transit { opacity: 0; }
+  .aegis-transit path { opacity: .45; }
+  &:is(.is-ready,.is-traveling) {
+    .aegis-heat { stroke: var(--green); }
+    .aegis-vector { fill-opacity: 1; }
+    .aegis-locks use { transform: translateY(0); }
+  }
+  &.is-traveling {
+    .aegis-sight { opacity: 0; }
+    .aegis-transit { opacity: 1; }
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    .aegis-drive { transition: height .44s ease, width .5s ease, opacity .3s ease; }
+    .aegis-locks { transform: rotate(var(--lock-angle,0deg)); transition: transform .16s linear; }
+    .aegis-locks use { transition: transform .16s linear; }
+    .aegis-heat { transition: stroke .42s ease, stroke-dashoffset .12s linear; }
+    .aegis-vector { transition: fill-opacity .36s ease, transform .4s ease; }
+    .aegis-sight { transition: opacity .32s ease, transform .48s ease; }
+    .aegis-transit { transition: opacity .28s ease; }
+    &.is-ready .start-label { animation: aegis-prompt .32s ease .12s backwards; }
+    &.is-traveling {
+      .aegis-sight {
+        transform: scale(2.35);
+        transition: transform .64s cubic-bezier(.42,0,.7,.5), opacity .42s ease-in .16s;
+      }
+      .aegis-vector { transform: scale(.82); }
+      .aegis-transit { transition: opacity .46s ease-in .1s; }
+      .aegis-transit path { animation: aegis-stream .32s linear infinite; }
+      .aegis-transit use { animation: aegis-pass 1.6s linear infinite; }
+      .aegis-transit use:nth-of-type(2) { animation-delay: -.4s; }
+      .aegis-transit use:nth-of-type(3) { animation-delay: -.8s; }
+      .aegis-transit use:nth-of-type(4) { animation-delay: -1.2s; }
+    }
+  }
+}
+@keyframes aegis-prompt { from { opacity: 0; transform: translateY(4px); } }
+@keyframes aegis-stream { to { stroke-dashoffset: -32; } }
+@keyframes aegis-pass {
+  0% { transform: scale(.18); opacity: 0; }
+  35% { transform: scale(.55); opacity: 1; }
+  70% { transform: scale(1.25); opacity: .85; }
+  100% { transform: scale(2.9); opacity: 0; }
 }
 
 .aegis-boot {

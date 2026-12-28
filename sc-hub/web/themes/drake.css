@@ -5,6 +5,10 @@
 .drake-mark { display: none; }
 html[data-theme="drake"] {
   --bg: #10110f;
+  --phosphor: #61ff95;
+  --terminal-font: Menlo, Consolas, monospace;
+  --tube: repeating-linear-gradient(#0002 0 1px,transparent 1px 3px),
+    radial-gradient(ellipse,#092015,#030b07 78%,#010503);
   --panel: #191b18;
   --card: #292b26;
   --line: #45463b;
@@ -105,44 +109,12 @@ html[data-theme="drake"] {
   .shield-label b { font-size: clamp(15px, 5cqw, 27px); }
   .hull-meter { width: min(40cqw, 150px); }
   .shield-label small, .hull-core small, .flight-label, .fuel-label span { color: #d3ba8d; }
-  .fuel-strip { margin: 0 clamp(18px, 2vw, 36px) clamp(16px, 2.5vh, 30px) 0; }
-  /* The two vertical gauges use the live fuel levels from the shared fuel strip. */
-  @media (min-width: 911px) {
-    .status-panel { --fuel-width: clamp(72px,6vw,100px); }
-    .shield-stage { margin-right: var(--fuel-width); }
-    .fuel-strip {
-      place-self: center end; width: var(--fuel-width); gap: 0;
-      grid-template-columns: 1fr 1fr; margin: clamp(33px,5vh,50px) 0 0;
-      padding: 0 4px; text-align: center;
-    }
-    .fuel-item { justify-items: center; gap: 7px; }
-    .fuel-label b { font-size: clamp(10px,.85vw,14px); }
-    .fuel-bar {
-      display: flex; align-items: flex-end; grid-row: 1;
-      width: clamp(12px,1vw,18px); height: clamp(80px,18vh,200px);
-      border: 2px solid #0c0b08; border-radius: 2px;
-      background: #493921; box-shadow: 0 1px #888065,0 -1px #090905;
-    }
-    .fuel-bar i {
-      width: 100%; height: var(--level); transition: height .32s ease;
-      background: linear-gradient(90deg,#de8d31,#ffd38b,#f7b452);
-      box-shadow: 0 0 6px #f09734aa;
-    }
-    .fuel-bar::after { background: repeating-linear-gradient(0deg,#171007 0 2px,transparent 2px 5%); }
-  }
-  .flight-grid { padding: 0 clamp(8px, 1.1vw, 20px); gap: 0; }
-  .flight-metric + .flight-metric { border-top: 1px solid #eeb05b30; }
   .flight-metric b {
     color: #ffe9bf; font-variant-numeric: tabular-nums;
     text-shadow: 0 0 7px #ffae4545;
   }
   .flight-metric b small { color: #c6ac82; letter-spacing: 0; }
   .flight-metric-speed b { color: #ffb653; text-shadow: 0 0 12px #fb922459; }
-  @media (max-width: 620px) {
-    .flight-grid { column-gap: 6px; }
-    .flight-metric { gap: 2px; }
-    .flight-metric:nth-child(-n+3) { border-top: 0; }
-  }
   /* Compact work lamp over a brushed steel nameplate, like an old panel unit. */
   .annunciator-grid {
     gap: clamp(5px, .55vw, 9px); align-content: center;
@@ -512,12 +484,10 @@ html[data-theme="drake"] {
     transition-duration: .055s; transition-timing-function: ease-out;
   }
   .orbit-art #limb stop { stop-color: #cc8937; }
-  .quantum-control .orbit-art { color: var(--cyan); }
-  .quantum-control.is-off .orbit-art { opacity: .55; }
   .quantum-control.is-off::before { inset: 0 auto 0 0; width: 7px; background: var(--hazard); }
   .quantum-idle-label::after {
-    content: "QD  /  MASTER DRIVE"; display: block; margin-top: .6em;
-    font: bold 10px var(--mono); letter-spacing: .14em; color: var(--cyan);
+    content: "DRAK:~# qdrive"; display: block; margin-top: .6em;
+    font: bold clamp(10px,1vw,14px) var(--terminal-font); letter-spacing: 0; color: var(--phosphor);
   }
   .controls-content .quantum-control.is-off:active {
     transform: translateY(4px) scale(.99); filter: brightness(.9) saturate(.9);
@@ -525,37 +495,6 @@ html[data-theme="drake"] {
       inset 0 3px 6px #000c, inset 0 -1px #ffffff14,
       0 1px 0 #090a08, 0 3px 4px #000b;
     transition-duration: .055s; transition-timing-function: ease-out;
-  }
-  .quantum-control:is(.is-ready,.is-traveling) .quantum-start {
-    color: #072416; border: 1px solid #0b3c24;
-    background: linear-gradient(180deg, #c7ffd5 0%, #74e99e 43%, #35c779 100%);
-    box-shadow:
-      inset 0 2px #ffffffb8, inset 0 -4px #147b41,
-      0 3px 0 #0d3e24, 0 5px 7px #0009, 0 0 15px #62f9a05c;
-    font-family: var(--mono); font-weight: 700; text-shadow: 0 1px #d6ffe0;
-  }
-  #quantum-control.is-traveling .quantum-start {
-    color: #321c07; border-color: #704317;
-    background: linear-gradient(180deg, #ffe0a2 0%, #ffb058 48%, #de7d2e 100%);
-    box-shadow:
-      inset 0 2px #fff3cfb8, inset 0 -4px #974313,
-      0 3px 0 #592d10, 0 5px 7px #0009, 0 0 15px #ffac4852;
-    text-shadow: 0 1px #ffe8c2;
-  }
-  .controls-content .quantum-control:is(.is-ready,.is-traveling) .quantum-start:not(:disabled):active {
-    transform: translateY(calc(-50% + 2px)); filter: brightness(.93);
-    box-shadow:
-      inset 0 3px 5px #003a1f80, inset 0 -1px #ffffff66,
-      0 1px 0 #0b3c24, 0 2px 4px #000a;
-    transition-duration: .055s; transition-timing-function: ease-out;
-  }
-  .quantum-control.is-ready .quantum-start {
-    transition: transform .28s cubic-bezier(.18,1.65,.38,1), box-shadow .22s ease-out,
-      filter .16s ease-out, background-color .24s ease, color .18s ease;
-  }
-  #quantum-control.is-traveling .quantum-start {
-    transition: left .48s cubic-bezier(.22,.72,.28,1), background-color .42s ease,
-      transform .28s cubic-bezier(.18,1.65,.38,1), box-shadow .22s ease-out, filter .16s ease-out;
   }
   .screen-toggle {
     color: #d2c5a7; border: 1px solid #14150f; border-top-color: #777564; border-radius: 3px;
@@ -643,17 +582,226 @@ html[data-theme="drake"] {
   }
 }
 
+html[data-theme="drake"][data-view="ship"] {
+  .shield-module .shield-stage { background: var(--tube); }
+  .shield-module .module-head {
+    background: #09130e; color: var(--phosphor);
+    h2 { color: #c0f8d1; }
+    #shield-mode { color: var(--phosphor); font-family: var(--terminal-font); }
+    @media (min-width:621px) {
+      &::before {
+        content: "DRAK:~# exec flight-panel";
+        font: bold clamp(11px,1vw,15px) var(--terminal-font);
+        margin-right: auto;
+      }
+      h2 { margin-right: 1em; }
+    }
+  }
+  /* A row of individually recessed readouts above the main scope. */
+  @media (orientation:portrait) and (min-width:621px), (min-width:911px) and (min-height:621px) {
+    .ship-dashboard .status-panel {
+      grid-template-columns: repeat(2,minmax(0,1fr));
+      grid-template-rows: clamp(70px,10vh,105px) minmax(0,1.65fr) minmax(158px,1fr);
+      grid-template-areas: "flight flight" "shield shield" "power alarms";
+    }
+  }
+  @media (orientation:portrait) and (max-width:620px) and (min-height:760px),
+         (orientation:landscape) and (min-width:740px) and (max-width:910px) and (min-height:370px) {
+    .ship-dashboard .status-panel {
+      grid-template-areas: "flight" "shield" "power" "alarms";
+      grid-template-rows: 44px minmax(0,1fr) clamp(54px,7.6dvh,72px) clamp(78px,11.6dvh,114px);
+      @media (orientation:landscape) {
+        grid-template-rows: 44px minmax(0,1fr) clamp(56px,13dvh,70px) clamp(44px,12dvh,66px);
+      }
+      .flight-module { display: flex; --rim: 3px; }
+      .flight-module .module-head { display: none; }
+      .flight-grid { margin: 3px; }
+      .flight-metric { gap: 2px; }
+      .flight-metric b { font-size: 14px; }
+      .flight-metric b small { font-size: 9px; }
+      .flight-label { font-size: 10px; }
+    }
+  }
+  .status-panel .flight-module {
+    flex-direction: row; border: 0; border-bottom: 1px solid #030403;
+    .module-head {
+      flex-direction: column; justify-content: center; gap: 5px; padding: 0 10px;
+      background: none; border: none;
+    }
+    h2 { font: 600 11px var(--mono); color: var(--muted); }
+    .flight-mode { padding: 3px 8px; background: #15160f; box-shadow: inset 0 2px 4px #000,0 1px #ffffff26; }
+  }
+  .flight-module .flight-grid {
+    grid-template-columns: 1.25fr 1.1fr 1fr .74fr .8fr; grid-template-rows: 1fr;
+    gap: var(--rim); margin: var(--rim) var(--rim) var(--rim) 0; padding: 0; background: none; border: none; box-shadow: none;
+    &::after { display: none; }
+  }
+  .flight-grid .flight-metric {
+    grid-area: auto; flex-direction: column; justify-content: center; align-items: center;
+    border: 2px solid #0b0b07; border-radius: 4px; gap: 4px; container-type: inline-size;
+    box-shadow: inset 0 3px 6px #000,0 1px #78725f,0 -1px 2px #0b0a08;
+    background: repeating-linear-gradient(#0001 0 1px,transparent 1px 3px),
+      linear-gradient(#31281b,#171309 43%,#0e0d08 44%,#221d12);
+    b { font: 600 min(19cqw,3.6vh)/1 var(--num); letter-spacing: .025em; gap: 2px; }
+    b small { font-size: clamp(9px,9cqw,13px); }
+    .flight-label { font-size: clamp(10px,1vw,14px); }
+  }
+  .flight-grid .flight-metric-speed b { font-size: min(22cqw,4.1vh); }
+  @media (orientation:portrait) and (min-width:621px), (min-width:911px) and (min-height:621px) {
+    .status-panel .shield-module .shield-stage { margin-inline: clamp(60px,7vw,104px); }
+    .ship-dashboard .status-panel .fuel-strip {
+      place-self: center stretch; width: auto; justify-content: space-between;
+      grid-template-columns: repeat(2,clamp(60px,7vw,104px)); margin: 32px 0 0; padding: 0;
+      pointer-events: none;
+    }
+    .fuel-item { justify-items: center; gap: 7px; }
+    .fuel-label b { font-size: clamp(10px,.85vw,14px); }
+    .fuel-strip .fuel-item .fuel-bar {
+      display: flex; align-items: flex-end; grid-row: 1;
+      width: 18px; height: clamp(64px,15vh,186px);
+      border: 2px solid #0c0b08; border-radius: 2px;
+      background: #493921; box-shadow: 0 1px #888065,0 -1px #090905;
+    }
+    .fuel-bar i {
+      width: 100%; height: var(--level); transition: height .32s ease;
+      background: linear-gradient(90deg,#de8d31,#ffd38b,#f7b452);
+      box-shadow: 0 0 6px #f09734aa;
+    }
+    .fuel-bar::after { background: repeating-linear-gradient(0deg,#171007 0 2px,transparent 2px 5%); }
+  }
+  .controls-content #quantum-control {
+    background: var(--tube);
+    .quantum-title .eyebrow, .quantum-stat b { color: var(--phosphor); font-family: var(--terminal-font); }
+    .quantum-preflight { font-family: var(--terminal-font); }
+    .quantum-preflight span::before, .quantum-title .eyebrow::before { content: "> "; color: var(--phosphor); }
+    @media (max-width:620px) {
+      .quantum-title .eyebrow::before { content: none; }
+    }
+    box-shadow: inset 0 4px 14px #000b, inset 0 0 0 2px #050604,0 1px #817960;
+    border: 1px solid #393a30;
+    &.is-off::before { display: block; }
+    .drake-drive {
+      max-width: 100%;
+      display: block; color: var(--phosphor); font: bold 16px var(--terminal-font);
+    }
+    &:not(.is-off) .drake-drive {
+      max-width: 58%; margin-right: 21%;
+    }
+    .drake-brackets {
+      --offset: calc((100% - var(--quantum-calibration-sweep,0%)) * .085);
+      .drake-left { transform: translateX(calc(-1 * var(--offset))); }
+      .drake-right { transform: translateX(var(--offset)); }
+    }
+    .drake-charge {
+      color: var(--amber);
+      clip-path: inset(0 calc(100% - var(--quantum-fill,0%)) 0 0);
+      transform-box: fill-box;
+    }
+    .drake-wake { opacity: 0; stroke-width: 2; }
+    .quantum-start span {
+      font: bold clamp(12px,1vw,16px) var(--terminal-font);
+      padding: 1px .65em; color: #041409; background: var(--phosphor);
+    }
+    .quantum-start span::before { content: "> "; }
+    .quantum-start .cancel-label { background: var(--amber); }
+    .quantum-start:active span { transform: translateY(2px); filter: brightness(1.3); }
+    &.is-off .drake-charge { clip-path: inset(0); }
+    &:is(.is-ready,.is-traveling) {
+      .drake-brackets { --offset: 0%; }
+      .drake-charge { clip-path: inset(0); color: var(--phosphor); }
+    }
+    &.is-traveling {
+      .drake-brackets { transform: scaleX(1.7); opacity: 0; }
+      .drake-vessel { transform: translateX(51px) scale(.68); }
+      .drake-wake { opacity: 1; }
+    }
+    @media (prefers-reduced-motion:no-preference) {
+      .drake-drive { transition: height .4s ease, width .35s ease, max-width .35s ease, margin-right .35s ease, opacity .3s; }
+      .drake-brackets { transition: transform .36s ease, opacity .28s; }
+      .drake-brackets path { transition: transform .15s linear; }
+      .drake-charge { transition: clip-path .16s linear, color .35s; }
+      .drake-vessel { transition: transform .58s cubic-bezier(.4,0,.2,1); }
+      .drake-wake { transition: opacity .28s; }
+      &.is-ready .start-label { animation: drake-engage .38s ease; }
+      &.is-traveling .drake-wake {
+        transition-delay: .22s;
+        path { animation: drake-thrust .34s linear infinite; }
+        path:first-child { animation-duration: .63s; }
+        path:nth-child(3) { animation-duration: .23s; }
+        path:last-child { animation-duration: .17s; }
+      }
+    }
+  }
+}
+@keyframes drake-type { from { clip-path: inset(0 68% 0 0); } to { clip-path: inset(0); } }
+@keyframes drake-cursor { 50% { opacity: 0; } }
+@keyframes drake-thrust { to { stroke-dashoffset: 80; } }
+@keyframes drake-engage { from { opacity: 0; transform: translateY(4px); } }
+
 html[data-theme="drake"][data-view="walk"] {
   .walk-dashboard .walk-card { --rim: clamp(6px,.65vw,10px); background: var(--steel-panel); }
+  --walk-mark: url('../assets/drake-mark.svg');
+  --walk-radius: 3px;
+  .brand::before { filter: invert(72%) sepia(80%) saturate(880%) hue-rotate(332deg); }
+  .walk-dashboard :is(.contract-body,.contract-empty) {
+    border-radius: 6px; padding: clamp(14px,2vw,28px);
+    background: var(--tube); color: var(--phosphor);
+    font-family: var(--terminal-font);
+    &::after { background: none; }
+  }
+  .contract-title-block {
+    border-bottom: 1px dashed #61ff9559;
+    &::before {
+      content: "DRAK:~# cat /log/contract";
+      font: bold clamp(12px,1.12vw,17px) var(--terminal-font);
+    }
+  }
+  .contract-title { color: #ceffdc; }
+  .contract-giver, .contract-giver b, .contract-progress-head span { color: #8ad7a3; font-size: 13px; }
+  .contract-giver small::before { content: "> "; }
   .contract-objective-block {
-    background: linear-gradient(110deg,#ffae441f,#ffc36305);
-    border: 1px solid #c48e495e; border-left: 3px solid var(--cyan); border-radius: 2px;
+    padding: 4px 0; background: none; box-shadow: none; border: none;
+  }
+  .contract-kicker {
+    color: var(--phosphor); font: bold clamp(13px,1.12vw,17px) var(--terminal-font);
+    &::before { content: "[ "; }
+    &::after { content: " ]"; }
+  }
+  .contract-objective {
+    color: #b1ffca; text-shadow: 0 0 7px #54ff8333;
+    &::after {
+      content: ""; display: inline-block; width: .52em; height: .96em;
+      vertical-align: -.1em; margin-left: .28em; background: var(--phosphor);
+    }
+  }
+  .contract-progress-head b { color: var(--phosphor); font-family: var(--terminal-font); }
+  .contract-time-block span { color: var(--amber); }
+  .contract-time-block b { font-family: var(--terminal-font); }
+  @media (prefers-reduced-motion:no-preference) {
+    .contract-title-block::before {
+      align-self: start; width: max-content;
+      animation: drake-type .54s steps(17) both;
+    }
+    .contract-objective::after { animation: drake-cursor .86s step-end 3; }
+  }
+  @media (max-width:910px), (max-height:720px) {
+    .contract-title-block { gap: 4px; padding-bottom: 7px; }
+    .contract-objective-block { gap: 4px; }
+    .contract-time-block b { font-size: 24px; }
+  }
+  .emote-featured .emote-button {
+    border: 1px solid #14150f; border-radius: 4px; box-shadow: var(--key-edge);
+    background: var(--key-face); color: var(--text);
+    &:is(:active,.is-sent,[aria-expanded="true"]) {
+      transform: translateY(3px); color: var(--amber);
+      box-shadow: inset 0 2px 5px #0009, inset 0 -2px var(--amber);
+    }
   }
   .contract-progress-track {
-    height: 9px; border-radius: 1px; background: #493921;
+    height: 10px; border-radius: 0; background: #153e25;
     mask: repeating-linear-gradient(90deg,black 0 calc(4% - 2px),transparent 0 4%);
   }
-  .contract-progress-track i { background: var(--amber); box-shadow: none; }
+  .contract-progress-track i { background: var(--phosphor); box-shadow: none; }
   .contract-time-block b,.wallet-value strong { color: var(--amber); text-shadow: 0 0 10px #fa9b2540; }
   .location-tags span { border-radius: 2px; background: #392916; border-color: #90642e; }
   .vital-ring { width: 100%; }

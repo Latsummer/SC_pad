@@ -47,6 +47,13 @@ button {
   font: inherit;
 }
 
+/* The dashboard supplies its own press feedback. Keep native keyboard focus. */
+button, .control-card, .quantum-control {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 button:focus-visible {
   outline: 2px solid var(--cyan);
   outline-offset: 2px;
@@ -195,10 +202,12 @@ button:focus-visible {
   -webkit-tap-highlight-color: transparent;
 }
 
-.screen-toggle:hover {
-  color: var(--text);
-  border-color: var(--cyan);
-  background: rgba(19, 37, 62, 0.72);
+@media (hover: hover) {
+  .screen-toggle:hover {
+    color: var(--text);
+    border-color: var(--cyan);
+    background: rgba(19, 37, 62, 0.72);
+  }
 }
 
 .screen-toggle svg {
@@ -628,9 +637,11 @@ button:focus-visible {
   transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease;
 }
 
-.power-toggle:hover {
-  border-color: rgba(92, 215, 237, 0.45);
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .power-toggle:hover {
+    border-color: rgba(92, 215, 237, 0.45);
+    transform: translateY(-1px);
+  }
 }
 
 .power-toggle span {
@@ -672,8 +683,10 @@ button:focus-visible {
   white-space: nowrap;
 }
 
-.power-mini:not(:disabled):hover {
-  border-color: rgba(92, 215, 237, 0.38);
+@media (hover: hover) {
+  .power-mini:not(:disabled):hover {
+    border-color: rgba(92, 215, 237, 0.38);
+  }
 }
 
 .power-mini:disabled {
@@ -865,9 +878,11 @@ button:focus-visible {
   display: block;
 }
 
-.quantum-control:not(.is-cooling):hover {
-  border-color: rgba(92, 215, 237, 0.36);
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .quantum-control:not(.is-cooling):hover {
+    border-color: rgba(92, 215, 237, 0.36);
+    transform: translateY(-1px);
+  }
 }
 
 .quantum-mode-toggle {
@@ -1050,9 +1065,11 @@ button:focus-visible {
   box-shadow: 0 0 18px rgba(93, 229, 171, 0.28);
 }
 
-.quantum-control.is-ready .quantum-start:not(:disabled):hover {
-  transform: translate(-50%, calc(-50% - 1px));
-  filter: brightness(1.08);
+@media (hover: hover) {
+  .quantum-control.is-ready .quantum-start:not(:disabled):hover {
+    transform: translate(-50%, calc(-50% - 1px));
+    filter: brightness(1.08);
+  }
 }
 
 .quantum-control.is-cooling .quantum-start:disabled {
@@ -1320,9 +1337,11 @@ button.control-card,
   grid-column: 1 / -1;
 }
 
-.control-card:hover {
-  border-color: rgba(92, 215, 237, 0.5);
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .control-card:hover {
+    border-color: rgba(92, 215, 237, 0.5);
+    transform: translateY(-1px);
+  }
 }
 
 .control-card.is-active {
@@ -1379,9 +1398,11 @@ button.control-card,
 }
 
 .control-card.is-active .control-icon,
-.control-card:hover .control-icon {
-  color: var(--cyan);
-  border-color: rgba(92, 215, 237, 0.34);
+@media (hover: hover) {
+  .control-card:hover .control-icon {
+    color: var(--cyan);
+    border-color: rgba(92, 215, 237, 0.34);
+  }
 }
 
 .control-card.is-busy .control-icon {
@@ -1431,28 +1452,24 @@ button.control-card,
   display: block;
 }
 
+@media (hover: hover) {
+  .door-lock-toggle:hover {
+    color: var(--text-soft);
+  }
+
+  .door-lock-toggle:hover::before {
+    box-shadow:
+      inset 0 0 0 1px rgba(92, 215, 237, 0.48),
+      inset 0 1px rgba(255, 255, 255, 0.1),
+      inset 0 -1px rgba(0, 0, 0, 0.68);
+  }
+}
+
 .door-lock-toggle.is-locked {
   color: var(--amber);
 }
 
-.door-lock-toggle:hover {
-  color: var(--text-soft);
-}
-
-.door-lock-toggle:hover::before {
-  box-shadow:
-    inset 0 0 0 1px rgba(92, 215, 237, 0.48),
-    inset 0 1px rgba(255, 255, 255, 0.1),
-    inset 0 -1px rgba(0, 0, 0, 0.68);
-}
-
-.door-lock-toggle.is-locked,
-.door-lock-toggle.is-locked:hover {
-  color: var(--amber);
-}
-
-.door-lock-toggle.is-locked::before,
-.door-lock-toggle.is-locked:hover::before {
+.door-lock-toggle.is-locked::before {
   background:
     linear-gradient(135deg, rgba(244, 182, 60, 0.2), transparent 54%),
     linear-gradient(180deg, #3a3527 0, #242017 52%, #171612 100%);
@@ -1491,30 +1508,28 @@ button.control-card,
   white-space: nowrap;
 }
 
-.light-amp-toggle:hover,
-.cruise-toggle:hover {
-  color: var(--text-soft);
-}
+@media (hover: hover) {
+  .light-amp-toggle:hover,
+  .cruise-toggle:where(:enabled):hover {
+    color: var(--text-soft);
+  }
 
-.light-amp-toggle:hover::before,
-.cruise-toggle:hover::before {
-  box-shadow:
-    inset 0 0 0 1px rgba(92, 215, 237, 0.48),
-    inset 0 1px rgba(255, 255, 255, 0.1),
-    inset 0 -1px rgba(0, 0, 0, 0.68);
+  .light-amp-toggle:hover::before,
+  .cruise-toggle:where(:enabled):hover::before {
+    box-shadow:
+      inset 0 0 0 1px rgba(92, 215, 237, 0.48),
+      inset 0 1px rgba(255, 255, 255, 0.1),
+      inset 0 -1px rgba(0, 0, 0, 0.68);
+  }
 }
 
 .light-amp-toggle.is-on,
-.light-amp-toggle.is-on:hover,
-.cruise-toggle.is-on,
-.cruise-toggle.is-on:hover {
+.cruise-toggle.is-on {
   color: var(--amber);
 }
 
 .light-amp-toggle.is-on::before,
-.light-amp-toggle.is-on:hover::before,
-.cruise-toggle.is-on::before,
-.cruise-toggle.is-on:hover::before {
+.cruise-toggle.is-on::before {
   background:
     linear-gradient(135deg, rgba(244, 182, 60, 0.2), transparent 54%),
     linear-gradient(180deg, #3a3527 0, #242017 52%, #171612 100%);
@@ -1530,8 +1545,7 @@ button.control-card,
   filter: none;
 }
 
-.cruise-toggle:disabled::before,
-.cruise-toggle:disabled:hover::before {
+.cruise-toggle:disabled::before {
   background: linear-gradient(180deg, #2a2d31 0, #1d2023 52%, #15171a 100%);
   box-shadow:
     inset 0 0 0 1px rgba(121, 146, 158, 0.2),
@@ -1573,9 +1587,11 @@ button.control-card:focus-visible,
   transition: border-color 0.18s ease, color 0.18s ease;
 }
 
-.footer-actions button:hover {
-  border-color: var(--line-strong);
-  color: var(--cyan);
+@media (hover: hover) {
+  .footer-actions button:hover {
+    border-color: var(--line-strong);
+    color: var(--cyan);
+  }
 }
 
 @media (max-width: 1180px) {
@@ -1942,8 +1958,10 @@ button.control-card:focus-visible,
   transition: color 0.16s ease, background 0.16s ease;
 }
 
-.view-switch button:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .view-switch button:hover {
+    color: var(--text);
+  }
 }
 
 .view-switch button.is-active {
@@ -3428,3 +3446,94 @@ button.control-card:focus-visible,
 .orbit-art { display: none; }
 
 .drive-frame { display: none; }
+
+/* The artwork doubles as the launch/cancel target for every theme. */
+html[data-theme][data-view="ship"] .controls-content #quantum-control {
+  &.is-off { --drive-width: 57%; }
+  &::before, &::after, .orbit-art, .quantum-icon, .quantum-ready-glow,
+  .drive-frame, .quantum-flight, .quantum-heat, .quantum-cooldown::before { display: none; }
+  .quantum-art {
+    position: absolute; right: 0; top: 0; width: var(--drive-width,100%); height: 100%;
+    pointer-events: none;
+  }
+  &:is(.is-ready,.is-traveling,.is-cooling) .quantum-art { height: calc(100% - 22px); }
+  &.is-cooling .quantum-art { opacity: .35; }
+  .quantum-mode-toggle { align-items: start; flex-direction: column; justify-content: center; padding: 0 3%; gap: 5px; }
+  .quantum-stat b, .quantum-title .eyebrow { color: var(--cyan); }
+  &:is(.is-ready,.is-traveling) .quantum-start, &.is-cooling .quantum-cooldown {
+    inset: 0 0 0 auto; transform: none; width: 100%; height: 100%;
+    align-items: end; justify-content: center; padding: 0 0 7px;
+    background: none; box-shadow: none; border: none; color: var(--cyan);
+    animation: none; transition: none; -webkit-tap-highlight-color: transparent;
+  }
+  .quantum-start span::before { content: "点击"; }
+  &.is-traveling .quantum-start { color: var(--amber); }
+  &:has(.quantum-start:enabled:active) .quantum-art { filter: brightness(1.5); }
+  &.is-cooling .quantum-title .eyebrow { display: none; }
+  @media (max-height:740px), (orientation:portrait), (max-width:910px) {
+    &:not(.is-off) {
+      .quantum-start, .quantum-cooldown { font-size: 11px; padding-bottom: 4px; }
+      &:is(.is-ready,.is-traveling,.is-cooling) .quantum-art { height: calc(96% - 18px); }
+    }
+  }
+}
+
+/* Keep the centre free for each manufacturer's drive. The left edge exits
+   quantum mode while the central animation launches or cancels travel. */
+.quantum-preflight { display: none; }
+html[data-view="ship"][data-theme] .ship-dashboard .controls-content #quantum-control:not(.is-off) {
+  &:not(.is-traveling), &.no-destination.no-eta.no-distance {
+    .quantum-route, #quantum-destination { display: none; }
+    .quantum-header { width: auto; }
+    .quantum-title .eyebrow { font-size: 13px; }
+  }
+  &:is(.is-spooling,.is-spooled,.is-ready,.is-cooling) .quantum-header { display: none; }
+  &:is(.is-spooling,.is-spooled,.is-ready):not(.is-cooling) .quantum-preflight {
+    display: flex; position: absolute; inset: 0 5%; align-items: center; justify-content: space-between;
+    color: var(--preflight-color,var(--text)); font-size: clamp(12px,1.55vh,16px); letter-spacing: .06em;
+    text-shadow: 0 1px 6px #0a1e39;
+  }
+  &:is(.is-spooled,.is-ready) #quantum-heat-status,
+  &.is-calibrated #quantum-alignment-status { color: var(--cyan); }
+  &.is-ready, &.is-traveling {
+    .quantum-start { width: 80%; padding-right: 20%; }
+    .quantum-mode-toggle { flex-direction: row; align-items: center; justify-content: start; padding-left: 5%; }
+  }
+  &.no-destination {
+    #quantum-destination { display: none; }
+    .quantum-title .eyebrow { font-size: 15px; color: white; }
+  }
+  &.is-traveling {
+    .quantum-mode-toggle {
+      flex-direction: row; align-items: center; justify-content: space-between;
+      padding-inline: 5%; text-shadow: 0 1px 6px #0a1e39;
+    }
+    .quantum-header { width: 27%; }
+    .quantum-title { min-width: 0; }
+    #quantum-destination { font-size: clamp(13px,1.8vh,18px); }
+    .quantum-route { width: 28%; flex-direction: column; align-items: end; gap: 5px; }
+    .quantum-stat { width: 100%; flex-direction: column; align-items: end; gap: 2px; white-space: nowrap; }
+    .quantum-stat small { font-size: 12px; }
+    .quantum-stat b { font-size: 15px; }
+    @media (max-height:740px), (orientation:portrait), (max-width:910px) {
+      .quantum-route { width: max(29%, 120px); }
+      .quantum-stat { flex-direction: row; align-items: baseline; justify-content: end; gap: 6px; }
+      .quantum-stat b { min-width: 6ch; text-align: right; }
+      .quantum-stat small { font-size: 11px; }
+      .quantum-stat b { font-size: 13px; }
+    }
+    @media (max-width:360px) {
+      .quantum-route { width: 107px; }
+      .quantum-stat b { font-size: 12px; }
+    }
+  }
+  &.no-eta .quantum-stat:first-child, &.no-distance .quantum-stat:last-child,
+  &.no-eta.no-distance .quantum-route { display: none; }
+  @media (prefers-reduced-motion:no-preference) {
+    &.is-traveling :is(.quantum-header,.quantum-route) { animation: quantum-route-in .4s .23s both; }
+  }
+  @media (max-width:620px), (max-height:620px) {
+    .quantum-preflight { letter-spacing: 0; }
+  }
+}
+@keyframes quantum-route-in { from { opacity: 0; } }
