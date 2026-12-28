@@ -315,46 +315,9 @@ html[data-theme="aegis"][data-view="walk"] {
   }
 }
 
-html[data-theme="aegis"][data-view="ship"] .controls-content #quantum-control {
-  --drive-width: 57%;
-  background: var(--screen);
-  &::before, &::after, .orbit-art, .quantum-icon, .quantum-ready-glow,
-  .drive-frame, .quantum-flight, .quantum-heat, .quantum-cooldown::before { display: none; }
-  .aegis-drive {
-    display: block; position: absolute; right: 0; top: 0; width: var(--drive-width); height: 100%;
-    pointer-events: none;
-  }
-  &:is(.is-ready,.is-traveling,.is-cooling) .aegis-drive { height: calc(100% - 22px); }
-  &.is-cooling .aegis-drive { opacity: .35; }
-  .quantum-mode-toggle { align-items: start; flex-direction: column; justify-content: center; padding: 0 3%; gap: 5px; }
-  .quantum-header, .quantum-route { width: 41%; max-width: none; }
-  .quantum-route { flex-direction: column; align-items: start; gap: 3px; }
-  .quantum-stat { width: 100%; justify-content: space-between; white-space: nowrap; }
-  .quantum-stat b, .quantum-title .eyebrow { color: var(--cyan); }
-  &:is(.is-ready,.is-traveling) .quantum-start, &.is-cooling .quantum-cooldown {
-    inset: 0 0 0 auto; transform: none; width: var(--drive-width); height: 100%;
-    align-items: end; justify-content: center; padding: 0 0 7px;
-    background: none; box-shadow: none; border: none; color: var(--cyan);
-    animation: none; transition: none; -webkit-tap-highlight-color: transparent;
-  }
-  .quantum-start span::before { content: "点击"; }
-  &.is-traveling .quantum-start { color: var(--amber); }
-  &:has(.quantum-start:enabled:active) .aegis-drive { filter: brightness(1.5); }
-  &.is-cooling .quantum-title .eyebrow { display: none; }
-  @media (max-height:740px), (orientation:portrait), (max-width:910px) {
-    &:not(.is-off) {
-      --drive-width: 40%;
-      .quantum-mode-toggle { flex-direction: row; align-items: center; justify-content: start; gap: 2%; }
-      .quantum-header { width: 25%; }
-      .quantum-route { width: 31%; }
-      .quantum-stat b { font-size: 11px; }
-      .quantum-start, .quantum-cooldown { font-size: 11px; padding-bottom: 4px; }
-      &:is(.is-ready,.is-traveling,.is-cooling) .aegis-drive { height: calc(96% - 18px); }
-    }
-  }
-}
 html[data-theme="aegis"][data-view="ship"] #quantum-control {
-  .aegis-drive { color: var(--cyan); }
+  background: var(--screen);
+  .aegis-drive { display: block; color: var(--cyan); }
   .aegis-heat {
     stroke: var(--amber);
     /* SVG dash percentages use the normalized diagonal of the viewBox. */

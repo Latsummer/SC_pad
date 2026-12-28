@@ -10,12 +10,12 @@
   <script src="./theme-init.js?v=theme-7"></script>
   <title>SC Pad · RSI 飞船控制台</title>
   <link rel="stylesheet" href="./styles.css?v=fullscreen-2" />
-  <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-10" />
-  <link rel="stylesheet" href="./themes/walk-holo.css?v=holo-walk-26" />
+  <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-11" />
+  <link rel="stylesheet" href="./themes/walk-holo.css?v=holo-walk-27" />
   <link rel="stylesheet" href="./rsi-reveal.css" />
   <link rel="stylesheet" href="./origin-reveal.css" />
   <link rel="stylesheet" href="./themes/origin.css?v=origin-6" />
-  <link rel="stylesheet" href="./themes/drake.css?v=drake-2" />
+  <link rel="stylesheet" href="./themes/drake.css?v=drake-3" />
   <link rel="stylesheet" href="./drake-reveal.css" />
   <link rel="stylesheet" href="./themes/aegis.css" />
   <link rel="stylesheet" href="./themes/gatac.css" />
@@ -407,6 +407,33 @@
                 <circle cx="-119" cy="24.3" r="4" fill="#ffaf77" stroke="none"/>
                 <circle cx="-119" cy="24.3" r="9" stroke="#ffaf77" opacity=".6"/>
                 <circle cx="94" cy="-29.7" r="2.8" fill="currentColor"/>
+              </g>
+            </svg>
+            <svg class="drake-drive" display="none" aria-hidden="true" viewBox="-150 -66 300 132" fill="currentColor">
+              <defs>
+                <g id="drake-skiff" text-anchor="middle" xml:space="preserve">
+                  <text x="-32" y="-37">__</text>
+                  <text x="-20" y="-23">\##\</text>
+                  <text x="-7" y="-9">_\\###\_____</text>
+                  <text x="0" y="5">|##|=======[]====&gt;</text>
+                  <text x="-7" y="19">¯//###/¯¯¯¯¯</text>
+                  <text x="-20" y="33">/##/</text>
+                  <text x="-32" y="47">¯¯</text>
+                </g>
+              </defs>
+              <g class="drake-wake" fill="none" stroke="currentColor">
+                <path d="M-150 -50H150 M-150 50H150" stroke-dasharray="24 12 4 40"/>
+                <path d="M-150 -36H150 M-150 36H150" stroke-dasharray="6 8 20 46" opacity=".6"/>
+                <path d="M-150 -17H-38 M-150 17H-38" stroke-dasharray="34 12 5 29"/>
+                <path d="M-150 0H-12" stroke-dasharray="60 7 8 5" stroke-width="5" stroke="#ffb052"/>
+              </g>
+              <g class="drake-brackets" fill="none" stroke="currentColor" stroke-width="3">
+                <path class="drake-left" d="M-91 -38H-105V38H-91 M-115 0H-99"/>
+                <path class="drake-right" d="M91 -38H105V38H91 M115 0H99"/>
+              </g>
+              <g class="drake-vessel">
+                <use href="#drake-skiff" opacity=".42"/>
+                <use href="#drake-skiff" class="drake-charge"/>
               </g>
             </svg>
             <svg class="aegis-drive" display="none" aria-hidden="true" viewBox="-136 -66 272 132" fill="none" stroke="currentColor">
@@ -885,6 +912,6 @@
     </footer>
   </main>
 
-  <script type="module" src="./app.js?v=flight-14"></script>
+  <script type="module" src="./app.js?v=flight-15"></script>
 </body>
 </html>

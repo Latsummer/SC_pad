@@ -68,7 +68,7 @@ const themes = {
   drake: {
     name: 'Drake', manufacturer: 'DRAKE INTERPLANETARY', demoShip: '黑弯刀',
     demoClass: 'DRAK_Cutlass_Black',
-    shieldText: "#ffedc8", shieldCaption: "#d3ba8d",
+    shieldText: "#caffd9", shieldCaption: "#8bd7a1", projectionColor: 0x82ffab,
     shield: [1, 0.61, 0.18], reveal: drakeReveal,
   },
   origin: {

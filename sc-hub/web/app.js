@@ -1424,7 +1424,7 @@ function renderQuantum() {
   if (theme === 'crusader') return;
   const card = document.querySelector('#quantum-control');
   // Keep inherited progress changes local to the SVG where possible.
-  const drive = ['misc', 'argo', 'aegis'].includes(theme) ? card.querySelector('.' + theme + '-drive') : card;
+  const drive = ['misc', 'argo', 'aegis', 'drake'].includes(theme) ? card.querySelector('.' + theme + '-drive') : card;
   if (drive === card && theme !== 'mirai' && theme !== 'anvil') {
     card.querySelector('.drive-frame rect').style.strokeDashoffset = String(100 * (1 - calibrationProgress));
   }
