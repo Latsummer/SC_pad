@@ -1,4 +1,4 @@
-.brand-mark .anvil-mark, .anvil-starting .console { display: none; }
+.anvil-drive, .brand-mark .anvil-mark, .anvil-starting .console { display: none; }
 .anvil-boot {
   position: fixed; inset: 0; z-index: 10000; overflow: hidden; pointer-events: none;
   background: radial-gradient(ellipse at 46% 42%,#f2f3e9,transparent 69%),
@@ -50,14 +50,119 @@ html[data-theme="anvil"][data-view="ship"] {
   .shield-visual::before { background: none; }
   .shield-engraving > .anvil-director { display: inline; color: #75e6c9c9; }
   .fuel-strip b, .flight-mode b, .quantum-control .quantum-label { color: var(--cyan); }
-  .controls-content .quantum-control {
+  /* One flight director stays on screen from standby through transit. */
+  #quantum-control {
+    /* Keep the animated SVG outside size queries during telemetry updates. */
     background: var(--glass); border: 1px solid #405052; box-shadow: var(--bezel);
+    &::before, &::after, .orbit-art, .quantum-icon, .quantum-heat, .quantum-ready-glow,
+    .drive-frame, .quantum-flight { display: none; }
+    .anvil-course {
+      display: block; position: absolute; height: 94%; width: 38%; left: 36%; top: 3%;
+      color: #71ead1; pointer-events: none;
+      mask-image: linear-gradient(transparent,#000 19% 82%,transparent);
+    }
+    &.is-off .anvil-course { width: 55%; left: 43%; }
+    .anvil-target { stroke: var(--amber); }
+    .anvil-gates, .anvil-slipstream, .anvil-plumes { display: none; }
+    &:is(.is-spooling,.is-spooled) {
+      --lock-gap: calc((100% - var(--quantum-calibration-sweep)) * .24);
+    }
+    &.is-off { --lock-gap: 12%; }
+    .anvil-lock-left { transform: translateX(calc(-1 * var(--lock-gap,0%))); }
+    .anvil-lock-right { transform: translateX(var(--lock-gap,0%)); }
+    &:is(.is-ready,.is-traveling) .anvil-target { stroke: currentColor; fill: #71ead13b; }
+    &:is(.is-cooling,.is-arrived) .anvil-course { opacity: .3; }
+    &:not(.is-off) .quantum-mode-toggle {
+      padding: 4px 3%; gap: clamp(4px,1vh,10px); flex-direction: column;
+      align-items: start; justify-content: center;
+    }
+    .quantum-header { width: 35%; max-width: none; }
+    .quantum-title { gap: 4px; }
+    .quantum-title .eyebrow { color: var(--cyan); letter-spacing: .05em; white-space: nowrap; }
+    .quantum-title strong { color: var(--text); line-height: 1.2; }
+    .quantum-route { flex-direction: column; align-items: start; gap: 3px; }
+    .quantum-stat { width: 100%; justify-content: space-between; white-space: nowrap; }
+    .quantum-stat small { color: var(--muted); }
+    .quantum-stat b { font-family: monospace; color: var(--text); }
+    &:is(.is-spooling,.is-spooled):not(.is-cooling) .anvil-drive {
+      display: grid; position: absolute; right: 4%; top: 50%; transform: translateY(-50%);
+      width: 21%; gap: clamp(3px,1.4vh,16px); pointer-events: none; font-size: 11px; color: var(--amber);
+    }
+    .anvil-drive span { --level: var(--quantum-fill); }
+    .anvil-drive span + span { --level: var(--quantum-calibration-sweep); color: var(--cyan); }
+    .anvil-drive span::after {
+      content: ""; display: block; height: clamp(5px,1.2vh,10px); margin-top: 4px;
+      background: linear-gradient(90deg,currentColor var(--level),#304547 var(--level));
+      mask-image: repeating-linear-gradient(90deg,black 0 8%,transparent 8% 10%);
+    }
+    &:is(.is-ready,.is-traveling) .quantum-start, .quantum-cooldown {
+      --key: #8fffdc; left: auto; right: 4%; width: 21%; height: 58%;
+      justify-content: center; padding: 0; color: var(--key); border-radius: 5px;
+      border: 1px solid color-mix(in srgb,var(--key) 52%,#142427);
+      background: linear-gradient(#1d292b,#101b1d);
+      box-shadow: inset 0 -3px #070e11,inset 0 1px #ffffff29,0 2px 4px #0009;
+      transition: none; animation: none; font-weight: 650;
+    }
+    &.is-traveling .quantum-start { --key: var(--amber); }
+    .quantum-start::after {
+      content: ""; position: absolute; inset: auto 24% 16%; height: 3px;
+      background: var(--key); box-shadow: 0 0 8px var(--key);
+    }
+    .quantum-start:not(:disabled):active { transform: translateY(calc(-50% + 2px)); }
+    &.is-cooling .quantum-cooldown { --key: #ff9783; font-size: 12px; }
+    .quantum-cooldown::before { display: none; }
+    &.is-cooling .quantum-title .eyebrow { display: none; }
+    &.is-cooling .quantum-cooldown { box-shadow: none; background: #ff785610; }
+    .quantum-stat small { min-width: 4em; text-align: left; }
+    .quantum-stat b { text-align: right; }
+
   }
-  .quantum-control .orbit-art { display: none; }
-  .quantum-control.is-off .anvil-course {
-    display: block; position: absolute; height: 92%; width: 55%; right: 1%; top: 4%;
-    color: #71ead1; pointer-events: none;
-    mask-image: linear-gradient(transparent,#000 18% 83%,transparent);
+  @media (prefers-reduced-motion: no-preference) {
+    .anvil-course { transition: left .36s ease, width .36s ease; }
+    #quantum-control:is(.is-spooling,.is-spooled,.is-ready,.is-traveling):not(.is-cooling) {
+      .anvil-rungs { transform-origin: 120px 43px; animation: anvil-runway .68s linear infinite; }
+      .anvil-fighter { transform-origin: 120px 90px; animation: anvil-approach 3.6s ease-in-out infinite; }
+      .anvil-plumes { display: block; transform-origin: 120px 99px; transform: scaleY(.42); opacity: .7; }
+      &.is-spooled .anvil-rungs, &.is-ready .anvil-rungs { animation-duration: .36s; }
+      &.is-traveling {
+        .anvil-rungs { display: none; }
+        .anvil-rails { opacity: .22; }
+        .anvil-fighter { animation: anvil-bank 2.4s ease-in-out infinite; }
+        .anvil-plumes { transform: scaleY(1.4); fill: #dcfff5; }
+        .anvil-gates, .anvil-slipstream {
+          display: block;
+          > * { transform-origin: 120px 43px; animation: anvil-transit 1.28s linear infinite; }
+          > :nth-child(2) { animation-delay: -.32s; }
+          > :nth-child(3) { animation-delay: -.64s; }
+          > :nth-child(4) { animation-delay: -.96s; }
+        }
+        .anvil-slipstream {
+          stroke-width: .7; stroke: #beffef;
+          > * { animation: anvil-streak .72s linear infinite; }
+          > :nth-child(2) { animation-delay: -.24s; }
+          > :nth-child(3) { animation-delay: -.48s; }
+        }
+      }
+    }
+  }
+  @media (orientation: portrait) and (min-width: 621px) {
+    #quantum-control:not(.is-off) .quantum-mode-toggle {
+      flex-direction: row; align-items: center; justify-content: start; gap: 2%;
+    }
+    #quantum-control .quantum-header { width: 22%; }
+    #quantum-control:not(.is-off) .anvil-course { left: 43%; width: 30%; }
+  }
+  @media (orientation: portrait) and (max-width: 620px),
+         (orientation: landscape) and (max-width: 910px),
+         (orientation: landscape) and (max-height: 675px) {
+    #quantum-control:not(.is-off) .quantum-mode-toggle {
+      flex-direction: row; align-items: center; justify-content: space-between; padding-right: 29%;
+    }
+    #quantum-control:not(.is-off) .anvil-course { display: none; }
+    #quantum-control .quantum-header { width: 47%; }
+    #quantum-control .quantum-title .eyebrow { font-size: 10px; letter-spacing: 0; }
+    #quantum-control .anvil-drive span { line-height: 1; }
+    #quantum-control .anvil-drive span::after { margin-top: 1px; }
   }
   .quantum-control.is-off .quantum-idle-label {
     color: #bcfff0; padding-left: .45em; border-left: 3px solid var(--cyan);
@@ -244,4 +349,33 @@ html[data-theme="anvil"][data-view="ship"] {
     .quantum-idle-label::before { display: none; }
     .power-primary .power-toggle::after { inset: auto 33% 5px; width: auto; height: 2px; }
   }
+}
+
+/* The runway marks form a geometric progression about the vanishing point. */
+@keyframes anvil-runway {
+  from { transform: scale(.67); }
+  to { transform: scale(1); }
+}
+@keyframes anvil-approach {
+  0%,100% { transform: translate(0,0); }
+  25% { transform: translate(-9px,-5px) rotate(-6deg); }
+  75% { transform: translate(9px,-5px) rotate(6deg); }
+}
+@keyframes anvil-bank {
+  0%,100% { transform: translate(0,-6px) scale(.94); }
+  24% { transform: translate(17px,-16px) rotate(11deg) scale(.8); }
+  55% { transform: translate(-4px,-10px) rotate(-5deg) scale(.9); }
+  78% { transform: translate(-16px,-14px) rotate(-10deg) scale(.84); }
+}
+@keyframes anvil-transit {
+  0% { transform: scale(.85); opacity: 0; }
+  34% { transform: scale(1.7); opacity: .38; }
+  68% { transform: scale(3.6); opacity: .88; }
+  86% { transform: scale(6.1); opacity: .7; }
+  100% { transform: scale(9); opacity: 0; }
+}
+@keyframes anvil-streak {
+  0% { transform: scale(.88); opacity: 0; }
+  52% { transform: scale(1.85); opacity: .8; }
+  100% { transform: scale(4.6); opacity: 0; }
 }
