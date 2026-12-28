@@ -1387,7 +1387,8 @@ function formatQuantumEta(seconds) {
 }
 
 function formatQuantumDistance(meters) {
-  if (meters >= 1000000) return `${(meters / 1000000).toFixed(2)} Mm`;
+  if (meters >= 1_000_000_000) return `${(meters / 1_000_000_000).toFixed(2)} Gm`;
+  if (meters >= 1_000_000) return `${(meters / 1_000_000).toFixed(2)} Mm`;
   if (meters >= 10000) return `${Math.round(meters / 1000)} km`;
   if (meters >= 1000) return `${(meters / 1000).toFixed(1)} km`;
   return `${Math.max(0, Math.round(meters))} m`;
@@ -1417,7 +1418,7 @@ function renderQuantum() {
     !liveTelemetry || telemetrySourceCommandable());
   const route = dashboardState.quantumRoute || QUANTUM_ROUTE;
   const theme = document.documentElement.dataset.theme;
-  renderChanged(renderQuantumRoute, theme, route.destination, route.etaSeconds, route.distanceMeters,
+  renderChanged(renderQuantumRoute, route.destination, route.etaSeconds, route.distanceMeters,
     dashboardState.quantumCooling, liveTelemetry, !liveTelemetry && thermalPhase === 'traveling' ? thermalProgress : 0);
   setQuantumFlight(visualPhase, thermalProgress, calibrationProgress);
   // Crusader draws both progress values directly on its canvas.
@@ -1469,12 +1470,11 @@ function renderQuantumRoute() {
   const progress = dashboardState.quantumThermalPhase === 'traveling' ? 1 - dashboardState.quantumThermalProgress : 1;
   const eta = liveTelemetry ? route.etaSeconds : QUANTUM_ROUTE.etaSeconds * progress;
   const distance = liveTelemetry ? route.distanceMeters : QUANTUM_ROUTE.distanceMeters * progress;
-  const origin = document.documentElement.dataset.theme === 'origin';
   const card = document.querySelector('#quantum-control');
-  card.classList.toggle('no-destination', origin && !route.destination);
-  card.classList.toggle('no-eta', origin && eta == null);
-  card.classList.toggle('no-distance', origin && distance == null);
-  setInstrumentText('#quantum-destination', route.destination || '未选择目的地');
+  card.classList.toggle('no-destination', !route.destination);
+  card.classList.toggle('no-eta', eta == null);
+  card.classList.toggle('no-distance', distance == null);
+  setInstrumentText('#quantum-destination', route.destination);
   setInstrumentText('#quantum-eta', dashboardState.quantumCooling || eta == null ? '—' : formatQuantumEta(eta));
   setInstrumentText('#quantum-distance', dashboardState.quantumCooling || distance == null ? '—' : formatQuantumDistance(distance));
 }
@@ -1498,8 +1498,8 @@ function renderQuantumState() {
   const phase = { spooling: '预热', spooled: '预热完成', arrived: '跃迁结束', ready: '就绪', traveling: '跃迁中' };
   const calibration = calibrationComplete ? '校准完成' : calibrating ? '校准中' : '等待校准';
   if (thermalPhase === 'spooling' || thermalPhase === 'spooled') {
-    setInstrumentText('#origin-heat-status', thermalPhase === 'spooled' ? '预热完成' : '预热中');
-    setInstrumentText('#origin-alignment-status', calibration);
+    setInstrumentText('#quantum-heat-status', thermalPhase === 'spooled' ? '预热完成' : '预热中');
+    setInstrumentText('#quantum-alignment-status', calibration);
   }
   const label = card.querySelector('.quantum-title .eyebrow');
   const status = ['spooling', 'spooled'].includes(visualPhase)

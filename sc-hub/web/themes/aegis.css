@@ -337,7 +337,7 @@ html[data-theme="aegis"][data-view="ship"] #quantum-control {
     .aegis-transit { opacity: 1; }
   }
   @media (prefers-reduced-motion:no-preference) {
-    .aegis-drive { transition: height .44s ease, opacity .3s ease; }
+    .aegis-drive { transition: height .44s ease, width .5s ease, opacity .3s ease; }
     .aegis-locks { transform: rotate(var(--lock-angle,0deg)); transition: transform .16s linear; }
     .aegis-locks use { transition: transform .16s linear; }
     .aegis-heat { transition: stroke .42s ease, stroke-dashoffset .12s linear; }

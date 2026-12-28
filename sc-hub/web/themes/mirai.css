@@ -1,4 +1,4 @@
-.mirai-mark, .mirai-lights { display: none; }
+.mirai-mark { display: none; }
 .mirai-starting .console { visibility: hidden; }
 .mirai-boot {
   position: fixed; inset: 0; z-index: 10000; overflow: hidden; pointer-events: none;
@@ -311,42 +311,33 @@ html[data-theme="mirai"][data-view="ship"] #quantum-control {
   &::before, &::after, .orbit-art, .quantum-icon, .quantum-heat, .quantum-ready-glow,
   .drive-frame, .quantum-flight, .quantum-cooldown::before { display: none; }
   .mirai-track {
-    display: block; position: absolute; width: 46%; left: 33%; height: 100%; top: 0;
+    display: block; position: absolute; height: 100%; top: 0;
     mask-image: linear-gradient(90deg,transparent,#000 25% 82%,transparent);
   }
-  &.is-off .mirai-track { width: 66%; left: 34%; }
-  .quantum-mode-toggle { align-items: start; flex-direction: column; justify-content: center; padding: 0 3%; gap: 5px; }
-  .quantum-idle-label { font-style: italic; }
-  .quantum-header, .quantum-route { width: 40%; max-width: none; }
-  .quantum-route { flex-direction: column; align-items: start; gap: 3px; }
-  .quantum-stat { width: 100%; justify-content: space-between; white-space: nowrap; }
-  .quantum-title .eyebrow { color: var(--cyan); }
-  &:is(.is-spooling,.is-spooled):not(.is-cooling) .mirai-lights {
-    display: block; position: absolute; right: 4%; width: 21%; height: 22%; top: 36%; transform: skew(-14deg);
-    background: linear-gradient(90deg,#ff4775 var(--quantum-fill),#394675 var(--quantum-fill));
-    mask-image: repeating-linear-gradient(90deg,black 0 16%,transparent 16% 20%);
-  }
-  &:is(.is-spooling,.is-spooled):not(.is-cooling)::after {
-    content: ""; display: block; opacity: 1; position: absolute; inset: 64% 4% auto auto; width: 21%; height: 3px;
-    background: linear-gradient(90deg,var(--cyan) var(--quantum-calibration-sweep),#394675 var(--quantum-calibration-sweep));
-  }
-  &:is(.is-ready,.is-traveling) .quantum-start, .quantum-cooldown {
-    left: auto; right: 4%; width: 21%; height: 55%; padding: 0; justify-content: center;
-    color: #09132c; background: #64efff; border: none; border-radius: 0; box-shadow: none;
-    clip-path: polygon(13% 0,100% 0,87% 100%,0 100%); font-weight: 800; animation: none;
-  }
-  &.is-traveling .quantum-start { background: #ff537b; }
-  &.is-cooling .quantum-title .eyebrow { display: none; }
-  @media (max-height:620px), (max-width:620px), (orientation:landscape) and (max-width:910px) {
-    &:not(.is-off) {
-      .quantum-mode-toggle { justify-content: start; padding: 2px 3%; gap: 2%; }
-      .quantum-header { width: 25%; }
-      .quantum-route { width: 31%; }
-      .quantum-stat b { font-size: 11px; }
-      .mirai-track { left: 55%; width: 23%; }
+  &.is-off .mirai-track { width: 66%; }
+  &:not(.is-off) .mirai-track { mask-image: linear-gradient(90deg,transparent 13%,black 31% 69%,transparent 87%); }
+  @media (max-height:740px), (orientation:portrait), (max-width:910px) {
+    &:not(.is-off) .mirai-track {
+      transform: scaleX(.62); transform-origin: center;
+      mask-image: linear-gradient(90deg,transparent 13%,black 31% 62%,transparent 75%);
     }
   }
-  &.is-cooling .quantum-cooldown { background: #27365c; color: #addfff; font-size: 12px; }
+  @media (prefers-reduced-motion:no-preference) {
+    .mirai-track { transition: width .45s ease, height .35s ease; }
+  }
+  .quantum-idle-label, .quantum-preflight { font-style: italic; font-weight: 700; }
+  .quantum-preflight span::after {
+    content: ""; display: block; height: 5px; margin-top: 5px; transform: skew(-14deg);
+    background: linear-gradient(90deg,var(--light) var(--level),#394675 var(--level));
+    mask-image: repeating-linear-gradient(90deg,black 0 16%,transparent 16% 20%);
+  }
+  #quantum-heat-status { --level: var(--quantum-fill); --light: #ff4775; }
+  #quantum-alignment-status { --level: var(--quantum-calibration-sweep); --light: var(--cyan); }
+  .quantum-start span {
+    padding: 0 1.3em; color: #09132c; background: #64efff; font-weight: 800; font-style: italic;
+    clip-path: polygon(10% 0,100% 0,90% 100%,0 100%);
+  }
+  .quantum-start .cancel-label { background: #ff537b; }
   @media (prefers-reduced-motion:no-preference) {
     &:not(.is-off,.is-cooling,.is-arrived) .mirai-lane { animation: mirai-lap 1.3s linear infinite; }
     &.is-ready .mirai-lane { animation-duration: .7s; }

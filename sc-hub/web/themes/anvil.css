@@ -1,4 +1,4 @@
-.anvil-drive, .brand-mark .anvil-mark, .anvil-starting .console { display: none; }
+.brand-mark .anvil-mark, .anvil-starting .console { display: none; }
 .anvil-boot {
   position: fixed; inset: 0; z-index: 10000; overflow: hidden; pointer-events: none;
   background: radial-gradient(ellipse at 46% 42%,#f2f3e9,transparent 69%),
@@ -57,68 +57,35 @@ html[data-theme="anvil"][data-view="ship"] {
     &::before, &::after, .orbit-art, .quantum-icon, .quantum-heat, .quantum-ready-glow,
     .drive-frame, .quantum-flight { display: none; }
     .anvil-course {
-      display: block; position: absolute; height: 94%; width: 38%; left: 36%; top: 3%;
+      display: block; position: absolute; height: 94%; top: 3%;
       color: #71ead1; pointer-events: none;
       mask-image: linear-gradient(transparent,#000 19% 82%,transparent);
     }
-    &.is-off .anvil-course { width: 55%; left: 43%; }
+    &.is-off .anvil-course { width: 55%; right: 2%; }
     .anvil-target { stroke: var(--amber); }
     .anvil-gates, .anvil-slipstream, .anvil-plumes { display: none; }
     &:is(.is-spooling,.is-spooled) {
       --lock-gap: calc((100% - var(--quantum-calibration-sweep)) * .24);
     }
     &.is-off { --lock-gap: 12%; }
+    &:not(.is-off) .anvil-course {
+      mask-image: linear-gradient(90deg,transparent 19%,black 29% 71%,transparent 81%);
+    }
     .anvil-lock-left { transform: translateX(calc(-1 * var(--lock-gap,0%))); }
     .anvil-lock-right { transform: translateX(var(--lock-gap,0%)); }
     &:is(.is-ready,.is-traveling) .anvil-target { stroke: currentColor; fill: #71ead13b; }
     &:is(.is-cooling,.is-arrived) .anvil-course { opacity: .3; }
-    &:not(.is-off) .quantum-mode-toggle {
-      padding: 4px 3%; gap: clamp(4px,1vh,10px); flex-direction: column;
-      align-items: start; justify-content: center;
-    }
-    .quantum-header { width: 35%; max-width: none; }
-    .quantum-title { gap: 4px; }
-    .quantum-title .eyebrow { color: var(--cyan); letter-spacing: .05em; white-space: nowrap; }
-    .quantum-title strong { color: var(--text); line-height: 1.2; }
-    .quantum-route { flex-direction: column; align-items: start; gap: 3px; }
-    .quantum-stat { width: 100%; justify-content: space-between; white-space: nowrap; }
-    .quantum-stat small { color: var(--muted); }
-    .quantum-stat b { font-family: monospace; color: var(--text); }
-    &:is(.is-spooling,.is-spooled):not(.is-cooling) .anvil-drive {
-      display: grid; position: absolute; right: 4%; top: 50%; transform: translateY(-50%);
-      width: 21%; gap: clamp(3px,1.4vh,16px); pointer-events: none; font-size: 11px; color: var(--amber);
-    }
-    .anvil-drive span { --level: var(--quantum-fill); }
-    .anvil-drive span + span { --level: var(--quantum-calibration-sweep); color: var(--cyan); }
-    .anvil-drive span::after {
-      content: ""; display: block; height: clamp(5px,1.2vh,10px); margin-top: 4px;
+    .quantum-preflight span::after {
+      content: ""; display: block; height: 4px; margin-top: 6px;
       background: linear-gradient(90deg,currentColor var(--level),#304547 var(--level));
       mask-image: repeating-linear-gradient(90deg,black 0 8%,transparent 8% 10%);
     }
-    &:is(.is-ready,.is-traveling) .quantum-start, .quantum-cooldown {
-      --key: #8fffdc; left: auto; right: 4%; width: 21%; height: 58%;
-      justify-content: center; padding: 0; color: var(--key); border-radius: 5px;
-      border: 1px solid color-mix(in srgb,var(--key) 52%,#142427);
-      background: linear-gradient(#1d292b,#101b1d);
-      box-shadow: inset 0 -3px #070e11,inset 0 1px #ffffff29,0 2px 4px #0009;
-      transition: none; animation: none; font-weight: 650;
-    }
-    &.is-traveling .quantum-start { --key: var(--amber); }
-    .quantum-start::after {
-      content: ""; position: absolute; inset: auto 24% 16%; height: 3px;
-      background: var(--key); box-shadow: 0 0 8px var(--key);
-    }
-    .quantum-start:not(:disabled):active { transform: translateY(calc(-50% + 2px)); }
-    &.is-cooling .quantum-cooldown { --key: #ff9783; font-size: 12px; }
-    .quantum-cooldown::before { display: none; }
-    &.is-cooling .quantum-title .eyebrow { display: none; }
-    &.is-cooling .quantum-cooldown { box-shadow: none; background: #ff785610; }
-    .quantum-stat small { min-width: 4em; text-align: left; }
-    .quantum-stat b { text-align: right; }
-
+    #quantum-heat-status { --level: var(--quantum-fill); color: var(--amber); }
+    #quantum-alignment-status { --level: var(--quantum-calibration-sweep); }
+    &.is-ready .quantum-start span { border-bottom: 2px solid var(--cyan); padding-inline: 8px; }
   }
   @media (prefers-reduced-motion: no-preference) {
-    .anvil-course { transition: left .36s ease, width .36s ease; }
+    .anvil-course { transition: height .36s ease, width .46s ease; }
     #quantum-control:is(.is-spooling,.is-spooled,.is-ready,.is-traveling):not(.is-cooling) {
       .anvil-rungs { transform-origin: 120px 43px; animation: anvil-runway .68s linear infinite; }
       .anvil-fighter { transform-origin: 120px 90px; animation: anvil-approach 3.6s ease-in-out infinite; }
@@ -144,25 +111,6 @@ html[data-theme="anvil"][data-view="ship"] {
         }
       }
     }
-  }
-  @media (orientation: portrait) and (min-width: 621px) {
-    #quantum-control:not(.is-off) .quantum-mode-toggle {
-      flex-direction: row; align-items: center; justify-content: start; gap: 2%;
-    }
-    #quantum-control .quantum-header { width: 22%; }
-    #quantum-control:not(.is-off) .anvil-course { left: 43%; width: 30%; }
-  }
-  @media (orientation: portrait) and (max-width: 620px),
-         (orientation: landscape) and (max-width: 910px),
-         (orientation: landscape) and (max-height: 675px) {
-    #quantum-control:not(.is-off) .quantum-mode-toggle {
-      flex-direction: row; align-items: center; justify-content: space-between; padding-right: 29%;
-    }
-    #quantum-control:not(.is-off) .anvil-course { display: none; }
-    #quantum-control .quantum-header { width: 47%; }
-    #quantum-control .quantum-title .eyebrow { font-size: 10px; letter-spacing: 0; }
-    #quantum-control .anvil-drive span { line-height: 1; }
-    #quantum-control .anvil-drive span::after { margin-top: 1px; }
   }
   .quantum-control.is-off .quantum-idle-label {
     color: #bcfff0; padding-left: .45em; border-left: 3px solid var(--cyan);

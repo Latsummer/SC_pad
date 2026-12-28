@@ -672,12 +672,20 @@ html[data-theme="drake"][data-view="ship"] {
   .controls-content #quantum-control {
     background: var(--tube);
     .quantum-title .eyebrow, .quantum-stat b { color: var(--phosphor); font-family: var(--terminal-font); }
-    .quantum-title .eyebrow::before { content: "> "; }
+    .quantum-preflight { font-family: var(--terminal-font); }
+    .quantum-preflight span::before, .quantum-title .eyebrow::before { content: "> "; color: var(--phosphor); }
+    @media (max-width:620px) {
+      .quantum-title .eyebrow::before { content: none; }
+    }
     box-shadow: inset 0 4px 14px #000b, inset 0 0 0 2px #050604,0 1px #817960;
     border: 1px solid #393a30;
     &.is-off::before { display: block; }
     .drake-drive {
+      max-width: 100%;
       display: block; color: var(--phosphor); font: bold 16px var(--terminal-font);
+    }
+    &:not(.is-off) .drake-drive {
+      max-width: 58%; margin-right: 21%;
     }
     .drake-brackets {
       --offset: calc((100% - var(--quantum-calibration-sweep,0%)) * .085);
@@ -708,7 +716,7 @@ html[data-theme="drake"][data-view="ship"] {
       .drake-wake { opacity: 1; }
     }
     @media (prefers-reduced-motion:no-preference) {
-      .drake-drive { transition: height .4s ease, width .35s ease, opacity .3s; }
+      .drake-drive { transition: height .4s ease, width .35s ease, max-width .35s ease, margin-right .35s ease, opacity .3s; }
       .drake-brackets { transition: transform .36s ease, opacity .28s; }
       .drake-brackets path { transition: transform .15s linear; }
       .drake-charge { transition: clip-path .16s linear, color .35s; }

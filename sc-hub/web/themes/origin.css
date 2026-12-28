@@ -1,5 +1,5 @@
 /* Origin Jumpworks · pearl glass over a continuous silk backdrop. */
-.origin-silk, .origin-mark, .origin-lens, .origin-preflight { display: none; }
+.origin-silk, .origin-mark, .origin-lens { display: none; }
 #theme-picker [data-ship-theme="origin"] img {
   filter: brightness(0) invert(1);
 }
@@ -230,35 +230,8 @@ html[data-theme="origin"][data-view="ship"] {
       display: block;
       mask-image: radial-gradient(ellipse 64% 65%, black 52%, transparent 100%);
     }
-    /* Leave the light field open until telemetry supplies a route. */
-    &:not(.is-off,.is-traveling), &.is-traveling.no-destination.no-eta.no-distance {
-      --drive-width: 100%;
-      .quantum-route, #quantum-destination { display: none; }
-      .quantum-header { width: auto; }
-      .quantum-title .eyebrow { font-size: 13px; }
-    }
-    &:is(.is-spooling,.is-spooled,.is-ready,.is-cooling) .quantum-header { display: none; }
-    &:is(.is-spooling,.is-spooled,.is-ready):not(.is-cooling) .origin-preflight {
-      display: flex; position: absolute; inset: 0 5%; align-items: center; justify-content: space-between;
-      color: #e4f5ff; font-size: clamp(12px,1.55vh,16px); letter-spacing: .06em;
-      text-shadow: 0 1px 6px #0a1e39;
-    }
-    &:is(.is-spooled,.is-ready) #origin-heat-status,
-    &.is-calibrated #origin-alignment-status { color: var(--cyan); }
-    &.is-ready, &.is-traveling.no-destination.no-eta.no-distance {
-      .quantum-start { width: 80%; padding-right: 20%; color: white; font-weight: 500; }
-      .quantum-mode-toggle { flex-direction: row; align-items: center; justify-content: start; padding-left: 5%; }
-    }
-    &.no-destination {
-      #quantum-destination { display: none; }
-      .quantum-title .eyebrow { font-size: 15px; color: white; }
-    }
-    &.is-traveling.no-eta.no-distance:not(.no-destination) .quantum-header {
-      width: calc(100% - var(--drive-width));
-      .quantum-title { min-width: 0; }
-    }
-    &.no-eta .quantum-stat:first-child, &.no-distance .quantum-stat:last-child,
-    &.no-eta.no-distance .quantum-route { display: none; }
+    --preflight-color: #e4f5ff;
+    &:is(.is-ready,.no-destination.no-eta.no-distance) .quantum-start { color: white; font-weight: 500; }
     .origin-plane {
       opacity: calc(.3 + .7 * var(--heat,0));
       transform: translateY(calc(-13px * var(--gap,1))) rotate(calc(-10deg * var(--gap,1)));
@@ -267,13 +240,17 @@ html[data-theme="origin"][data-view="ship"] {
     .origin-depth { opacity: 0; }
     &.is-off .origin-plane { opacity: .86; transform: translateY(-5px) rotate(-7deg); }
     &.is-traveling {
+      .origin-drive { mask-image: radial-gradient(ellipse 45% 68%, black 42%, transparent 100%); }
+      @media (max-height:740px), (orientation:portrait), (max-width:910px) {
+        .origin-drive { mask-image: radial-gradient(ellipse 22% 70%, black 32%, transparent 100%); }
+      }
+      .quantum-stat b { color: white; font-weight: 500; }
       .origin-system { opacity: 0; }
       .origin-depth { opacity: 1; }
     }
     @media (prefers-reduced-motion:no-preference) {
       .origin-drive { transition: height .45s, width .65s cubic-bezier(.22,.68,.28,1), opacity .35s; }
       .origin-plane { transition: transform .3s, opacity .3s; }
-      &.is-traveling :is(.quantum-header,.quantum-route) { animation: origin-route-in .4s .23s both; }
       &:is(.is-spooling,.is-spooled,.is-ready) .origin-system {
         animation: origin-breathe 3.6s ease-in-out infinite alternate;
       }
@@ -294,7 +271,6 @@ html[data-theme="origin"][data-view="ship"] {
     }
   }
 }
-@keyframes origin-route-in { from { opacity: 0; } }
 @keyframes origin-breathe {
   from { scale: .96 .92; }
   to { scale: 1.05 1.12; }

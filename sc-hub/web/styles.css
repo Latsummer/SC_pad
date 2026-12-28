@@ -3446,3 +3446,94 @@ button.control-card:focus-visible,
 .orbit-art { display: none; }
 
 .drive-frame { display: none; }
+
+/* The artwork doubles as the launch/cancel target for every theme. */
+html[data-theme][data-view="ship"] .controls-content #quantum-control {
+  &.is-off { --drive-width: 57%; }
+  &::before, &::after, .orbit-art, .quantum-icon, .quantum-ready-glow,
+  .drive-frame, .quantum-flight, .quantum-heat, .quantum-cooldown::before { display: none; }
+  .quantum-art {
+    position: absolute; right: 0; top: 0; width: var(--drive-width,100%); height: 100%;
+    pointer-events: none;
+  }
+  &:is(.is-ready,.is-traveling,.is-cooling) .quantum-art { height: calc(100% - 22px); }
+  &.is-cooling .quantum-art { opacity: .35; }
+  .quantum-mode-toggle { align-items: start; flex-direction: column; justify-content: center; padding: 0 3%; gap: 5px; }
+  .quantum-stat b, .quantum-title .eyebrow { color: var(--cyan); }
+  &:is(.is-ready,.is-traveling) .quantum-start, &.is-cooling .quantum-cooldown {
+    inset: 0 0 0 auto; transform: none; width: 100%; height: 100%;
+    align-items: end; justify-content: center; padding: 0 0 7px;
+    background: none; box-shadow: none; border: none; color: var(--cyan);
+    animation: none; transition: none; -webkit-tap-highlight-color: transparent;
+  }
+  .quantum-start span::before { content: "点击"; }
+  &.is-traveling .quantum-start { color: var(--amber); }
+  &:has(.quantum-start:enabled:active) .quantum-art { filter: brightness(1.5); }
+  &.is-cooling .quantum-title .eyebrow { display: none; }
+  @media (max-height:740px), (orientation:portrait), (max-width:910px) {
+    &:not(.is-off) {
+      .quantum-start, .quantum-cooldown { font-size: 11px; padding-bottom: 4px; }
+      &:is(.is-ready,.is-traveling,.is-cooling) .quantum-art { height: calc(96% - 18px); }
+    }
+  }
+}
+
+/* Keep the centre free for each manufacturer's drive. The left edge exits
+   quantum mode while the central animation launches or cancels travel. */
+.quantum-preflight { display: none; }
+html[data-view="ship"][data-theme] .ship-dashboard .controls-content #quantum-control:not(.is-off) {
+  &:not(.is-traveling), &.no-destination.no-eta.no-distance {
+    .quantum-route, #quantum-destination { display: none; }
+    .quantum-header { width: auto; }
+    .quantum-title .eyebrow { font-size: 13px; }
+  }
+  &:is(.is-spooling,.is-spooled,.is-ready,.is-cooling) .quantum-header { display: none; }
+  &:is(.is-spooling,.is-spooled,.is-ready):not(.is-cooling) .quantum-preflight {
+    display: flex; position: absolute; inset: 0 5%; align-items: center; justify-content: space-between;
+    color: var(--preflight-color,var(--text)); font-size: clamp(12px,1.55vh,16px); letter-spacing: .06em;
+    text-shadow: 0 1px 6px #0a1e39;
+  }
+  &:is(.is-spooled,.is-ready) #quantum-heat-status,
+  &.is-calibrated #quantum-alignment-status { color: var(--cyan); }
+  &.is-ready, &.is-traveling {
+    .quantum-start { width: 80%; padding-right: 20%; }
+    .quantum-mode-toggle { flex-direction: row; align-items: center; justify-content: start; padding-left: 5%; }
+  }
+  &.no-destination {
+    #quantum-destination { display: none; }
+    .quantum-title .eyebrow { font-size: 15px; color: white; }
+  }
+  &.is-traveling {
+    .quantum-mode-toggle {
+      flex-direction: row; align-items: center; justify-content: space-between;
+      padding-inline: 5%; text-shadow: 0 1px 6px #0a1e39;
+    }
+    .quantum-header { width: 27%; }
+    .quantum-title { min-width: 0; }
+    #quantum-destination { font-size: clamp(13px,1.8vh,18px); }
+    .quantum-route { width: 28%; flex-direction: column; align-items: end; gap: 5px; }
+    .quantum-stat { width: 100%; flex-direction: column; align-items: end; gap: 2px; white-space: nowrap; }
+    .quantum-stat small { font-size: 12px; }
+    .quantum-stat b { font-size: 15px; }
+    @media (max-height:740px), (orientation:portrait), (max-width:910px) {
+      .quantum-route { width: max(29%, 120px); }
+      .quantum-stat { flex-direction: row; align-items: baseline; justify-content: end; gap: 6px; }
+      .quantum-stat b { min-width: 6ch; text-align: right; }
+      .quantum-stat small { font-size: 11px; }
+      .quantum-stat b { font-size: 13px; }
+    }
+    @media (max-width:360px) {
+      .quantum-route { width: 107px; }
+      .quantum-stat b { font-size: 12px; }
+    }
+  }
+  &.no-eta .quantum-stat:first-child, &.no-distance .quantum-stat:last-child,
+  &.no-eta.no-distance .quantum-route { display: none; }
+  @media (prefers-reduced-motion:no-preference) {
+    &.is-traveling :is(.quantum-header,.quantum-route) { animation: quantum-route-in .4s .23s both; }
+  }
+  @media (max-width:620px), (max-height:620px) {
+    .quantum-preflight { letter-spacing: 0; }
+  }
+}
+@keyframes quantum-route-in { from { opacity: 0; } }

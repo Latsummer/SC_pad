@@ -334,12 +334,8 @@ html[data-theme="misc"][data-view="ship"] {
 html[data-theme="misc"][data-view="ship"] .controls-content #quantum-control {
   background: repeating-linear-gradient(90deg,#81dbbe0a 0 1px,transparent 1px 20px),
     repeating-linear-gradient(#81dbbe0a 0 1px,transparent 1px 20px),var(--screen);
-  &::before, &::after, .orbit-art, .quantum-icon, .quantum-ready-glow,
-  .drive-frame, .quantum-flight, .quantum-cooldown::before { display: none; }
-  --drive-width: 57%;
   .misc-drive {
-    display: block; position: absolute; right: 0; width: var(--drive-width); height: 100%; top: 0;
-    pointer-events: none; color: #65c6ae;
+    display: block; color: #65c6ae;
   }
   .misc-flux { stroke-dasharray: 10 5; stroke: var(--amber); }
   .misc-core { color: var(--amber); }
@@ -371,7 +367,7 @@ html[data-theme="misc"][data-view="ship"] .controls-content #quantum-control {
   }
   &.is-cooling .misc-drive { opacity: .52; }
   @media (prefers-reduced-motion:no-preference) {
-    .misc-drive { transition: height .3s ease, color .3s ease; }
+    .misc-drive { transition: height .3s ease, width .6s ease, color .3s ease; }
     .misc-axis { transition: transform .68s ease, opacity .22s ease; }
     .misc-core { transition: opacity .3s ease; }
     .misc-ring { transition: transform .78s cubic-bezier(.48,0,.3,1), color .25s ease, fill-opacity .4s ease; }
@@ -387,35 +383,7 @@ html[data-theme="misc"][data-view="ship"] .controls-content #quantum-control {
       .misc-stream { animation: misc-streak .52s linear infinite; }
     }
   }
-  .quantum-mode-toggle { align-items: start; flex-direction: column; justify-content: center; padding: 0 3%; gap: 5px; }
-  .quantum-header, .quantum-route { width: 39%; max-width: none; }
-  .quantum-route { flex-direction: column; align-items: start; gap: 3px; }
-  .quantum-stat { width: 100%; justify-content: space-between; white-space: nowrap; }
-  .quantum-stat b, .quantum-title .eyebrow { color: var(--cyan); }
-  .quantum-heat { display: none; }
-  /* Keep the original accessible action over the entire drive diagram. */
-  &:is(.is-ready,.is-traveling) .quantum-start, &.is-cooling .quantum-cooldown {
-    inset: 0 0 0 auto; transform: none; width: var(--drive-width); height: 100%;
-    align-items: end; justify-content: center; padding: 0 0 7px;
-    background: none; box-shadow: none; border: none; color: var(--cyan);
-    animation: none; transition: none; -webkit-tap-highlight-color: transparent;
-  }
-  .quantum-start span::before { content: "点击"; }
-  &.is-traveling .quantum-start { color: var(--amber); }
-  &:has(.quantum-start:enabled:active) .misc-drive { filter: brightness(1.5); }
   &.is-cooling .quantum-cooldown { color: var(--muted); }
-  &.is-cooling .quantum-title .eyebrow { display: none; }
-  @media (max-height:620px), (max-width:620px), (orientation:landscape) and (max-width:910px) {
-    &:not(.is-off) {
-      .quantum-mode-toggle { flex-direction: row; align-items: center; justify-content: start; gap: 2%; }
-      .quantum-header { width: 25%; }
-      .quantum-route { width: 31%; }
-      .quantum-stat b { font-size: 11px; }
-      --drive-width: 40%;
-      .quantum-start, .quantum-cooldown { font-size: 11px; padding-bottom: 4px; }
-      &:is(.is-ready,.is-traveling,.is-cooling) .misc-drive { height: calc(100% - 18px); }
-    }
-  }
 }
 
 html[data-theme="misc"][data-view="walk"] {

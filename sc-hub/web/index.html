@@ -9,21 +9,21 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <script src="./theme-init.js?v=theme-7"></script>
   <title>SC Pad · RSI 飞船控制台</title>
-  <link rel="stylesheet" href="./styles.css?v=fullscreen-2" />
-  <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-14" />
+  <link rel="stylesheet" href="./styles.css?v=quantum-4" />
+  <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-15" />
   <link rel="stylesheet" href="./themes/walk-holo.css?v=holo-walk-30" />
   <link rel="stylesheet" href="./rsi-reveal.css" />
   <link rel="stylesheet" href="./origin-reveal.css" />
-  <link rel="stylesheet" href="./themes/origin.css?v=origin-10" />
-  <link rel="stylesheet" href="./themes/drake.css?v=drake-3" />
+  <link rel="stylesheet" href="./themes/origin.css?v=origin-12" />
+  <link rel="stylesheet" href="./themes/drake.css?v=drake-5" />
   <link rel="stylesheet" href="./drake-reveal.css" />
-  <link rel="stylesheet" href="./themes/aegis.css" />
+  <link rel="stylesheet" href="./themes/aegis.css?v=2" />
   <link rel="stylesheet" href="./themes/gatac.css?v=6" />
-  <link rel="stylesheet" href="./themes/anvil.css" />
-  <link rel="stylesheet" href="./themes/crusader.css" />
-  <link rel="stylesheet" href="./themes/mirai.css" />
-  <link rel="stylesheet" href="./themes/misc.css" />
-  <link rel="stylesheet" href="./themes/argo.css" />
+  <link rel="stylesheet" href="./themes/anvil.css?v=3" />
+  <link rel="stylesheet" href="./themes/crusader.css?v=3" />
+  <link rel="stylesheet" href="./themes/mirai.css?v=3" />
+  <link rel="stylesheet" href="./themes/misc.css?v=2" />
+  <link rel="stylesheet" href="./themes/argo.css?v=2" />
   <link rel="stylesheet" href="./themes/sdr-wide-gamut.css" />
   <link rel="stylesheet" href="./themes/compact-ship.css" />
 </head>
@@ -388,7 +388,7 @@
           <div class="quantum-control is-off" id="quantum-control">
             <span class="quantum-ready-glow" aria-hidden="true"></span>
             <span class="quantum-heat" aria-hidden="true"></span>
-            <canvas class="crusader-drive" aria-hidden="true"></canvas>
+            <canvas class="crusader-drive quantum-art" aria-hidden="true"></canvas>
             <canvas class="quantum-flight" aria-hidden="true"></canvas>
             <svg class="orbit-art" aria-hidden="true" viewBox="0 0 320 160" fill="none">
               <defs>
@@ -409,7 +409,7 @@
                 <circle cx="94" cy="-29.7" r="2.8" fill="currentColor"/>
               </g>
             </svg>
-            <svg class="origin-drive" preserveAspectRatio="none" display="none" aria-hidden="true" viewBox="-150 -76 300 152" fill="none">
+            <svg class="origin-drive quantum-art" preserveAspectRatio="none" display="none" aria-hidden="true" viewBox="-150 -76 300 152" fill="none">
               <defs>
                 <linearGradient id="origin-silver" x1="0" y1="0" x2="1" y2=".18">
                   <stop stop-color="#84cbff" stop-opacity="0"/>
@@ -442,7 +442,7 @@
                 <path class="origin-focus" d="M-120 0Q0 -4 120 0Q0 4 -120 0" fill="url(#origin-silver)"/>
               </g>
             </svg>
-            <svg class="gatac-drive" display="none" aria-hidden="true" viewBox="-150 -70 300 140" fill="none">
+            <svg class="gatac-drive quantum-art" display="none" aria-hidden="true" viewBox="-150 -70 300 140" fill="none">
               <defs>
                 <linearGradient id="gatac-ice" x2=".85" y2="1">
                   <stop stop-color="#d7f4ff"/><stop offset=".43" stop-color="#bca4ff"/><stop offset="1" stop-color="#783aba"/>
@@ -488,7 +488,7 @@
                 <use href="#gatac-fold"/><use href="#gatac-fold"/><use href="#gatac-fold"/><use href="#gatac-fold"/>
               </g>
             </svg>
-            <svg class="rsi-drive" display="none" aria-hidden="true" viewBox="-150 -72 300 144" fill="none" stroke="currentColor">
+            <svg class="rsi-drive quantum-art" display="none" aria-hidden="true" viewBox="-150 -72 300 144" fill="none" stroke="currentColor">
               <defs>
                 <g id="rsi-meridian">
                   <circle r="43"/>
@@ -519,7 +519,7 @@
                 <path d="M-9 0H9 M0 -9V9" stroke="#ffbf39" stroke-width="2"/>
               </g>
             </svg>
-            <svg class="drake-drive" display="none" aria-hidden="true" viewBox="-150 -66 300 132" fill="currentColor">
+            <svg class="drake-drive quantum-art" display="none" aria-hidden="true" viewBox="-150 -66 300 132" fill="currentColor">
               <defs>
                 <g id="drake-skiff" text-anchor="middle" xml:space="preserve">
                   <text x="-32" y="-37">__</text>
@@ -546,7 +546,7 @@
                 <use href="#drake-skiff" class="drake-charge"/>
               </g>
             </svg>
-            <svg class="aegis-drive" display="none" aria-hidden="true" viewBox="-136 -66 272 132" fill="none" stroke="currentColor">
+            <svg class="aegis-drive quantum-art" display="none" aria-hidden="true" viewBox="-136 -66 272 132" fill="none" stroke="currentColor">
               <defs>
                 <path id="aegis-gate" d="M-8 -44L0 -58 8 -44 M43 16L51 30H35 M-35 30H-51L-43 16"/>
                 <path id="aegis-rail" d="M-114 -4H-83L-75 4H-53 M-106 3H-88 M-117 -9V2 M-122 -9V2"/>
@@ -569,7 +569,7 @@
               </g>
               <path class="aegis-vector" d="M0 -12L11 8 0 4 -11 8Z" stroke-width="2"/>
             </svg>
-            <svg class="argo-drive" display="none" aria-hidden="true" viewBox="0 0 268 146" fill="none" stroke="currentColor">
+            <svg class="argo-drive quantum-art" display="none" aria-hidden="true" viewBox="0 0 268 146" fill="none" stroke="currentColor">
               <defs>
                 <path id="argo-tooth" d="M-8 -39L-5 -50H5L8 -39" fill="#222729" stroke-width="2"/>
                 <g id="argo-sector">
@@ -594,7 +594,7 @@
                 <g class="argo-clutch"><g transform="rotate(15)"><use class="argo-rotor" href="#argo-gear"/></g></g>
               </g>
             </svg>
-            <svg class="misc-drive" display="none" aria-hidden="true" viewBox="0 0 300 150" fill="none" stroke="currentColor">
+            <svg class="misc-drive quantum-art" display="none" aria-hidden="true" viewBox="0 0 300 150" fill="none" stroke="currentColor">
               <defs>
                 <g id="misc-coil" stroke="currentColor">
                   <ellipse rx="24" ry="53" fill="#0c2826"/>
@@ -646,7 +646,7 @@
                 </g>
               </g>
             </svg>
-            <svg class="mirai-track" display="none" aria-hidden="true" viewBox="0 0 360 150" fill="none" preserveAspectRatio="none">
+            <svg class="mirai-track quantum-art" display="none" aria-hidden="true" viewBox="0 0 360 150" fill="none" preserveAspectRatio="none">
               <defs>
                 <linearGradient id="mirai-asphalt" x2="0" y2="1">
                   <stop stop-color="#7277ff" stop-opacity=".42"/><stop offset="1" stop-color="#255dff" stop-opacity="0"/>
@@ -662,8 +662,7 @@
               <path class="mirai-lane" d="M56 154C149 53 377 102 242 37" stroke="#defaff" stroke-width="2" stroke-dasharray="16 10"/>
               <path d="M222 32L242 25L262 32M222 24L242 17L262 24" stroke="#fbfcff" stroke-width="3"/>
             </svg>
-            <span class="mirai-lights" aria-hidden="true"></span>
-            <svg class="anvil-course" display="none" aria-hidden="true" viewBox="0 0 240 120" fill="none" stroke="currentColor">
+            <svg class="anvil-course quantum-art" display="none" aria-hidden="true" viewBox="0 0 240 120" fill="none" stroke="currentColor">
               <path d="M0 49H83M157 49H240M120 0V25M120 61V120" opacity=".46" stroke-dasharray="4 4"/>
               <path d="M0 41V57M12 45V53M24 45V53M36 45V53M48 41V57M192 41V57M204 45V53M216 45V53M228 45V53M240 41V57"/>
               <path class="anvil-rails" d="M10 120L104 54H136L230 120M66 120L111 54M174 120L129 54" opacity=".52"/>
@@ -691,18 +690,15 @@
                 <path fill-rule="evenodd" d="M120 69L123 80L127 83V86L144 92V95L132 94L135 98L128 96L127 104H113L112 96L105 98L108 94L96 95V92L113 86V83L117 80Z M116 96L115 102H125L124 96Z"/>
               </g>
             </svg>
-            <div class="anvil-drive" aria-hidden="true">
-              <span>预热</span><span>校准</span>
-            </div>
             <svg class="drive-frame" aria-hidden="true" width="100%" height="100%" fill="none">
               <rect width="100%" height="100%" rx="8" pathLength="100"/>
             </svg>
             <span class="quantum-calibration-ring" aria-hidden="true"></span>
             <button class="quantum-mode-toggle" id="quantum-mode-toggle" type="button" aria-pressed="false">
               <span class="quantum-idle-label" aria-hidden="true">量子航行</span>
-              <span class="origin-preflight">
-                <span id="origin-heat-status"></span>
-                <span id="origin-alignment-status"></span>
+              <span class="quantum-preflight">
+                <span id="quantum-heat-status"></span>
+                <span id="quantum-alignment-status"></span>
               </span>
               <span class="quantum-header">
                 <span class="quantum-icon" aria-hidden="true">
@@ -1056,6 +1052,6 @@
     </footer>
   </main>
 
-  <script type="module" src="./app.js?v=flight-21"></script>
+  <script type="module" src="./app.js?v=flight-22"></script>
 </body>
 </html>
