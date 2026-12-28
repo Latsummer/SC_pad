@@ -408,6 +408,31 @@
                 <circle cx="94" cy="-29.7" r="2.8" fill="currentColor"/>
               </g>
             </svg>
+            <svg class="argo-drive" display="none" aria-hidden="true" viewBox="0 0 268 146" fill="none" stroke="currentColor">
+              <defs>
+                <path id="argo-tooth" d="M-8 -39L-5 -50H5L8 -39" fill="#222729" stroke-width="2"/>
+                <g id="argo-sector">
+                  <use href="#argo-tooth"/>
+                  <use href="#argo-tooth" transform="rotate(30)"/>
+                  <use href="#argo-tooth" transform="rotate(60)"/>
+                </g>
+                <g id="argo-gear">
+                  <circle r="40" fill="#222729" stroke-width="2"/>
+                  <use href="#argo-sector"/><use href="#argo-sector" transform="rotate(90)"/>
+                  <use href="#argo-sector" transform="rotate(180)"/><use href="#argo-sector" transform="rotate(270)"/>
+                  <circle r="31" stroke-width="10" stroke-dasharray="22 10" fill="#101416"/>
+                  <circle r="19" stroke-dasharray="2 3" stroke-width="4"/>
+                  <path d="M-12 0L-6 -10H6L12 0L6 10H-6Z" stroke-width="2"/>
+                  <path d="M0 -36V-26" stroke="#fff7d4" stroke-width="4"/>
+                </g>
+              </defs>
+              <g transform="translate(134 73)">
+                <path d="M-134 -60H134M-134 60H134" stroke-dasharray="3 5" opacity=".48" stroke-width="6"/>
+                <path class="argo-chain" d="M-134 -54H134M134 54H-134" stroke-dasharray="16 8" stroke-width="2"/>
+                <g class="argo-motor"><use class="argo-rotor" href="#argo-gear"/></g>
+                <g class="argo-clutch"><g transform="rotate(15)"><use class="argo-rotor" href="#argo-gear"/></g></g>
+              </g>
+            </svg>
             <svg class="misc-drive" display="none" aria-hidden="true" viewBox="0 0 300 150" fill="none" stroke="currentColor">
               <defs>
                 <g id="misc-coil" stroke="currentColor">

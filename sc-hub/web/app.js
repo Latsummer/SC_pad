@@ -1901,6 +1901,59 @@ function updateSpeedArc(speed, scale) {
   dial.style.setProperty('--needle', (ratio * 240 - 120) + 'deg');
 }
 
+// The ARGO strip chart uses sample time, so replay speed and redraws do not
+// change the time span. Drop history on a seek, signal gap or vehicle change.
+const argoHistory = { samples: [], source: null, ship: null };
+
+function renderArgoFlight(speed, climb, gLoad) {
+  const grid = document.querySelector('.flight-grid');
+  for (const [id, value, range] of [['flight-vsi', climb, 20], ['flight-g', gLoad, 5]]) {
+    const metric = document.getElementById(id).closest('.flight-metric');
+    const level = Number.isFinite(value) ? clamp(value / range, -1, 1) : 0;
+    metric.style.setProperty('--argo-top', (50 - Math.max(0, level) * 50) + '%');
+    metric.style.setProperty('--argo-bottom', (50 - Math.min(0, level) * 50) + '%');
+  }
+
+  const canvas = grid.querySelector('.flight-metric-speed .flight-tape');
+  if (canvas.width !== 400) {
+    canvas.width = 400;
+    canvas.height = 44;
+  }
+  const ctx = canvas.getContext('2d');
+  const { width, height } = canvas;
+  const now = liveTelemetry ? finiteNumber(transportMeta.received_at_unix_ms) ?? performance.now() : performance.now();
+  const source = liveTelemetry ? transportMeta.source : 'demo';
+  const ship = dashboardState.telemetryVehicle?.class_name;
+  const { samples } = argoHistory;
+  const elapsed = samples.length ? now - samples.at(-1).time : 0;
+  if (source !== argoHistory.source || ship !== argoHistory.ship || elapsed < 0 ||
+      elapsed > 2500 || !Number.isFinite(speed)) samples.length = 0;
+  argoHistory.source = source;
+  argoHistory.ship = ship;
+  ctx.clearRect(0, 0, width, height);
+  if (!Number.isFinite(speed)) return;
+  if (!samples.length || elapsed >= 100) samples.push({ time: now, speed });
+  while (samples[0].time < now - 12000) samples.shift();
+
+  const values = samples.map(sample => sample.speed);
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const mid = (low + high) / 2;
+  const span = Math.max(12, high - low);
+  ctx.beginPath();
+  for (const point of samples) {
+    const x = width * (1 - (now - point.time) / 12000);
+    ctx.lineTo(x, height * (.5 - .8 * (point.speed - mid) / span));
+  }
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#ff9a4a';
+  ctx.stroke();
+  ctx.lineTo(width, height);
+  ctx.lineTo(width * (1 - (now - samples[0].time) / 12000), height);
+  ctx.fillStyle = '#ff802733';
+  ctx.fill();
+}
+
 function renderFlight() {
   const { speed, radarAltitude, verticalSpeed, gLoad, heading } = dashboardState.flight;
   const numberText = (value, digits, fallback = '—') =>
@@ -1916,7 +1969,9 @@ function renderFlight() {
   setInstrumentText('#flight-heading', roundedHeading == null
       ? '—'
       : String(roundedHeading < 0 ? roundedHeading + 360 : roundedHeading).padStart(3, '0'));
-  const palette = presentation.current().tape;
+  const { tape: palette, speedHistory } = presentation.current();
+  if (speedHistory) return renderArgoFlight(speed, verticalSpeed, gLoad);
+  argoHistory.samples.length = 0;
   if (palette) {
     if (palette.speedScale) updateSpeedArc(speed, palette.speedScale);
     else drawFlightTape('speed', speed, 50, palette);

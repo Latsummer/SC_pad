@@ -36,137 +36,102 @@ html[data-theme="argo"] {
 html[data-theme="argo"][data-view="ship"] {
   body { background: var(--bg); }
   .topbar { border-bottom: 2px solid var(--cyan); }
-  .status-panel, .controls-content .quantum-control {
-    border: 1px solid var(--line-strong); border-radius: 2px;
-    background: var(--panel); box-shadow: none;
+  .ship-dashboard .status-panel { border: 0; gap: 6px; background: none; border-radius: 0; }
+  .status-panel .module, .controls-content #quantum-control {
+    border: 1px solid #42494b; border-radius: 5px;
+    background: #15191a; box-shadow: inset 0 1px #ffffff1f;
   }
-  .module .module-head {
-    background: #24272a; border-bottom: 1px solid #a05d37;
-    margin: 0; padding: 0 var(--pad);
+  .status-panel .module .module-head {
+    background: linear-gradient(#33393b,#22282a); border-bottom: 1px solid #06090a;
+    min-height: clamp(26px,3.9vh,40px); padding: 0 10px;
   }
-  .module-head h2 {
-    display: flex; align-items: center; gap: .7em;
-    letter-spacing: .08em; color: #ffc091;
-  }
+  .module-head h2 { display: flex; align-items: center; gap: .7em; letter-spacing: .06em; }
   .module-head h2::before {
-    content: ""; width: 17px; height: 12px;
-    background: repeating-linear-gradient(90deg,var(--cyan) 0 4px,transparent 4px 6px);
+    content: ""; width: 22px; height: 11px;
+    background: repeating-linear-gradient(115deg,var(--cyan) 0 4px,transparent 4px 7px);
   }
-  .shield-module {
+  .status-panel .shield-module {
     background:
-      linear-gradient(#ffb47508 1px, transparent 1px) center / 36px 36px,
-      linear-gradient(90deg,#ffb47508 1px, transparent 1px) center / 36px 36px,
-      radial-gradient(ellipse, #302520, #151819 70%);
+      linear-gradient(#ffb4750c 1px, transparent 1px) center / 26px 26px,
+      linear-gradient(90deg,#ffb4750c 1px, transparent 1px) center / 26px 26px,
+      radial-gradient(ellipse,#382820,#101315 72%);
   }
-  .shield-visual::before {
-    clip-path: polygon(0 0,38% 0,38% 8%,62% 8%,62% 0,100% 0,100% 100%,62% 100%,62% 92%,38% 92%,38% 100%,0 100%);
-    background: repeating-conic-gradient(#ffae68a8 0 .32deg, transparent .32deg 3deg);
+  .shield-visual::before { display: none; }
+  .shield-stage { margin: 0; }
+  .status-panel .fuel-strip { margin: 0 8px 7px 0; gap: 7px; }
+  .fuel-label b, .flight-mode b { color: var(--cyan); }
+  .status-panel .flight-grid {
+    padding: 0; gap: 1px; background: #343b3d; container-type: size;
+    grid-template-columns: 36fr 26fr 19fr 19fr; grid-template-rows: repeat(2,minmax(0,1fr));
   }
-  .flight-grid {
-    padding-block: 3px; gap: 0;
-    background: linear-gradient(90deg,#0f1214,#191c1e);
+  .flight-grid .flight-metric {
+    background: #101416; padding: 0 1.6cqw; gap: 5px; align-items: start; flex-direction: column;
+    justify-content: center;
   }
-  .flight-metric { border-bottom: 1px solid #ffffff18; gap: 3px; }
-  .flight-metric:last-child { border: 0; }
-  .flight-metric b { font-variant-numeric: tabular-nums; }
-  .flight-metric-speed b { color: var(--text); }
-  .flight-label, .flight-mode b { color: #ffa466; }
-  @media (min-width: 911px) and (min-height: 735px) {
-    .flight-tape { display: block; width: 100%; height: clamp(15px,2.2vh,25px); }
-    .flight-metric:not(.flight-metric-speed) b { font-size: clamp(17px,1.55vw,26px); }
+  .flight-grid .flight-label { color: #c4c9c8; font-size: clamp(11px,2cqw,16px); }
+  .flight-grid .flight-metric b { font: 700 min(4cqw,19cqh)/1 var(--num); letter-spacing: -.035em; }
+  .flight-grid .flight-metric b small { color: #b7bebe; font-size: clamp(10px,1.65cqw,15px); }
+  .flight-grid .flight-metric-speed { grid-area: 1 / 1 / 3 / 2; gap: 3px; padding-inline: 2cqw; }
+  .flight-grid .flight-metric-speed b { color: #ff994c; font-size: min(10cqw,42cqh); }
+  .flight-grid .flight-metric-speed .flight-tape {
+    display: block; width: 100%; height: 25%; margin-top: 3%;
+    background: linear-gradient(90deg,#ffffff12 1px,transparent 1px) 0 0/8.333% 100%,
+      linear-gradient(#ffffff0e 1px,transparent 1px) 0 0/100% 50%;
   }
-  @media (max-width: 620px) {
-    .flight-grid { column-gap: 8px; }
-    .flight-metric-speed b { flex-direction: row; align-items: baseline; }
-    .flight-metric-speed .flight-tape { display: block; width: 100%; height: 16px; }
+  .flight-metric-speed .flight-label::after { content: "  /  12 s"; font: 11px var(--mono); color: #9ea7a7; }
+  .flight-grid .flight-metric:nth-child(2) { grid-area: 1 / 2; }
+  .flight-grid .flight-metric:last-child { grid-area: 2 / 2; }
+  .flight-grid .flight-metric:is(:nth-child(3),:nth-child(4)) {
+    grid-row: span 2; display: grid; grid-template-rows: 1fr 4fr 1fr;
+    justify-items: center; align-items: center; padding-block: min(7cqh,14px);
+    b { font-size: min(3.4cqw,16cqh); gap: 2px; }
+    &::before {
+      content: ""; order: 0; width: 43%; height: 100%;
+      background: linear-gradient(#384043 var(--argo-top),#ffac4f var(--argo-top) var(--argo-bottom),#384043 var(--argo-bottom));
+      mask: repeating-linear-gradient(#000 0 4.7%,transparent 4.7% 6.25%);
+    }
+    &::after { content: ""; position: absolute; top: 50%; width: 53%; height: 2px; background: #f7e4c5; }
+    .flight-label { order: -1; }
+  }
+  @media (min-width:911px) and (min-height:621px), (orientation:portrait) and (min-width:621px) {
+    .ship-dashboard .status-panel {
+      grid-template-columns: 55% 1fr;
+      grid-template-rows: minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);
+      grid-template-areas: "flight flight" "shield power" "shield alarms";
+    }
+    .status-panel .flight-module { position: relative; }
+    .status-panel .flight-module .module-head {
+      position: absolute; z-index: 1; top: 8%; right: 66%; padding: 0; min-height: 0;
+      background: none; border: 0;
+    }
+    .flight-module .module-head h2 { display: none; }
+    .status-panel .power-secondary { padding: 0 4px 5px; gap: 0; }
+    .power-secondary .power-mini { font-size: clamp(10px,1vw,14px); padding: 3px 0; gap: 3px; }
+    .alerts-module .annunciator-grid .annunciator-lamp { width: 68%; height: clamp(13px,2vh,23px); }
+  }
+  @media (max-height:620px), (max-width:620px), (orientation:landscape) and (max-width:910px) {
+    .ship-dashboard .status-panel { gap: 3px; }
+    .ship-dashboard .status-panel .flight-module { display: flex; }
+    .status-panel .flight-module .module-head, .status-panel .shield-module .module-head { display: none; }
+    .ship-dashboard .status-panel {
+      grid-template-columns: 60% 1fr;
+      grid-template-areas: "shield flight" "power power" "alarms alarms";
+    }
+    .status-panel .flight-grid { grid-template-columns: 1fr; grid-template-rows: 1.6fr 1fr 1fr; }
+    .flight-grid .flight-metric:nth-child(n) { grid-area: auto; padding: 0 6%; gap: 2px; }
+    .flight-grid .flight-metric:is(:nth-child(3),:nth-child(4)), .flight-metric-speed .flight-label::after { display: none; }
+    .flight-grid .flight-metric b { font-size: min(14cqw,13cqh); flex-direction: row; }
+    .flight-grid .flight-metric-speed b { font-size: min(22cqw,17cqh); }
+    .flight-grid .flight-label, .fuel-strip .fuel-label b { font-size: 10px; }
+    .status-panel .fuel-strip { margin: 0 4px 4px 0; gap: 4px; }
   }
 
-  /* Backlit legends share the dashboard's warning clock. */
-  .annunciator-grid { gap: 4px; padding: 9px; background: #101315; }
-  .annunciator-grid .annunciator {
-    --lit: 1;
-    --lamp: #8fe4ad;
-    height: 100%; gap: 6px; border-radius: 2px;
-    font-weight: 600; font-size: clamp(11px,.98vw,16px);
-    background: linear-gradient(#272b2e,#1c2022);
-    border: 1px solid #383e40; color: #dbebe0;
-    box-shadow: inset 0 1px #ffffff10, 0 1px 2px #0009;
-  }
-  .annunciator-grid .annunciator.off { --lit: 0; color: #969fa2; opacity: 1; }
-  .annunciator-grid .annunciator.minor { --lamp: #ffc54c; color: #ffe9b7; }
-  .annunciator-grid .annunciator.major { --lamp: #ff4840; color: #ffdfd9; }
-  .annunciator-grid .annunciator.flashing { --lit: var(--signal,1); }
-  .annunciator-grid .annunciator::before {
-    width: 64%; height: 5px; border-radius: 1px; opacity: 1;
-    background: color-mix(in srgb,var(--lamp) calc(var(--lit) * 100%),#101416);
-    box-shadow: 0 0 7px color-mix(in srgb,var(--lamp) calc(var(--lit) * 42%),transparent);
-  }
-  .annunciator-grid .annunciator:is(.minor,.major)::after {
-    inset: 0; background: linear-gradient(var(--lamp),transparent 120%);
-    opacity: calc(var(--lit) * .33); border-top: 2px solid var(--lamp);
-  }
-  .quantum-control .orbit-art { color: var(--cyan); }
-  .orbit-art #limb stop { stop-color: #bd662a; }
-
-  /* Segments indicate the on/off state of each primary circuit. */
-  .power-primary { background: #121517; gap: 6px; padding: 9px; }
-  .power-primary .power-toggle, .control-grid .control-card {
-    border-radius: 4px; border: 1px solid #090b0c;
-    background: linear-gradient(165deg,#353a3d,#252a2d 55%,#202428);
-    box-shadow: inset 0 1px #ffffff36,inset 0 0 0 1px #ffffff10,
-                inset 0 -4px #111518,0 1px 2px #0009;
-    color: #eeede8;
-    transition: transform .22s cubic-bezier(.2,1.6,.4,1),filter .14s;
-  }
-  .power-primary .power-toggle { padding: 0 16px 3px 3px; gap: clamp(3px,.65vw,10px); }
-  .power-primary .power-toggle::before, .control-grid .control-card::before { display: none; }
-  .power-primary .power-toggle::after {
-    inset: 17% 7% 20% auto; width: 8px; height: auto; border-radius: 0;
-    background: #535a5d; box-shadow: none;
-    mask: repeating-linear-gradient(0deg,#000 0 11%,transparent 11% 14.29%);
-  }
-  .power-primary .power-toggle.is-on {
-    color: #ffe18a; background: linear-gradient(145deg,#4c4126,#282619);
-    border-color: #bd9343;
-  }
-  .power-primary .power-toggle.is-on::after { background: var(--amber); }
-  .power-primary .power-toggle svg { height: clamp(18px,2.65vh,30px); }
-  .power-toggle.is-on svg { color: inherit; filter: none; }
-  .power-mini::before { width: 6px; height: 6px; border-radius: 1px; }
-  .power-mini.is-on::before { background: var(--amber); }
-
-  .control-grid { gap: clamp(6px,.7vw,12px); }
-  .control-grid :is(button.control-card,.control-card-main) {
-    align-items: center; padding: 0 3px; gap: clamp(5px,1vh,12px);
-  }
-  .control-grid .control-card::after {
-    inset: 0 22% auto; width: auto; height: 4px; border-radius: 0 0 2px 2px;
-    background: #121618; box-shadow: 0 1px #ffffff21;
-  }
-  .control-grid .control-card:has(.control-accessory)::after { inset-inline: 13% 48%; }
-  .control-grid .control-card .control-icon { color: #ff9b5b; }
-  .control-grid .control-icon svg { width: clamp(24px,3.7vh,40px); height: auto; aspect-ratio: 1; }
+  .power-primary { background: #121517; gap: 6px; padding: 8px; }
+  .control-grid .control-card, .power-primary .power-toggle { -webkit-tap-highlight-color: transparent; }
+  .control-grid .control-card-main { margin-right: max(35%,50px); }
   .control-grid .control-copy b { font-size: clamp(14px,1.25vw,20px); }
-  .control-grid .control-card.is-active {
-    background: linear-gradient(#71391d,#46281b);
-    border-color: #ff893f; color: #fff4e6;
-  }
-  .control-grid .control-card.is-active .control-icon { color: #ffbb85; }
-  .control-grid .control-card.is-active::after {
-    background: #ffab65; box-shadow: 0 2px 10px #ff792c77;
-  }
-  .control-grid .control-card .control-accessory {
-    background: #090c0e35; border-left: 1px solid #101415;
-    box-shadow: inset 1px 0 #ffffff12; color: #c4c9c8;
-  }
-  .control-grid .control-card .control-accessory:is(.is-on,.is-locked) {
-    background: #473b20; color: var(--amber); box-shadow: inset 0 3px var(--amber);
-  }
-  .control-grid .control-card.is-busy { border-color: var(--green); }
-  .control-grid .control-card:active, .power-primary .power-toggle:active {
-    transform: translateY(2px) scale(.985); transition-duration: 60ms;
-    box-shadow: inset 0 2px 7px #0009; filter: brightness(1.18);
-  }
+  .control-grid .control-card.is-busy { border-color: var(--amber); }
+  .annunciator-grid .annunciator { font-size: clamp(11px,.98vw,16px); }
 }
 
 html[data-theme="argo"][data-view="ship"] .shield-engraving > .argo-jig {
@@ -248,8 +213,28 @@ html[data-theme="argo"][data-view="ship"] {
   .power-primary .power-toggle span {
     color: inherit; font-weight: 750; letter-spacing: .05em; text-shadow: 0 1px #000;
   }
-  .power-primary .power-toggle svg { color: #ff9b5b; filter: drop-shadow(0 1px #000); }
-  .power-primary .power-toggle::before { display: none; }
+  .power-primary .power-toggle svg { height: clamp(17px,2.65vh,30px); color: #ff9b5b; filter: drop-shadow(0 1px #000); }
+  @media (min-width:911px) and (min-height:621px), (orientation:portrait) and (min-width:621px) {
+    .power-primary .power-toggle {
+      --slot: clamp(17px,1.8vw,26px); flex-direction: column; gap: 3px; padding-right: calc(var(--slot) + 13px);
+    }
+    .power-primary .power-toggle::before {
+      content: ""; position: absolute; display: block; transform: none; opacity: 1; inset: 13% 7px 17% auto; width: var(--slot);
+      background: linear-gradient(90deg,#131718,#030506,#111517); border-radius: 4px;
+      box-shadow: inset 0 3px 4px black,0 1px #ffffff40;
+    }
+    .power-module .power-primary .power-toggle::after {
+      inset: 62% 7px auto auto; width: var(--slot); height: 32%; border-radius: 3px;
+      background: repeating-linear-gradient(transparent 0 3px,#0003 3px 4px),linear-gradient(#949995,#41494a);
+      box-shadow: inset 0 2px #ffffff63,0 3px #090c0d,0 5px 4px #0009;
+      transition: top .16s ease;
+    }
+    .power-module .power-primary .power-toggle.is-on::after {
+      top: 32%; background: repeating-linear-gradient(transparent 0 3px,#932d0040 3px 4px),linear-gradient(#ffcb74,#ff6a17);
+      box-shadow: inset 0 2px #ffeabb,0 3px #7f320d,0 0 9px #ff802164;
+    }
+  }
+
   .power-primary .power-toggle::after {
     inset: 50% 10px auto auto; width: 13px; height: 6px; border-radius: 1px;
     transform: translateY(-50%); mask: none;
@@ -279,6 +264,12 @@ html[data-theme="argo"][data-view="ship"] {
   .power-secondary .power-mini.is-on::before {
     background: linear-gradient(#ffe19a,#ffad45);
     box-shadow: 0 0 5px #ff9b3b88, inset 0 1px #fff5ce;
+  }
+
+  @media (orientation: landscape) and (max-height:620px), (orientation: landscape) and (max-width:910px) {
+    .ship-dashboard .status-panel .annunciator-grid .annunciator { flex-direction: column; gap: 1px; }
+    .ship-dashboard .status-panel .annunciator-grid .annunciator::before { background-image: none; }
+    .ship-dashboard .status-panel .annunciator-grid .annunciator-lamp { width: 60%; height: 9px; }
   }
 
   /* Ribbed amber tell-tales in a rugged recessed equipment panel. */
@@ -357,4 +348,64 @@ html[data-theme="argo"][data-view="ship"] {
     filter: brightness(calc(.12 + .88 * var(--lit))) saturate(calc(.42 + .66 * var(--lit)));
   }
   .annunciator-grid:has(.flashing) { animation: lamp-blink 360ms steps(1, end) infinite; }
+}
+
+@keyframes argo-spin { to { transform: rotate(360deg); } }
+@keyframes argo-haul { to { stroke-dashoffset: -288; } }
+html[data-theme="argo"][data-view="ship"] .controls-content #quantum-control {
+  --drive-width: 56%;
+  background: linear-gradient(90deg,#161a1c 36%,transparent),repeating-linear-gradient(115deg,#ffffff04 0 5px,transparent 5px 11px),#202426;
+  &::before, &::after, .orbit-art, .quantum-icon, .quantum-ready-glow,
+  .drive-frame, .quantum-flight, .quantum-heat, .quantum-cooldown::before { display: none; }
+  .argo-drive {
+    display: block; position: absolute; right: 0; width: var(--drive-width); height: 96%; top: 2%;
+    pointer-events: none; color: #a9b1af;
+  }
+  .argo-chain { opacity: .64; }
+  .argo-motor { transform: translateX(-45px); color: var(--cyan); }
+  .argo-clutch { transform: translateX(45px); }
+  &.is-off .argo-clutch { transform: translateX(68px); }
+  &:is(.is-spooling,.is-spooled):not(.is-cooling) {
+    .argo-motor { color: color-mix(in srgb,#ffb15e var(--quantum-fill),#737f80); }
+    .argo-clutch { transform: translateX(calc(45px + (100% - var(--quantum-calibration-sweep)) * .09)); }
+  }
+  &:is(.is-ready,.is-traveling,.is-cooling) .argo-drive { height: calc(96% - 22px); color: #ffd194; }
+  &.is-traveling .argo-chain { opacity: 1; stroke-width: 4; }
+  &.is-cooling .argo-drive { opacity: .5; }
+  @media (prefers-reduced-motion:no-preference) {
+    .argo-clutch { transition: transform .2s linear; }
+    .argo-drive { transition: height .25s ease; }
+    &:not(.is-off,.is-cooling,.is-arrived) {
+      .argo-rotor { animation: argo-spin 6s linear infinite; }
+      .argo-clutch .argo-rotor { animation-direction: reverse; }
+      &.is-traveling .argo-rotor { animation-duration: 1.5s; }
+      &.is-traveling .argo-chain { animation: argo-haul 1.5s linear infinite; }
+    }
+  }
+  .quantum-mode-toggle { align-items: start; flex-direction: column; justify-content: center; padding: 0 3%; gap: 5px; }
+  .quantum-header, .quantum-route { width: 41%; max-width: none; }
+  .quantum-route { flex-direction: column; align-items: start; gap: 3px; }
+  .quantum-stat { width: 100%; justify-content: space-between; white-space: nowrap; }
+  .quantum-stat b, .quantum-title .eyebrow { color: #ffac65; }
+  &:is(.is-ready,.is-traveling) .quantum-start, &.is-cooling .quantum-cooldown {
+    inset: 0 0 0 auto; transform: none; width: var(--drive-width); height: 100%;
+    align-items: end; justify-content: center; padding: 0 0 7px;
+    background: none; box-shadow: none; border: none; color: var(--amber);
+    animation: none; transition: none; -webkit-tap-highlight-color: transparent;
+  }
+  .quantum-start span::before { content: "点击"; }
+  &.is-traveling .quantum-start { color: #ff9b5b; }
+  &:has(.quantum-start:enabled:active) .argo-drive { filter: brightness(1.5); }
+  &.is-cooling .quantum-title .eyebrow { display: none; }
+  @media (max-height:620px), (max-width:620px), (orientation:landscape) and (max-width:910px) {
+    &:not(.is-off) {
+      --drive-width: 40%;
+      .quantum-mode-toggle { flex-direction: row; align-items: center; justify-content: start; gap: 2%; }
+      .quantum-header { width: 25%; }
+      .quantum-route { width: 31%; }
+      .quantum-stat b { font-size: 11px; }
+      .quantum-start, .quantum-cooldown { font-size: 11px; padding-bottom: 4px; }
+      &:is(.is-ready,.is-traveling,.is-cooling) .argo-drive { height: calc(96% - 18px); }
+    }
+  }
 }

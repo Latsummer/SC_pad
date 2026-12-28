@@ -47,7 +47,7 @@ const themes = {
   argo: {
     name: 'Argo', manufacturer: 'ARGO ASTRONAUTICS', demoShip: '鼹鼠 MOLE',
     demoClass: 'ARGO_MOLE', shieldThickness: .84,
-    tape: { major: '#ffd0a2', minor: '#a27858', track: '#604936', fill: '#ffad49', pointer: '#ff782a', fontSize: 27 },
+    speedHistory: true, projectionColor: 0xffdeb5,
     shield: [1, .52, .18], shieldBrightness: 2.15, shieldCaption: '#ffac71',
     shieldText: '#fff2dd', hullSegments: 12, reveal: argoReveal,
   },
