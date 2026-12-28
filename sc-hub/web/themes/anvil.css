@@ -379,3 +379,101 @@ html[data-theme="anvil"][data-view="ship"] {
   52% { transform: scale(1.85); opacity: .8; }
   100% { transform: scale(4.6); opacity: 0; }
 }
+
+/* Walking terminal: keep the mission brief prominent alongside the suit instruments. */
+html[data-theme="anvil"][data-view="walk"] {
+  body { background: linear-gradient(135deg,#192325,#0a1012 68%); }
+  .walk-dashboard .walk-card {
+    border: 1px solid #415252; border-radius: 7px;
+    background: linear-gradient(145deg,#10292a,#061618 76%);
+    box-shadow: inset 0 0 0 2px #070d0f,inset 0 0 0 3px #344342;
+  }
+  .contract-objective-block {
+    border-radius: 2px; border-color: #335554; border-left-color: var(--amber);
+    background: linear-gradient(105deg,#172c2b88,transparent),
+      linear-gradient(#78ffdb08 1px,transparent 1px) center / 30px 30px,
+      linear-gradient(90deg,#78ffdb08 1px,transparent 1px) center / 30px 30px,#061517;
+    overflow: auto; overflow-wrap: anywhere; justify-content: safe center;
+  }
+  .contract-objective { max-width: none; }
+  .contract-progress-track {
+    height: 8px; background: #2c4646; border-radius: 0;
+    mask-image: repeating-linear-gradient(90deg,black 0 calc(4% - 2px),transparent 0 4%);
+    i { background: var(--cyan); box-shadow: none; }
+  }
+  .contract-time-block b { font-variant-numeric: tabular-nums; }
+
+  /* Each bar uses the same percentage and warning state as the shared dial. */
+  .vital-rings {
+    grid-template-columns: 1fr; grid-template-rows: repeat(4,minmax(0,1fr));
+    justify-items: stretch;
+  }
+  .vital-ring-dial {
+    width: 100%; aspect-ratio: auto; flex-direction: row-reverse;
+    justify-content: space-between; padding-bottom: 8px;
+    background: none; box-shadow: none; border-radius: 0;
+    &::before {
+      inset: auto 0 0; height: 5px; border-radius: 0;
+      background: linear-gradient(90deg,var(--ring-color) var(--value),#284342 var(--value));
+      mask-image: repeating-linear-gradient(90deg,black 0 4%,transparent 4% 5%);
+    }
+    &::after { display: none; }
+  }
+  .vital-ring-reading strong { font: 550 clamp(14px,10cqw,21px)/1 monospace; }
+  .vital-ring-reading small { font-size: 10px; }
+  .vital-ring-label { font-size: 12px; }
+  .vitals-body, .environment-body { padding-inline: clamp(7px,1vw,14px); }
+  .environment-reading, .environment-secondary > div, .vital-secondary .vital-stat {
+    padding: 4px; gap: 3px;
+  }
+  .environment-reading b, .environment-secondary b, .vital-secondary .vital-stat b {
+    font-size: clamp(17px,1.8vw,26px); white-space: nowrap;
+  }
+  .atmosphere-state { padding: 5px 7px; margin: 0; gap: 7px; }
+  .environment-card:not(.is-hazard) .atmosphere-state { background: #133630; }
+  .atmosphere-icon { width: 28px; height: 28px; background: #071d1b; }
+  .walk-dashboard .emote-card { background: linear-gradient(#283336,#141c1e); }
+  .emote-featured { gap: clamp(4px,.6vw,10px); }
+  .emote-featured .emote-button {
+    padding: 3px 2px 8px; align-items: center; border: 2px solid #070b0c;
+    background: linear-gradient(#343f42,#222c2f 15%,#1a2326 78%,#273033);
+    box-shadow: inset 0 1px #ffffff52,inset 0 -4px #101619,0 1px #586061;
+    .emote-name { color: #ffe0b6; }
+    &::before {
+      inset: auto 34% 13%; width: auto; height: 3px;
+      background: #080e10; opacity: 1; box-shadow: 0 1px #ffffff24;
+    }
+    &:is(:active,.is-sent,.is-error) {
+      --indicator: var(--cyan);
+      transform: translateY(2px);
+      .emote-name { color: var(--indicator); }
+      &::before { background: var(--indicator); box-shadow: 0 0 7px var(--indicator); }
+    }
+    &.is-error { --indicator: var(--red); }
+  }
+
+  @media (min-width: 911px) {
+    .walk-main { grid-template-columns: minmax(0,56fr) minmax(390px,44fr); }
+  }
+  @media (max-width: 910px) {
+    .walk-main { gap: 9px; grid-template-rows: minmax(350px,1fr) auto auto auto; }
+    .contract-card { min-height: 0; }
+    .walk-dashboard { padding-top: 9px; }
+    .walk-bottom { height: 104px; }
+    .vital-ring-reading strong { font-size: 15px; }
+    .personnel-card { min-height: 250px; }
+    .personnel-body { grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: 1fr; }
+    .personnel-section + .personnel-section { border-top: 0; border-left: 1px solid var(--line); }
+    .emote-featured { grid-auto-rows: 50px; }
+  }
+  @media (min-width: 621px) and (max-width: 910px) {
+    .console.panel { height: max(100dvh,1024px); grid-template-rows: 62px minmax(0,1fr) 40px; }
+  }
+  @media (max-width: 620px) {
+    .walk-bottom { grid-template-columns: 1fr; grid-template-rows: 116px 76px; height: auto; }
+    .location-body { flex-wrap: wrap; align-content: center; gap: 4px 8px; }
+    .location-path { flex-basis: 100%; border: 0; }
+    .environment-reading b, .environment-secondary b, .vital-secondary .vital-stat b { font-size: 15px; }
+    .environment-reading, .environment-secondary > div, .vital-secondary .vital-stat { padding-inline: 2px; }
+  }
+}
