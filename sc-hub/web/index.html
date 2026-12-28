@@ -408,6 +408,58 @@
                 <circle cx="94" cy="-29.7" r="2.8" fill="currentColor"/>
               </g>
             </svg>
+            <svg class="misc-drive" display="none" aria-hidden="true" viewBox="0 0 300 150" fill="none" stroke="currentColor">
+              <defs>
+                <g id="misc-coil" stroke="currentColor">
+                  <ellipse rx="24" ry="53" fill="#0c2826"/>
+                  <ellipse rx="21" ry="48" stroke-dasharray="1 3" stroke-width="4"/>
+                  <ellipse rx="15" ry="34"/>
+                  <path d="M0 -56V-42M0 42V56M-26 0H-17M17 0H26" stroke-width="2"/>
+                </g>
+                <g id="misc-gate">
+                  <circle r="44" stroke-width=".8"/>
+                  <circle r="41" stroke-width="3" stroke-dasharray="1 3"/>
+                  <path d="M-46 0H-38M46 0H38M0 -46V-38M0 46V38" stroke="var(--amber)" stroke-width="2"/>
+                </g>
+                <path id="misc-rays" d="M12 0H160M15 4L155 42M11 6L139 80M8 8L114 114M6 11L80 139M4 15L42 155"/>
+              </defs>
+              <g transform="translate(150 75)">
+                <g class="misc-axis">
+                  <g class="misc-housing">
+                    <path d="M-150 0H150M-150 -53H150M-150 53H150" stroke-dasharray="7 3 1 3" opacity=".4"/>
+                    <path d="M-96 -32H98V32H-96Z" fill="currentColor" fill-opacity=".08"/>
+                  </g>
+                  <g class="misc-flux" stroke-width="2">
+                    <path d="M-138 -12H144M-138 12H144M-138 0H144"/>
+                  </g>
+                  <use class="misc-ring" href="#misc-coil" style="--x:90px;--depth:.32" opacity=".55"/>
+                  <use class="misc-ring" href="#misc-coil" style="--x:70px;--depth:.36" opacity=".7"/>
+                  <g class="misc-windings">
+                    <use class="misc-ring" href="#misc-coil" style="--turn:0;--x:40px;--depth:.42"/>
+                    <use class="misc-ring" href="#misc-coil" style="--turn:1;--x:20px;--depth:.48"/>
+                    <use class="misc-ring" href="#misc-coil" style="--turn:2;--x:0px;--depth:.55"/>
+                    <use class="misc-ring" href="#misc-coil" style="--turn:3;--x:-20px;--depth:.64"/>
+                    <use class="misc-ring" href="#misc-coil" style="--turn:4;--x:-40px;--depth:.76"/>
+                  </g>
+                  <use class="misc-ring" href="#misc-coil" style="--x:-70px;--depth:.94"/>
+                  <g class="misc-ring" style="--x:-90px;--depth:1.18">
+                    <use href="#misc-coil"/>
+                    <ellipse class="misc-core" rx="10" ry="24" fill="currentColor" fill-opacity=".2"/>
+                  </g>
+                  <path class="misc-flux" d="M-154 0H-90" stroke-width="3"/>
+                </g>
+                <g class="misc-tunnel">
+                  <g class="misc-stream">
+                    <use href="#misc-rays"/><use href="#misc-rays" transform="rotate(90)"/>
+                    <use href="#misc-rays" transform="rotate(180)"/><use href="#misc-rays" transform="rotate(270)"/>
+                  </g>
+                  <use class="misc-gate" href="#misc-gate"/>
+                  <use class="misc-gate" href="#misc-gate" style="animation-delay:-.36s"/>
+                  <use class="misc-gate" href="#misc-gate" style="animation-delay:-.72s"/>
+                  <use class="misc-gate" href="#misc-gate" style="animation-delay:-1.08s"/>
+                </g>
+              </g>
+            </svg>
             <svg class="mirai-track" display="none" aria-hidden="true" viewBox="0 0 360 150" fill="none" preserveAspectRatio="none">
               <defs>
                 <linearGradient id="mirai-asphalt" x2="0" y2="1">

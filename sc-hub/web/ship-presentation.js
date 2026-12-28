@@ -42,7 +42,7 @@ const themes = {
     demoShip: '勘探者 Prospector', demoClass: 'MISC_Prospector',
     tape: { major: '#ffe198', minor: '#997f50', track: '#383630', fill: '#59ddc8', pointer: '#ffdd84' },
     shield: [.22, .89, .79], shieldThickness: .71, shieldBrightness: 1.32,
-    shieldCaption: '#f7d889', shieldText: '#d4fff7', hullSegments: 15, reveal: miscReveal,
+    projectionColor: 0xb3ffe8, shieldCaption: '#f7d889', shieldText: '#d4fff7', hullSegments: 15, reveal: miscReveal,
   },
   argo: {
     name: 'Argo', manufacturer: 'ARGO ASTRONAUTICS', demoShip: '鼹鼠 MOLE',
