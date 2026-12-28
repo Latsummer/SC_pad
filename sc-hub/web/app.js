@@ -1424,6 +1424,14 @@ function renderQuantum() {
   if (theme === 'crusader') return;
   const card = document.querySelector('#quantum-control');
   // Keep inherited progress changes local to the SVG where possible.
+  if (theme === 'rsi-mk2') {
+    const plot = card.querySelector('.rsi-drive');
+    const heat = thermalPhase === 'spooling' ? thermalProgress : ['spooled', 'traveling'].includes(thermalPhase) ? 1 : 0;
+    const alignment = thermalPhase === 'traveling' ? 1 : calibrationProgress;
+    plot.style.setProperty('--orbit-gap', 1 - heat);
+    plot.style.setProperty('--orbit-angle', (24 - 44 * alignment) + 'deg');
+    return;
+  }
   const drive = ['misc', 'argo', 'aegis', 'drake'].includes(theme) ? card.querySelector('.' + theme + '-drive') : card;
   if (drive === card && theme !== 'mirai' && theme !== 'anvil') {
     card.querySelector('.drive-frame rect').style.strokeDashoffset = String(100 * (1 - calibrationProgress));
@@ -2276,6 +2284,7 @@ function renderWalkContract() {
   document.querySelector('#walk-contract-objective').textContent = contract.objective;
   document.querySelector('#walk-contract-fraction').textContent = `${completed} / ${total}`;
   body.style.setProperty('--completed', progress);
+  body.style.setProperty('--objectives', Math.max(1, total));
   document.querySelector('#walk-contract-progress-bar').style.width = `${progress * 100}%`;
   status.textContent = finished ? '目标完成' : '进行中';
   renderContractCountdown();

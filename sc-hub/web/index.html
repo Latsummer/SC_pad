@@ -10,8 +10,8 @@
   <script src="./theme-init.js?v=theme-7"></script>
   <title>SC Pad · RSI 飞船控制台</title>
   <link rel="stylesheet" href="./styles.css?v=fullscreen-2" />
-  <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-11" />
-  <link rel="stylesheet" href="./themes/walk-holo.css?v=holo-walk-27" />
+  <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-12" />
+  <link rel="stylesheet" href="./themes/walk-holo.css?v=holo-walk-28" />
   <link rel="stylesheet" href="./rsi-reveal.css" />
   <link rel="stylesheet" href="./origin-reveal.css" />
   <link rel="stylesheet" href="./themes/origin.css?v=origin-6" />
@@ -407,6 +407,37 @@
                 <circle cx="-119" cy="24.3" r="4" fill="#ffaf77" stroke="none"/>
                 <circle cx="-119" cy="24.3" r="9" stroke="#ffaf77" opacity=".6"/>
                 <circle cx="94" cy="-29.7" r="2.8" fill="currentColor"/>
+              </g>
+            </svg>
+            <svg class="rsi-drive" display="none" aria-hidden="true" viewBox="-150 -72 300 144" fill="none" stroke="currentColor">
+              <defs>
+                <g id="rsi-meridian">
+                  <circle r="43"/>
+                  <ellipse rx="16" ry="43"/><ellipse rx="33" ry="43"/>
+                  <path d="M-43 0H43 M0 -43V43 M-37 -21H37 M-37 21H37 M-25 -35H25 M-25 35H25"/>
+                </g>
+                <g id="rsi-portal">
+                  <circle r="52" stroke-dasharray="72 9.68"/>
+                  <path d="M-58 0H-46 M58 0H46 M0 -58V-46 M0 58V46"/>
+                </g>
+              </defs>
+              <g class="rsi-plot">
+                <path d="M-146 0H146 M0 -69V69 M-123 45L123 -45" stroke-dasharray="5 4" opacity=".5"/>
+                <g transform="rotate(-20)">
+                  <use href="#rsi-meridian" fill="#102743" stroke="#83b0dc"/>
+                  <ellipse rx="124" ry="27" stroke-dasharray="3 4"/>
+                  <ellipse class="rsi-heat" rx="124" ry="27" pathLength="1" stroke-width="2" stroke-dasharray="1"/>
+                  <path d="M-128 0L-120 -4V4Z M120 0l4 -4 4 4 -4 4Z" fill="#ffbf39" stroke="none"/>
+                </g>
+                <g class="rsi-align" stroke="#ffbf39">
+                  <ellipse rx="124" ry="27"/>
+                  <path d="M-124 -8V8 M124 -8V8 M-5 -27H5 M-5 27H5" stroke-width="3"/>
+                </g>
+              </g>
+              <g class="rsi-warp">
+                <path d="M-14 -5L-150 -54 M-14 5L-150 54 M14 -5L150 -54 M14 5L150 54 M-10 -12L-60 -72 M10 -12L60 -72 M-10 12L-60 72 M10 12L60 72" stroke-dasharray="15 9 4 12" opacity=".6"/>
+                <use href="#rsi-portal"/><use href="#rsi-portal"/><use href="#rsi-portal"/><use href="#rsi-portal"/>
+                <path d="M-9 0H9 M0 -9V9" stroke="#ffbf39" stroke-width="2"/>
               </g>
             </svg>
             <svg class="drake-drive" display="none" aria-hidden="true" viewBox="-150 -66 300 132" fill="currentColor">
@@ -912,6 +943,6 @@
     </footer>
   </main>
 
-  <script type="module" src="./app.js?v=flight-15"></script>
+  <script type="module" src="./app.js?v=flight-16"></script>
 </body>
 </html>

@@ -14,7 +14,8 @@ const themes = {
     name: 'RSI', manufacturer: 'ROBERTS SPACE INDUSTRIES', demoShip: '宙斯 Mk II ES',
     demoClass: 'RSI_Zeus_ES',
     tape: { major: '#acc8eb', minor: '#526e92', track: '#2b435f', fill: '#83bbff', pointer: '#ffb76b' },
-    shield: [0.37, 0.65, 1], shieldBrightness: 1.24, hullSegments: 20, reveal: rsiReveal,
+    shield: [0.44, 0.72, 1], shieldBrightness: 1.18, shieldThickness: .58,
+    projectionColor: 0xcdeaff, shieldCaption: '#96b7d9', hullSegments: 10, reveal: rsiReveal,
   },
   anvil: {
     name: 'Anvil', manufacturer: 'ANVIL AEROSPACE',

@@ -678,12 +678,7 @@ html[data-theme="rsi-mk2"] {
     width: 9px; height: .75em; transform: skew(-22deg);
     background: linear-gradient(90deg,#c2d3ff 40%,transparent 40% 60%,#7b91b5 60%);
   }
-  .shield-stage {
-    margin-right: 0;
-    background: radial-gradient(ellipse,#3068b71f,transparent 70%),
-      linear-gradient(#80b6ff09 1px,transparent 1px) center / 32px 32px,
-      linear-gradient(90deg,#80b6ff09 1px,transparent 1px) center / 32px 32px;
-  }
+  .shield-stage { margin-right: 0; }
   .shield-visual::before {
     mask:
       radial-gradient(closest-side, transparent 95%, black 95.5% 98%, transparent 98.5%),
@@ -692,32 +687,14 @@ html[data-theme="rsi-mk2"] {
     background: repeating-conic-gradient(#b0cfff 0 .45deg,transparent .45deg 15deg),
       repeating-conic-gradient(#779adb99 0 .28deg,transparent .28deg 3deg);
   }
-  .flight-metric b { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-  .flight-metric-speed b { font-size: clamp(29px,min(3.3vw,5vh),56px); color: #a9caff; }
   .hull-meter i { mask-image: repeating-linear-gradient(90deg, black 0 4.2%, transparent 4.2% 5%); }
-  .flight-metric + .flight-metric { border-top: 1px solid #7da5da24; }
   @media (max-height: 680px), (max-width: 910px) {
     .annunciator-grid { margin: 5px 7px 7px; }
-    .flight-metric + .flight-metric { border-top: none; }
-    .flight-metric b { font-family: var(--num); }
     .power-secondary .power-mini { letter-spacing: 0; gap: 2px; }
   }
 }
 .flight-tape { display: none; }
-@media (min-width: 1000px) and (min-height: 700px) {
-  html[data-theme="rsi-mk2"] .flight-grid { padding-bottom: 0; gap: 0; }
-  html[data-theme="rsi-mk2"] .flight-metric { gap: clamp(2px,.4vh,6px); }
-  html[data-theme="rsi-mk2"] .flight-tape {
-    display: block; width: 100%; max-width: 240px; height: clamp(18px,2.35vh,26px); flex-shrink: 0;
-    mask-image: linear-gradient(90deg, transparent, black 5% 95%, transparent);
-  }
-}
-
-@media (min-width: 1000px) and (min-height: 700px) and (max-height: 819px) {
-  html[data-theme="rsi-mk2"] .flight-metric:not(:first-child,:last-child) .flight-tape { display: none; }
-}
 html[data-theme="rsi-mk2"][data-view="ship"] {
-  .flight-grid { background: linear-gradient(90deg,#0e1929,#080f19); }
   .shield-stage { box-shadow: inset 0 0 20px #0005; }
   .fuel-item { gap: 5px; }
   .fuel-bar {
@@ -736,16 +713,16 @@ html[data-theme="rsi-mk2"][data-view="ship"] .shield-engraving > .rsi-draft {
 }
 
 /* The right-hand instrument doubles as the launch and cancel target. */
-html:is([data-theme="aegis"],[data-theme="drake"])[data-view="ship"] .controls-content #quantum-control {
+html:is([data-theme="aegis"],[data-theme="drake"],[data-theme="rsi-mk2"])[data-view="ship"] .controls-content #quantum-control {
   --drive-width: 57%;
   &::before, &::after, .orbit-art, .quantum-icon, .quantum-ready-glow,
   .drive-frame, .quantum-flight, .quantum-heat, .quantum-cooldown::before { display: none; }
-  :is(.aegis-drive,.drake-drive) {
+  :is(.aegis-drive,.drake-drive,.rsi-drive) {
     position: absolute; right: 0; top: 0; width: var(--drive-width); height: 100%;
     pointer-events: none;
   }
-  &:is(.is-ready,.is-traveling,.is-cooling) :is(.aegis-drive,.drake-drive) { height: calc(100% - 22px); }
-  &.is-cooling :is(.aegis-drive,.drake-drive) { opacity: .35; }
+  &:is(.is-ready,.is-traveling,.is-cooling) :is(.aegis-drive,.drake-drive,.rsi-drive) { height: calc(100% - 22px); }
+  &.is-cooling :is(.aegis-drive,.drake-drive,.rsi-drive) { opacity: .35; }
   .quantum-mode-toggle { align-items: start; flex-direction: column; justify-content: center; padding: 0 3%; gap: 5px; }
   .quantum-header, .quantum-route { width: 41%; max-width: none; }
   .quantum-route { flex-direction: column; align-items: start; gap: 3px; }
@@ -759,7 +736,7 @@ html:is([data-theme="aegis"],[data-theme="drake"])[data-view="ship"] .controls-c
   }
   .quantum-start span::before { content: "点击"; }
   &.is-traveling .quantum-start { color: var(--amber); }
-  &:has(.quantum-start:enabled:active) :is(.aegis-drive,.drake-drive) { filter: brightness(1.5); }
+  &:has(.quantum-start:enabled:active) :is(.aegis-drive,.drake-drive,.rsi-drive) { filter: brightness(1.5); }
   &.is-cooling .quantum-title .eyebrow { display: none; }
   @media (max-height:740px), (orientation:portrait), (max-width:910px) {
     &:not(.is-off) {
@@ -769,7 +746,147 @@ html:is([data-theme="aegis"],[data-theme="drake"])[data-view="ship"] .controls-c
       .quantum-route { width: 31%; }
       .quantum-stat b { font-size: 11px; }
       .quantum-start, .quantum-cooldown { font-size: 11px; padding-bottom: 4px; }
-      &:is(.is-ready,.is-traveling,.is-cooling) :is(.aegis-drive,.drake-drive) { height: calc(96% - 18px); }
+      &:is(.is-ready,.is-traveling,.is-cooling) :is(.aegis-drive,.drake-drive,.rsi-drive) { height: calc(96% - 18px); }
     }
   }
+}
+
+/* Carry the opening plotter's paper, registration marks and gold slashes into the console. */
+html[data-theme="rsi-mk2"] {
+  --draft-paper: linear-gradient(#87add214 1px,transparent 1px) center / 28px 28px,
+    linear-gradient(90deg,#87add214 1px,transparent 1px) center / 28px 28px,
+    radial-gradient(ellipse at center,#102740,#061121 80%);
+  --draft-gold: #fbb815;
+  --draft-slashes: repeating-linear-gradient(105deg,var(--draft-gold) 0 3px,transparent 3px 5px);
+  .module-head h2::before { width: 14px; transform: none; background: var(--draft-slashes); }
+  .status-panel .module-head, .walk-card.module .module-head {
+    background: #102036; border-bottom-color: #86baf44d;
+  }
+}
+html[data-theme="rsi-mk2"][data-view="ship"] {
+  @media (orientation:portrait) and (min-width:621px), (min-width:911px) and (min-height:621px) {
+    .ship-dashboard .status-panel {
+      grid-template-columns: repeat(2,minmax(0,1fr));
+      grid-template-areas: "shield shield" "power alarms";
+    }
+  }
+  .status-panel .shield-stage { background: var(--draft-paper); }
+  .ship-dashboard .shield-stage .shield-visual { width: 58%; left: 21%; height: 89%; top: 10%; }
+  .ship-dashboard .status-panel .flight-module {
+    display: flex; grid-area: shield; pointer-events: none; z-index: 1; border: none;
+    .module-head { justify-content: center; background: none; border: 0; }
+    h2, .flight-mode small { display: none; }
+    .flight-mode b { color: var(--draft-gold); }
+  }
+  .status-panel .flight-grid {
+    position: relative; container-type: size; gap: 0; padding: 0 2.5%;
+    grid-template: ". course ." 16% "speed . altitude" 42% "load . climb" 42% / 23% 54% 23%;
+  }
+  .flight-grid .flight-metric {
+    align-self: center; flex-direction: column; align-items: start; justify-content: center;
+    gap: 6px; border: 0; padding: 0 0 10px;
+    background: linear-gradient(90deg,#9fc9fa88 85%,transparent 85%) left bottom / 100% 1px no-repeat;
+    &::after {
+      content: ""; position: absolute; inset: auto 15% 0 auto; height: 1px; width: 12%;
+      background: #9fc9fa; transform-origin: left; transform: translateX(100%) rotate(-45deg);
+    }
+    b { color: #e1eeff; font: 500 clamp(15px,3.5cqw,32px)/1 var(--mono); gap: 3px; }
+    b small { font: 12px var(--mono); color: #aac7e5; }
+    .flight-label { letter-spacing: .08em; color: #98b7dc; }
+  }
+  .flight-grid .flight-metric-speed {
+    grid-area: speed;
+    b { color: #ffcc59; font-size: clamp(20px,4.7cqw,54px); }
+  }
+  .flight-grid .flight-metric:nth-child(2) { grid-area: altitude; }
+  .flight-grid .flight-metric:nth-child(3) { grid-area: climb; }
+  .flight-grid .flight-metric:nth-child(4) { grid-area: load; }
+  .flight-grid .flight-metric:is(:nth-child(2),:nth-child(3)) {
+    align-items: end; background-image: linear-gradient(90deg,transparent 15%,#9fc9fa88 15%);
+    &::after { left: 15%; transform-origin: right; transform: translateX(-100%) rotate(45deg); }
+  }
+  .flight-grid .flight-metric:last-child {
+    grid-area: course; flex-direction: row; align-items: center; gap: 8px; padding: 0; background: none;
+    &::after { display: none; }
+    b { font-size: clamp(14px,2.5cqw,25px); }
+    .flight-tape {
+      display: block; width: min(62%,290px); height: clamp(18px,7cqh,29px);
+      mask-image: linear-gradient(90deg,transparent,black 10% 90%,transparent);
+    }
+  }
+  .ship-dashboard .status-panel .fuel-strip {
+    place-self: end stretch; margin: 0 2.5% 2%; justify-content: space-between;
+    .fuel-label { flex-direction: row; justify-content: space-between; }
+    .fuel-bar { display: block; width: clamp(64px,8vw,120px); }
+  }
+  .control-grid .control-card, .power-primary .power-toggle {
+    border-radius: 3px; box-shadow: inset 0 1px #b6dcff30,inset 0 -2px #020711;
+    background: linear-gradient(124deg,#192e48,#0c1b2f 72%);
+  }
+  .control-grid .control-card::after {
+    inset: auto auto 10% 10%; width: 28px; height: 9px; transform: skew(-15deg);
+    background: repeating-linear-gradient(90deg,#466387 0 6px,transparent 6px 10px);
+    box-shadow: none;
+  }
+  .control-grid .control-card.is-active::after {
+    background: repeating-linear-gradient(90deg,var(--draft-gold) 0 6px,transparent 6px 10px);
+    box-shadow: none;
+  }
+  .control-grid :is(button.control-card,.control-card-main) { align-items: center; justify-content: center; }
+  .controls-content #quantum-control {
+    background: var(--draft-paper); border-radius: 3px;
+    .rsi-drive { display: block; color: #bbddff; }
+    .quantum-idle-label::before {
+      content: "Q / NAV"; display: block; font: 600 11px var(--mono);
+      color: var(--draft-gold); letter-spacing: .15em; margin-bottom: 6px;
+    }
+    .rsi-heat { stroke-dashoffset: var(--orbit-gap,1); }
+    .rsi-align { transform: rotate(var(--orbit-angle,24deg)); }
+    .rsi-warp { opacity: 0; }
+    &:is(.is-ready,.is-traveling) .rsi-align { stroke-width: 3; }
+    &.is-ready .quantum-start { color: var(--draft-gold); }
+    &.is-traveling {
+      .rsi-plot { opacity: 0; }
+      .rsi-warp { opacity: 1; }
+    }
+    @media (prefers-reduced-motion:no-preference) {
+      .rsi-drive { transition: height .42s ease, width .42s ease, opacity .3s; }
+      .rsi-heat { transition: stroke-dashoffset .14s linear; }
+      .rsi-align { transition: transform .15s linear, stroke-width .36s; }
+      .rsi-plot { transition: transform .62s ease-in, opacity .36s; }
+      .rsi-warp { transition: opacity .35s; }
+      &.is-ready .start-label { animation: rsi-lock .4s ease both; }
+      &.is-traveling {
+        .rsi-plot { transform: rotate(20deg) scale(2.2); transition-delay: 0s,.24s; }
+        .rsi-warp { transition-delay: .22s; }
+        .rsi-warp path:first-child { animation: rsi-ray .32s linear infinite; }
+        .rsi-warp use { animation: rsi-cross 1.8s linear infinite; }
+        .rsi-warp use:nth-of-type(2) { animation-delay: -.45s; }
+        .rsi-warp use:nth-of-type(3) { animation-delay: -.9s; }
+        .rsi-warp use:nth-of-type(4) { animation-delay: -1.35s; }
+      }
+    }
+  }
+  @media (max-width:620px), (max-height:620px), (max-width:910px) and (orientation:landscape) {
+    .flight-grid .flight-metric {
+      gap: 2px; padding-bottom: 5px;
+      b { font-size: 13px; gap: 1px; }
+      .flight-label, b small { font-size: 10px; }
+    }
+    .flight-grid .flight-metric:last-child { gap: 3px; }
+    .ship-dashboard .status-panel .fuel-strip { margin-bottom: 5px; .fuel-bar { height: 2px; } }
+    .control-grid .control-card::after { width: 18px; height: 5px; left: 6px; bottom: 5px; }
+  }
+  @media (orientation:landscape) and (max-height:620px), (orientation:landscape) and (max-width:910px) {
+    .ship-dashboard .status-panel .flight-module .module-head { display: none; }
+    .ship-dashboard .status-panel .fuel-strip { grid-template-columns: repeat(2,max-content); }
+  }
+}
+@keyframes rsi-lock { from { opacity: 0; transform: translateY(5px); } }
+@keyframes rsi-ray { to { stroke-dashoffset: -40; } }
+@keyframes rsi-cross {
+  0% { transform: scale(.12) rotate(-18deg); opacity: 0; }
+  35% { transform: scale(.45) rotate(-10deg); opacity: 1; }
+  70% { transform: scale(1.2); opacity: .85; }
+  100% { transform: scale(3) rotate(10deg); opacity: 0; }
 }
