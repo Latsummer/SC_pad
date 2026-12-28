@@ -217,8 +217,10 @@ const SHIELD_SIDE_BULGE = 0.1;
 const SHIELD_CORNER_RADIUS = 0.028;
 const SHIELD_CORNER_STEPS = 4;
 const SHIELD_MAX_SPAN = 70;
-const SHIELD_MAX_PITCH = 0.62;
-const SHIELD_MAX_ROLL = 0.46;
+const SHIELD_MAX_PITCH = 0.36;
+const SHIELD_MAX_ROLL = 0.24;
+const SHIELD_MAX_TURN = Math.PI / 4;
+const SHIELD_FULL_TURN_RATE = 45; // degrees per second
 const SHIELD_SEGMENTS = [
   { key: 'front', angle: 90 },
   { key: 'back', angle: -90 },
@@ -1027,20 +1029,32 @@ function createShieldScene() {
   requestShieldRender();
 }
 
-function renderShieldFrame() {
+const shieldEngraving = document.querySelector('.shield-engraving');
+let lastMotionFrame = null;
+function renderShieldFrame(now) {
   if (!shieldRenderer) return;
   shieldRenderPending = false;
-  const targetPitch = -shieldDynamics.pitch * SHIELD_MAX_PITCH;
-  const targetRoll = -shieldDynamics.lateral * SHIELD_MAX_ROLL;
+  // Use elapsed time so a busy tablet and a high-refresh display settle alike.
+  const elapsed = lastMotionFrame == null ? 16 : clamp(now - lastMotionFrame, 0, 64);
+  const blend = reduceMotion ? 1 : -Math.expm1(-elapsed / 155);
   let needsAnotherFrame = false;
-  if (shipGroup) {
-    const blend = reduceMotion ? 1 : 0.18;
-    shipGroup.rotation.x += (targetPitch - shipGroup.rotation.x) * blend;
-    shipGroup.rotation.y += (targetRoll - shipGroup.rotation.y) * blend;
-    needsAnotherFrame =
-      Math.abs(targetPitch - shipGroup.rotation.x) > 0.001 ||
-      Math.abs(targetRoll - shipGroup.rotation.y) > 0.001;
+  function approach(current, target) {
+    const next = current + (target - current) * blend;
+    if (Math.abs(next - target) < 0.0005) return target;
+    needsAnotherFrame = true;
+    return next;
   }
+  const { pitch, lateral } = shieldDynamics;
+  const rotation = shipGroup.rotation;
+  rotation.x = approach(rotation.x, -pitch * SHIELD_MAX_PITCH);
+  rotation.y = approach(rotation.y, -lateral * SHIELD_MAX_ROLL);
+  rotation.z = approach(rotation.z, -lateral * SHIELD_MAX_TURN);
+  // SVG uses a downward Y axis. Keep its ticks aligned with the rotating shield.
+  shieldEngraving.style.transform = rotation.z ? `rotate(${-rotation.z}rad)` : '';
+  // Labels follow their quadrant, but remain readable in a hard turn.
+  shieldHealthLabels.forEach(({ group }) => { group.rotation.z = -rotation.z; });
+  hullHealthLabel.group.rotation.z = -rotation.z;
+  lastMotionFrame = needsAnotherFrame ? now : null;
 
   shieldRenderer.render(shieldScene, shieldCamera);
   // Drake fully clips the shield until 7.05s. Submit the initial draw while
@@ -1061,48 +1075,76 @@ function requestShieldRender() {
   requestAnimationFrame(renderShieldFrame);
 }
 
-function applyShieldDynamics({ pitch = 0, lateral = 0 } = {}) {
+function updateShieldDynamics({ pitch = 0, lateral = 0 } = {}) {
   shieldDynamics.pitch = clamp(pitch, -1, 1);
   shieldDynamics.lateral = clamp(lateral, -1, 1);
   requestShieldRender();
 }
 
-function updateShieldDynamics(values = {}) {
-  applyShieldDynamics(values);
+let lastShieldSample = null;
+let shieldIdleTimer;
+function resetShieldMotion() {
+  lastShieldSample = null;
+  clearTimeout(shieldIdleTimer);
+  if (shieldDynamics.pitch || shieldDynamics.lateral) {
+    updateShieldDynamics();
+  }
 }
 
-// Flight instruments expose climb rate and heading, not Euler angles.
-// Approximate tilt from the flight path and bank from the shortest signed turn.
-let lastShieldSample = null;
+// Only flight-path cues are available. Never integrate them into an absolute attitude.
+function sampleShieldMotion({ time, source, ship, heading, speed, climb }) {
+  const previous = lastShieldSample;
+  const dt = previous ? (time - previous.time) / 1000 : 0;
+  const continuous = previous && previous.source === source && previous.ship === ship &&
+    dt >= 0 && dt <= (source === 'demo' ? 1.2 : .55);
+  // Accumulate short intervals instead of differentiating noisy individual packets.
+  if (continuous && dt < .085) return;
+  if (!continuous) resetShieldMotion();
+  const delta = continuous && heading != null && previous.heading != null
+    ? ((heading - previous.heading + 540) % 360) - 180 : 0;
+  // Reject heading resets. A median of three rates removes a single bad packet
+  // and its opposite correction without clipping sustained fast turns.
+  const rate = continuous && Math.abs(delta) < 90 ? delta / dt : 0;
+  const priorRate = continuous ? previous.rate : 0;
+  const turnRate = continuous && dt < .25
+    ? clamp(rate, Math.min(priorRate, previous.priorRate), Math.max(priorRate, previous.priorRate))
+    : rate;
+  lastShieldSample = { time, source, ship, heading, rate, priorRate };
+  clearTimeout(shieldIdleTimer);
+  shieldIdleTimer = setTimeout(resetShieldMotion, source === 'demo' ? 1450 : 600);
+
+  // Speed is unsigned. It only normalizes climb, never infers forward thrust.
+  const deadBand = (v, threshold) => Math.sign(v) * Math.max(0, Math.abs(v) - threshold);
+  const pitch = clamp(deadBand(climb, .65) / Math.max(24, speed ?? 0), -1, 1);
+  const lateral = clamp(deadBand(turnRate, .65) / (SHIELD_FULL_TURN_RATE - .65), -1, 1);
+  const weight = -Math.expm1(-(continuous ? dt : .1) / .17);
+  const filter = (current, target) => {
+    const next = current + (target - current) * weight;
+    if (Math.abs(next) < .005) return 0;
+    return Math.abs(next - target) < .001 ? target : next;
+  };
+  const nextPitch = filter(shieldDynamics.pitch, pitch);
+  const nextTurn = filter(shieldDynamics.lateral, lateral);
+  if (nextPitch !== shieldDynamics.pitch || nextTurn !== shieldDynamics.lateral) {
+    updateShieldDynamics({ pitch: nextPitch, lateral: nextTurn });
+  }
+}
+
 function trackShieldMotion(vehicle) {
   const instruments = vehicle?.flight?.instruments;
   if (walkState.view !== 'ship' || !instruments || vehicle.flight.state?.is_landed ||
-      vehicle.quantum_travel?.state === 'TRAVELING') {
-    lastShieldSample = null;
-    if (shieldDynamics.pitch || shieldDynamics.lateral) applyShieldDynamics();
+      vehicle.quantum_travel?.state === 'TRAVELING' || reduceMotion) {
+    resetShieldMotion();
     return;
   }
-
-  const heading = finiteNumber(instruments.heading);
-  const time = finiteNumber(transportMeta.received_at_unix_ms);
-  const speed = finiteNumber(instruments.speed) ?? 0;
-  const climb = finiteNumber(instruments.vertical_speed_indicator) ?? 0;
-  const previous = lastShieldSample;
-  const dt = previous && time != null ? (time - previous.time) / 1000 : 0;
-  const sameShip = previous && previous.ship === vehicle.class_name &&
-    previous.source === transportMeta.source;
-  if (sameShip && dt === 0 && heading === previous.heading && climb === previous.climb) return;
-  const continuous = sameShip && dt > 0 && dt <= 0.35;
-  const delta = continuous && heading != null && previous.heading != null
-    ? ((heading - previous.heading + 540) % 360) - 180 : 0;
-  const turnRate = continuous && Math.abs(delta) < 120 * dt ? delta / dt : 0;
-  const lateral = Math.abs(turnRate) < 0.5 ? 0 : Math.tanh(turnRate / 24);
-  const pitch = Math.abs(climb) < 0.5 ? 0 : clamp(climb / Math.max(20, speed * 0.65), -1, 1);
-  lastShieldSample = time == null ? null :
-    { time, heading, climb, ship: vehicle.class_name, source: transportMeta.source };
-  if (pitch !== shieldDynamics.pitch || lateral !== shieldDynamics.lateral) {
-    applyShieldDynamics({ pitch, lateral });
-  }
+  const heading = instrumentNumber(instruments.heading);
+  sampleShieldMotion({
+    time: finiteNumber(transportMeta.received_at_unix_ms) ?? performance.now(),
+    source: transportMeta.source, ship: vehicle.class_name,
+    heading: heading >= 0 && heading <= 360 ? heading : null,
+    speed: instrumentNumber(instruments.speed),
+    climb: instrumentNumber(instruments.vertical_speed_indicator) ?? 0,
+  });
 }
 
 function renderShield(ratios = healthDisplayState) {
@@ -1498,6 +1540,7 @@ function enableQuantumMode() {
 function startQuantumTravel() {
   if (!isQuantumReady()) return;
   stopQuantumFrame();
+  resetShieldMotion();
   startThermalPhase('traveling');
   renderQuantum();
   renderAlerts();
@@ -1886,6 +1929,13 @@ function updateFlightDemo() {
     gLoad: Math.max(0, gBase + Math.sin(time * 0.36 + 1.1) * (damaged ? 0.7 : 0.38)),
     heading: (headingBase + Math.sin(time * 0.18) * 14 + 360) % 360,
   };
+  if (walkState.view === 'ship' && dashboardState.quantumThermalPhase !== 'traveling' && !reduceMotion) {
+    const { speed, verticalSpeed, heading } = dashboardState.flight;
+    sampleShieldMotion({
+      time: performance.now(), source: 'demo', ship: presentation.demoVehicle.class_name,
+      heading, speed, climb: verticalSpeed,
+    });
+  }
   renderFlight();
 }
 
@@ -2219,6 +2269,7 @@ function renderView() {
   if (liveTelemetry) updateFooterCaption();
   if (view !== 'walk') closeWalkEmotePopover();
   if (view === 'walk') {
+    resetShieldMotion();
     presentation.leave();
     scheduleWalkLocationFit();
   }
@@ -2526,6 +2577,7 @@ function renderDashboard() {
 }
 
 function resetDemo() {
+  resetShieldMotion();
   state.front = 1;
   state.right = 1;
   state.back = 1;
@@ -2551,6 +2603,7 @@ function resetDemo() {
 }
 
 function simulateDamage() {
+  resetShieldMotion();
   state.front = 0.68;
   state.right = 0.42;
   state.hull = 0.8;
@@ -3358,7 +3411,7 @@ function connectTelemetryEvents() {
     try {
       const payload = JSON.parse(event.data);
       const revision = Number(payload.revision || 0);
-      lastShieldSample = null;
+      resetShieldMotion();
       // A reconnect may reach a restarted hub with a lower revision.
       transportRevision = revision;
       transportState = isObject(payload.state) ? payload.state : {};
