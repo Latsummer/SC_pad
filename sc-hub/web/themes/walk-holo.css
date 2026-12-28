@@ -1754,7 +1754,7 @@ html[data-view="walk"]:is([data-theme="rsi-mk2"],[data-theme="drake"]) {
 }
 
 /* Contract-first terminals share touch sizing and collapse to a single column. */
-html[data-view="walk"]:is([data-theme="crusader"],[data-theme="mirai"],[data-theme="misc"],[data-theme="argo"],[data-theme="aegis"],[data-theme="drake"],[data-theme="rsi-mk2"],[data-theme="gatac"]) {
+html[data-view="walk"]:is([data-theme="crusader"],[data-theme="mirai"],[data-theme="misc"],[data-theme="argo"],[data-theme="aegis"],[data-theme="drake"],[data-theme="rsi-mk2"],[data-theme="gatac"],[data-theme="origin"]) {
   .brand::before {
     content: ""; flex: none; width: clamp(64px,7vw,104px); height: 44px;
     background: var(--walk-mark) center / contain no-repeat;
@@ -1774,14 +1774,16 @@ html[data-view="walk"]:is([data-theme="crusader"],[data-theme="mirai"],[data-the
   .contract-time-block b { font-variant-numeric: tabular-nums; text-shadow: none; }
   .contract-progress-track i { box-shadow: none; }
   .vitals-body, .environment-body { padding-inline: clamp(7px,1vw,16px); }
-  .vital-rings { place-items: stretch; }
-  .vital-ring-dial {
-    width: 100%; height: 100%; aspect-ratio: auto; background: none; box-shadow: none; border-radius: 0;
-    &::before { mask: none; border-radius: 0; }
-    &::after { display: none; }
+  &:not([data-theme="origin"]) {
+    .vital-rings { place-items: stretch; }
+    .vital-ring-dial {
+      width: 100%; height: 100%; aspect-ratio: auto; background: none; box-shadow: none; border-radius: 0;
+      &::before { mask: none; border-radius: 0; }
+      &::after { display: none; }
+    }
+    .vital-ring-reading strong { font-size: clamp(16px,23cqw,32px); }
+    .vital-ring-label { font-size: 12px; }
   }
-  .vital-ring-reading strong { font-size: clamp(16px,23cqw,32px); }
-  .vital-ring-label { font-size: 12px; }
   .environment-reading, .environment-secondary > div, .vital-secondary .vital-stat { padding: 4px; gap: 3px; }
   .environment-reading b, .environment-secondary b, .vital-secondary .vital-stat b {
     font-size: clamp(16px,1.8vw,26px); white-space: nowrap;

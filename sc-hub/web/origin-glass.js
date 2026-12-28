@@ -65,10 +65,7 @@ function* render() {
   if (root.dataset.theme !== 'origin' || !source.naturalWidth || !silk.clientWidth) return;
   const backdrop = silk.getBoundingClientRect();
   const keys = root.dataset.view === 'walk'
-    ? document.querySelectorAll(
-      '.walk-card, .vital-secondary .vital-stat, .environment-reading, ' +
-      '.environment-secondary > div, .atmosphere-state'
-    )
+    ? document.querySelectorAll('.walk-card, .atmosphere-state')
     : document.querySelectorAll('.control-card, .power-toggle, .quantum-control, .annunciator');
   const scale = Math.min(window.devicePixelRatio || 1, 2);
   const changed = [];
@@ -77,10 +74,7 @@ function* render() {
     if (!bounds.width || !bounds.height) continue;
     const lens = key.querySelector('.origin-lens');
     const radius = parseFloat(getComputedStyle(key).borderTopLeftRadius);
-    const bevelLimit = key.matches(
-      '.vital-secondary .vital-stat, .environment-reading, ' +
-      '.environment-secondary > div, .atmosphere-state'
-    ) ? 8 : 16;
+    const bevelLimit = key.matches('.atmosphere-state') ? 8 : 16;
     // The silk source is static. Scrolling moves both rectangles together.
     const signature = [backdrop.width, backdrop.height, bounds.left - backdrop.left,
       bounds.top - backdrop.top, bounds.width, bounds.height, radius, bevelLimit, scale].join(':');

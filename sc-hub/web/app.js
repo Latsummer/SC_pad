@@ -1416,14 +1416,22 @@ function renderQuantum() {
     dashboardState.quantumCalibrationActive, calibrationProgress >= 1,
     !liveTelemetry || telemetrySourceCommandable());
   const route = dashboardState.quantumRoute || QUANTUM_ROUTE;
-  renderChanged(renderQuantumRoute, route.destination, route.etaSeconds, route.distanceMeters,
+  const theme = document.documentElement.dataset.theme;
+  renderChanged(renderQuantumRoute, theme, route.destination, route.etaSeconds, route.distanceMeters,
     dashboardState.quantumCooling, liveTelemetry, !liveTelemetry && thermalPhase === 'traveling' ? thermalProgress : 0);
   setQuantumFlight(visualPhase, thermalProgress, calibrationProgress);
   // Crusader draws both progress values directly on its canvas.
-  const theme = document.documentElement.dataset.theme;
   if (theme === 'crusader') return;
   const card = document.querySelector('#quantum-control');
   // Keep inherited progress changes local to the SVG where possible.
+  if (theme === 'origin') {
+    const lens = card.querySelector('.origin-drive');
+    const heat = thermalPhase === 'spooling' ? thermalProgress : ['spooled', 'traveling'].includes(thermalPhase) ? 1 : 0;
+    const gap = thermalPhase === 'traveling' ? 0 : 1 - calibrationProgress;
+    lens.style.setProperty('--heat', heat);
+    lens.style.setProperty('--gap', gap);
+    return;
+  }
   if (theme === 'rsi-mk2') {
     const plot = card.querySelector('.rsi-drive');
     const heat = thermalPhase === 'spooling' ? thermalProgress : ['spooled', 'traveling'].includes(thermalPhase) ? 1 : 0;
@@ -1461,7 +1469,12 @@ function renderQuantumRoute() {
   const progress = dashboardState.quantumThermalPhase === 'traveling' ? 1 - dashboardState.quantumThermalProgress : 1;
   const eta = liveTelemetry ? route.etaSeconds : QUANTUM_ROUTE.etaSeconds * progress;
   const distance = liveTelemetry ? route.distanceMeters : QUANTUM_ROUTE.distanceMeters * progress;
-  setInstrumentText('#quantum-destination', route.destination);
+  const origin = document.documentElement.dataset.theme === 'origin';
+  const card = document.querySelector('#quantum-control');
+  card.classList.toggle('no-destination', origin && !route.destination);
+  card.classList.toggle('no-eta', origin && eta == null);
+  card.classList.toggle('no-distance', origin && distance == null);
+  setInstrumentText('#quantum-destination', route.destination || '未选择目的地');
   setInstrumentText('#quantum-eta', dashboardState.quantumCooling || eta == null ? '—' : formatQuantumEta(eta));
   setInstrumentText('#quantum-distance', dashboardState.quantumCooling || distance == null ? '—' : formatQuantumDistance(distance));
 }
@@ -1484,6 +1497,10 @@ function renderQuantumState() {
   card.classList.toggle('is-calibrated', calibrationComplete);
   const phase = { spooling: '预热', spooled: '预热完成', arrived: '跃迁结束', ready: '就绪', traveling: '跃迁中' };
   const calibration = calibrationComplete ? '校准完成' : calibrating ? '校准中' : '等待校准';
+  if (thermalPhase === 'spooling' || thermalPhase === 'spooled') {
+    setInstrumentText('#origin-heat-status', thermalPhase === 'spooled' ? '预热完成' : '预热中');
+    setInstrumentText('#origin-alignment-status', calibration);
+  }
   const label = card.querySelector('.quantum-title .eyebrow');
   const status = ['spooling', 'spooled'].includes(visualPhase)
     ? phase[visualPhase] + ' · ' + calibration
@@ -3228,7 +3245,7 @@ function mapTelemetryQuantum(actorState, vehicle) {
   const calibration = clamp(finiteNumber(quantum.calibration_ratio) ?? 0, 0, 1);
 
   dashboardState.quantumRoute = {
-    destination: quantum.destination?.display_name || '未选择目的地',
+    destination: quantum.destination?.display_name || '',
     etaSeconds: finiteNumber(quantum.eta_seconds),
     distanceMeters: finiteNumber(quantum.remaining_distance_m),
   };

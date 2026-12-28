@@ -10,11 +10,11 @@
   <script src="./theme-init.js?v=theme-7"></script>
   <title>SC Pad · RSI 飞船控制台</title>
   <link rel="stylesheet" href="./styles.css?v=fullscreen-2" />
-  <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-13" />
-  <link rel="stylesheet" href="./themes/walk-holo.css?v=holo-walk-29" />
+  <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-14" />
+  <link rel="stylesheet" href="./themes/walk-holo.css?v=holo-walk-30" />
   <link rel="stylesheet" href="./rsi-reveal.css" />
   <link rel="stylesheet" href="./origin-reveal.css" />
-  <link rel="stylesheet" href="./themes/origin.css?v=origin-6" />
+  <link rel="stylesheet" href="./themes/origin.css?v=origin-10" />
   <link rel="stylesheet" href="./themes/drake.css?v=drake-3" />
   <link rel="stylesheet" href="./drake-reveal.css" />
   <link rel="stylesheet" href="./themes/aegis.css" />
@@ -409,6 +409,39 @@
                 <circle cx="94" cy="-29.7" r="2.8" fill="currentColor"/>
               </g>
             </svg>
+            <svg class="origin-drive" preserveAspectRatio="none" display="none" aria-hidden="true" viewBox="-150 -76 300 152" fill="none">
+              <defs>
+                <linearGradient id="origin-silver" x1="0" y1="0" x2="1" y2=".18">
+                  <stop stop-color="#84cbff" stop-opacity="0"/>
+                  <stop offset=".26" stop-color="#a4d7ff"/><stop offset=".47" stop-color="#fff"/>
+                  <stop offset=".7" stop-color="#91f5ff"/><stop offset="1" stop-color="#7ddaff" stop-opacity="0"/>
+                </linearGradient>
+                <linearGradient id="origin-foil" x2=".23" y2="1">
+                  <stop stop-color="#dfffff" stop-opacity=".05"/>
+                  <stop offset=".53" stop-color="#8cb9fa" stop-opacity=".22"/>
+                  <stop offset=".84" stop-color="#b8f5ff" stop-opacity=".8"/>
+                  <stop offset="1" stop-color="#f2ffff"/>
+                </linearGradient>
+                <g id="origin-blade">
+                  <path d="M-144 -59C-75 -11 -52 -55 13 -17Q62 10 146 -26C44 17 -62 5 -144 -59" fill="url(#origin-foil)"/>
+                  <path d="M-144 -59C-65 2 44 17 146 -26" stroke="url(#origin-silver)" stroke-width="2"/>
+                  <path d="M-139 -70C-63 -25 -45 -68 21 -24Q66 3 140 -33" stroke="url(#origin-silver)" opacity=".58"/>
+                  <path d="M-140 -51Q-50 20 105 -9" stroke="url(#origin-silver)" opacity=".52"/>
+                </g>
+                <g id="origin-wake">
+                  <use href="#origin-blade"/>
+                  <use href="#origin-blade" transform="rotate(180)"/>
+                </g>
+              </defs>
+              <g class="origin-depth">
+                <use href="#origin-wake"/><use href="#origin-wake"/><use href="#origin-wake"/><use href="#origin-wake"/>
+              </g>
+              <g class="origin-system">
+                <use class="origin-plane" href="#origin-blade"/>
+                <g transform="rotate(180)"><use class="origin-plane" href="#origin-blade"/></g>
+                <path class="origin-focus" d="M-120 0Q0 -4 120 0Q0 4 -120 0" fill="url(#origin-silver)"/>
+              </g>
+            </svg>
             <svg class="gatac-drive" display="none" aria-hidden="true" viewBox="-150 -70 300 140" fill="none">
               <defs>
                 <linearGradient id="gatac-ice" x2=".85" y2="1">
@@ -667,6 +700,10 @@
             <span class="quantum-calibration-ring" aria-hidden="true"></span>
             <button class="quantum-mode-toggle" id="quantum-mode-toggle" type="button" aria-pressed="false">
               <span class="quantum-idle-label" aria-hidden="true">量子航行</span>
+              <span class="origin-preflight">
+                <span id="origin-heat-status"></span>
+                <span id="origin-alignment-status"></span>
+              </span>
               <span class="quantum-header">
                 <span class="quantum-icon" aria-hidden="true">
                   <svg aria-hidden="true"><use href="./assets/shared-icons.svg#quantumdrive" fill="currentColor" stroke="none"/></svg>
@@ -930,6 +967,19 @@
               <use href="#crusader-leg" stroke="#f0fbff" stroke-linecap="round" stroke-width="12" stroke-dasharray=".001 2" class="route-position"/>
             </svg>
             <div class="contract-progress-block">
+              <svg class="origin-itinerary" display="none" aria-hidden="true" viewBox="-180 -76 360 152" fill="none">
+                <defs>
+                  <linearGradient id="origin-route" x2="0" y2="1">
+                    <stop stop-color="#affaff" stop-opacity="0"/>
+                    <stop offset="1" stop-color="#affaff" stop-opacity=".32"/>
+                  </linearGradient>
+                  <path id="origin-leg" pathLength="1" d="M-155 -25 Q0 115 155 -25"/>
+                </defs>
+                <path d="M-155 -25Q0 115 155 -25Q0 78 -155 -25" fill="url(#origin-route)"/>
+                <path d="M-172 -33Q0 147 172 -33" stroke="#cdefff" opacity=".25"/>
+                <use href="#origin-leg" stroke="#d3faff55" stroke-width="2"/>
+                <use class="origin-completed" href="#origin-leg" stroke="#b5f9ff" stroke-width="3" stroke-linecap="round" stroke-dasharray="1"/>
+              </svg>
               <div class="contract-progress-head">
                 <span>目标进度</span>
                 <b id="walk-contract-fraction">3 / 5</b>
@@ -1006,6 +1056,6 @@
     </footer>
   </main>
 
-  <script type="module" src="./app.js?v=flight-18"></script>
+  <script type="module" src="./app.js?v=flight-21"></script>
 </body>
 </html>

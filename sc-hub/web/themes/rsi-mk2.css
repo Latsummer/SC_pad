@@ -721,16 +721,16 @@ html[data-theme="rsi-mk2"][data-view="ship"] .shield-engraving > .rsi-draft {
 }
 
 /* The right-hand instrument doubles as the launch and cancel target. */
-html:is([data-theme="aegis"],[data-theme="drake"],[data-theme="rsi-mk2"],[data-theme="gatac"])[data-view="ship"] .controls-content #quantum-control {
+html:is([data-theme="aegis"],[data-theme="drake"],[data-theme="rsi-mk2"],[data-theme="gatac"],[data-theme="origin"])[data-view="ship"] .controls-content #quantum-control {
   --drive-width: 57%;
   &::before, &::after, .orbit-art, .quantum-icon, .quantum-ready-glow,
   .drive-frame, .quantum-flight, .quantum-heat, .quantum-cooldown::before { display: none; }
-  :is(.aegis-drive,.drake-drive,.rsi-drive,.gatac-drive) {
+  :is(.aegis-drive,.drake-drive,.rsi-drive,.gatac-drive,.origin-drive) {
     position: absolute; right: 0; top: 0; width: var(--drive-width); height: 100%;
     pointer-events: none;
   }
-  &:is(.is-ready,.is-traveling,.is-cooling) :is(.aegis-drive,.drake-drive,.rsi-drive,.gatac-drive) { height: calc(100% - 22px); }
-  &.is-cooling :is(.aegis-drive,.drake-drive,.rsi-drive,.gatac-drive) { opacity: .35; }
+  &:is(.is-ready,.is-traveling,.is-cooling) :is(.aegis-drive,.drake-drive,.rsi-drive,.gatac-drive,.origin-drive) { height: calc(100% - 22px); }
+  &.is-cooling :is(.aegis-drive,.drake-drive,.rsi-drive,.gatac-drive,.origin-drive) { opacity: .35; }
   .quantum-mode-toggle { align-items: start; flex-direction: column; justify-content: center; padding: 0 3%; gap: 5px; }
   .quantum-header, .quantum-route { width: 41%; max-width: none; }
   .quantum-route { flex-direction: column; align-items: start; gap: 3px; }
@@ -744,7 +744,7 @@ html:is([data-theme="aegis"],[data-theme="drake"],[data-theme="rsi-mk2"],[data-t
   }
   .quantum-start span::before { content: "点击"; }
   &.is-traveling .quantum-start { color: var(--amber); }
-  &:has(.quantum-start:enabled:active) :is(.aegis-drive,.drake-drive,.rsi-drive,.gatac-drive) { filter: brightness(1.5); }
+  &:has(.quantum-start:enabled:active) :is(.aegis-drive,.drake-drive,.rsi-drive,.gatac-drive,.origin-drive) { filter: brightness(1.5); }
   &.is-cooling .quantum-title .eyebrow { display: none; }
   @media (max-height:740px), (orientation:portrait), (max-width:910px) {
     &:not(.is-off) {
@@ -754,7 +754,7 @@ html:is([data-theme="aegis"],[data-theme="drake"],[data-theme="rsi-mk2"],[data-t
       .quantum-route { width: 31%; }
       .quantum-stat b { font-size: 11px; }
       .quantum-start, .quantum-cooldown { font-size: 11px; padding-bottom: 4px; }
-      &:is(.is-ready,.is-traveling,.is-cooling) :is(.aegis-drive,.drake-drive,.rsi-drive,.gatac-drive) { height: calc(96% - 18px); }
+      &:is(.is-ready,.is-traveling,.is-cooling) :is(.aegis-drive,.drake-drive,.rsi-drive,.gatac-drive,.origin-drive) { height: calc(96% - 18px); }
     }
   }
 }
