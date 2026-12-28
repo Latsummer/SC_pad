@@ -1,3 +1,4 @@
+import * as anvilReveal from './anvil-reveal.js';
 import * as crusaderReveal from './crusader-reveal.js';
 import * as miraiReveal from './mirai-reveal.js';
 import * as miscReveal from './misc-reveal.js';
@@ -14,6 +15,13 @@ const themes = {
     demoClass: 'RSI_Zeus_ES',
     tape: { major: '#acc8eb', minor: '#526e92', track: '#2b435f', fill: '#83bbff', pointer: '#ffb76b' },
     shield: [0.37, 0.65, 1], shieldBrightness: 1.24, hullSegments: 20, reveal: rsiReveal,
+  },
+  anvil: {
+    name: 'Anvil', manufacturer: 'ANVIL AEROSPACE',
+    demoShip: '大黄蜂 F7C Mk II', demoClass: 'ANVL_Hornet_F7C_Mk2',
+    tape: { major: '#a3ebd9', minor: '#487973', track: '#1d4140', fill: '#56e8c1', pointer: '#ffb36b' },
+    shield: [.24, .94, .76], shieldThickness: .84, shieldBrightness: 1.18,
+    projectionColor: 0x74ffda, shieldCaption: '#83cdbd', shieldText: '#dcfff4', hullSegments: 20, reveal: anvilReveal,
   },
   crusader: {
     name: 'Crusader', manufacturer: 'CRUSADER INDUSTRIES',
@@ -144,6 +152,8 @@ function matchedTheme(vehicle) {
 function manufacturerTheme(vehicle) {
   const manufacturer = vehicle?.manufacturer?.trim();
   const className = vehicle?.class_name;
+  if (/^(?:anv(?:il|l)(?:$|[ _-]|aerospace)|铁砧|鐵砧)/i.test(manufacturer) ||
+      /^(?:anvl|anvil)_/i.test(className)) return 'anvil';
   if (/^(?:crus(?:ader)?(?:$|[ _-]|industries)|十字军|十字軍)/i.test(manufacturer) ||
       /^(?:crus|crusader)_/i.test(className)) return 'crusader';
   // Some Mirai models retain legacy MISC class names.

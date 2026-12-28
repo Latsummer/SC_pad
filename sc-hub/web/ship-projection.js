@@ -50,7 +50,7 @@ export function createShipProjection(group, redraw) {
     hull.title.visible = hull.barGroup.visible = !projected;
     hull.group.position.set(0, projected ? -1.14 : (theme.hullOffset ?? 0), projected ? .08 : .62);
     hull.group.scale.setScalar(projected ? .60 : (theme.hullScale ?? 1));
-    if (projected) material.color.setHex(ratio < .3 ? 0xff5055 : ratio < .6 ? 0xffc34a : 0xffffff);
+    if (projected) material.color.setHex(ratio < .3 ? 0xff5055 : ratio < .6 ? 0xffc34a : (theme.projectionColor ?? 0xffffff));
   }
 
   return { select, update };

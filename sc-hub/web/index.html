@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="./drake-reveal.css" />
   <link rel="stylesheet" href="./themes/aegis.css" />
   <link rel="stylesheet" href="./themes/gatac.css" />
+  <link rel="stylesheet" href="./themes/anvil.css" />
   <link rel="stylesheet" href="./themes/crusader.css" />
   <link rel="stylesheet" href="./themes/mirai.css" />
   <link rel="stylesheet" href="./themes/misc.css" />
@@ -67,6 +68,7 @@
     <header class="topbar">
       <div class="brand">
         <button class="brand-mark" type="button" aria-label="切换飞船主题" aria-expanded="false" aria-controls="theme-picker">
+          <img class="anvil-mark" src="./assets/anvil.svg#compact" alt="Anvil Aerospace" />
           <img class="crusader-mark" src="./assets/crusader.svg" alt="Crusader Industries" />
           <img class="mirai-mark" src="./assets/mirai.svg" alt="MIRAI" />
           <img class="misc-mark" src="./assets/misc-white.svg" alt="MISC" />
@@ -80,6 +82,7 @@
         <div id="theme-picker" role="group" aria-label="飞船主题" hidden>
           <button type="button" data-ship-theme="aegis"><img src="./assets/sc-logo-aegis.svg" alt="">Aegis</button>
           <button type="button" data-ship-theme="argo"><img src="./assets/argo.svg" alt="">Argo</button>
+          <button type="button" data-ship-theme="anvil"><img src="./assets/anvil.svg#compact" alt="">Anvil</button>
           <button type="button" data-ship-theme="crusader"><img src="./assets/crusader.svg" alt="">Crusader</button>
           <button type="button" data-ship-theme="drake"><img src="./assets/drake-mark.svg" alt="">Drake</button>
           <button type="button" data-ship-theme="gatac"><img src="./assets/sc-logo-gatac.svg#compact" alt="">Gatac</button>
@@ -196,6 +199,17 @@
                         <path d="M-140 0H-67 M67 0H140 M0 -142V-114 M-130 -10V10 M130 -10V10" stroke-width="2"/>
                         <use href="#drake-quadrant"/><use href="#drake-quadrant" transform="rotate(90)"/>
                         <use href="#drake-quadrant" transform="rotate(180)"/><use href="#drake-quadrant" transform="rotate(270)"/>
+                      </g>
+                      <g class="anvil-director">
+                        <g id="anvil-sector">
+                          <path d="M75 -179H145L179 -145V-75" stroke-width="2"/>
+                          <path d="M83 -186H149L186 -149V-83" stroke-width="6" stroke-dasharray="1.5 6"/>
+                          <path d="M99 -96V-111H84 M111 -35V-23 M111 -16V-9 M111 -2V0"/>
+                          <path d="M150 -154L164 -140 M154 -158L168 -144" stroke="#ffbd78" stroke-width="3"/>
+                        </g>
+                        <use href="#anvil-sector" transform="rotate(90)"/>
+                        <use href="#anvil-sector" transform="rotate(180)"/>
+                        <use href="#anvil-sector" transform="rotate(270)"/>
                       </g>
                       <g class="crusader-wings">
                         <g id="crusader-wing">

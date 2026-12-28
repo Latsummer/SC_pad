@@ -109,6 +109,7 @@ pub(super) async fn try_serve(
         | "/gatac-reveal.js"
         | "/argo-rail.js"
         | "/misc-emblem.js"
+        | "/anvil-reveal.js"
         | "/crusader-reveal.js"
         | "/mirai-reveal.js"
         | "/misc-reveal.js"
@@ -139,6 +140,7 @@ pub(super) async fn try_serve(
                     "/gatac-reveal.js" => include_bytes!("../../web/gatac-reveal.js"),
                     "/argo-rail.js" => include_bytes!("../../web/argo-rail.js"),
                     "/misc-emblem.js" => include_bytes!("../../web/misc-emblem.js"),
+                    "/anvil-reveal.js" => include_bytes!("../../web/anvil-reveal.js"),
                     "/crusader-reveal.js" => include_bytes!("../../web/crusader-reveal.js"),
                     "/mirai-reveal.js" => include_bytes!("../../web/mirai-reveal.js"),
                     "/misc-reveal.js" => include_bytes!("../../web/misc-reveal.js"),
@@ -176,6 +178,7 @@ pub(super) async fn try_serve(
         "/themes/rsi.css"
         | "/themes/aegis.css"
         | "/themes/gatac.css"
+        | "/themes/anvil.css"
         | "/themes/crusader.css"
         | "/themes/mirai.css"
         | "/themes/misc.css"
@@ -198,6 +201,7 @@ pub(super) async fn try_serve(
                 match path {
                     "/themes/aegis.css" => include_str!("../../web/themes/aegis.css"),
                     "/themes/gatac.css" => include_str!("../../web/themes/gatac.css"),
+                    "/themes/anvil.css" => include_str!("../../web/themes/anvil.css"),
                     "/themes/crusader.css" => include_str!("../../web/themes/crusader.css"),
                     "/themes/mirai.css" => include_str!("../../web/themes/mirai.css"),
                     "/themes/misc.css" => include_str!("../../web/themes/misc.css"),
@@ -221,6 +225,7 @@ pub(super) async fn try_serve(
         "/assets/shared-icons.svg"
         | "/assets/sc-logo-aegis.svg"
         | "/assets/sc-logo-gatac.svg"
+        | "/assets/anvil.svg"
         | "/assets/crusader.svg"
         | "/assets/mirai.svg"
         | "/assets/misc.svg"
@@ -245,6 +250,7 @@ pub(super) async fn try_serve(
                     "/assets/sc-logo-gatac.svg" => {
                         include_bytes!("../../web/assets/sc-logo-gatac.svg")
                     }
+                    "/assets/anvil.svg" => include_bytes!("../../web/assets/anvil.svg"),
                     "/assets/crusader.svg" => include_bytes!("../../web/assets/crusader.svg"),
                     "/assets/mirai.svg" => include_bytes!("../../web/assets/mirai.svg"),
                     "/assets/misc.svg" => include_bytes!("../../web/assets/misc.svg"),

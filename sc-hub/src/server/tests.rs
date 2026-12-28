@@ -250,6 +250,20 @@ async fn control_and_display_surfaces_expose_separate_routes() {
         );
     }
     for vehicle in [
+        json!({"manufacturer":"Anvil Aerospace"}),
+        json!({"manufacturer":"铁砧航空"}),
+        json!({"class_name":"ANVL_Hornet_F7C_Mk2"}),
+        json!({"class_name":"ANVIL_Carrack"}),
+    ] {
+        assert_eq!(
+            initial_theme("", &json!({"vehicle":vehicle})),
+            ("anvil", false)
+        );
+    }
+    let (_, body) = request(display_addr, "GET", "/?theme=anvil&demo=1", "").await;
+    assert!(body.contains(r#"data-theme="anvil" data-view="ship""#));
+    assert!(body.contains("大黄蜂 F7C Mk II"));
+    for vehicle in [
         json!({"manufacturer":"Crusader Industries"}),
         json!({"manufacturer":"十字军动力"}),
         json!({"class_name":"CRUS_Intrepid"}),
@@ -300,8 +314,8 @@ async fn control_and_display_surfaces_expose_separate_routes() {
     }
     for state in [
         json!({}),
-        json!({"vehicle":{"class_name":"ANVL_Arrow"}}),
-        json!({"vehicle":{"manufacturer":"Anvil Aerospace"}}),
+        json!({"vehicle":{"class_name":"UNKNOWN_Vehicle"}}),
+        json!({"vehicle":{"manufacturer":"Unknown Manufacturer"}}),
     ] {
         let (theme, fallback) = initial_theme("", &state);
         assert!(DISPLAY_THEMES.contains(&theme));
@@ -309,6 +323,7 @@ async fn control_and_display_surfaces_expose_separate_routes() {
     }
     for theme in [
         "rsi-mk2", "aegis", "gatac", "origin", "drake", "argo", "misc", "mirai", "crusader",
+        "anvil",
     ] {
         assert!(DISPLAY_THEMES.contains(&theme));
     }
@@ -326,6 +341,9 @@ async fn control_and_display_surfaces_expose_separate_routes() {
     assert!(body.contains("鼹鼠 MOLE"));
     for path in [
         "/misc-emblem.js",
+        "/anvil-reveal.js",
+        "/themes/anvil.css",
+        "/assets/anvil.svg",
         "/crusader-reveal.js",
         "/themes/crusader.css",
         "/assets/crusader.svg",
