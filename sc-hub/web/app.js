@@ -1765,8 +1765,40 @@ function setInstrumentText(selector, value) {
 }
 
 // Each tape spans four major intervals. Keep the exact reading above it.
+// The two tapes face inwards, with the live readout covering the centre tick.
+function drawVerticalTape(tape, value, interval, palette, left) {
+  const ctx = tape.getContext('2d');
+  const { width, height } = tape;
+  ctx.clearRect(0, 0, width, height);
+  if (!Number.isFinite(value)) return;
+  const step = interval / 5;
+  const centre = value / step;
+  ctx.font = '24px monospace';
+  ctx.textAlign = left ? 'right' : 'left';
+  ctx.textBaseline = 'middle';
+  for (let i = Math.ceil(centre - 12); i <= centre + 12; i++) {
+    if (left && i < 0) continue;
+    const y = Math.round(height * (.5 - (i - centre) / 24));
+    const major = i % 5 === 0;
+    const length = major ? 29 : 13;
+    ctx.fillStyle = major ? palette.major : palette.minor;
+    ctx.fillRect(left ? width - length : 0, y - 1, length, 2);
+    if (major && Math.abs(y - height / 2) > 46) {
+      ctx.fillText(Math.round(i * step), left ? width - 40 : 40, y, width - 44);
+    }
+  }
+}
+
 function drawFlightTape(id, value, interval, palette, compass = false) {
   const tape = document.getElementById(id).closest('.flight-metric').querySelector('.flight-tape');
+  const vertical = palette.vertical && !compass;
+  // Restore the shared canvas when switching back to horizontal instruments.
+  const targetWidth = vertical ? 144 : 400;
+  if (tape.width !== targetWidth) {
+    tape.width = targetWidth;
+    tape.height = vertical ? 480 : 44;
+  }
+  if (vertical) return drawVerticalTape(tape, value, interval, palette, id === 'speed');
   const ctx = tape.getContext('2d');
   const { width, height } = tape;
   ctx.clearRect(0, 0, width, height);

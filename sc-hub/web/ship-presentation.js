@@ -19,8 +19,8 @@ const themes = {
   anvil: {
     name: 'Anvil', manufacturer: 'ANVIL AEROSPACE',
     demoShip: '大黄蜂 F7C Mk II', demoClass: 'ANVL_Hornet_F7C_Mk2',
-    tape: { major: '#a3ebd9', minor: '#487973', track: '#1d4140', fill: '#56e8c1', pointer: '#ffb36b' },
-    shield: [.24, .94, .76], shieldThickness: .84, shieldBrightness: 1.18,
+    tape: { vertical: true, major: '#a3ebd9', minor: '#487973', track: '#1d4140', fill: '#56e8c1', pointer: '#ffb36b' },
+    shield: [.24, .94, .76], shieldThickness: .52, shieldBrightness: 1.18,
     projectionColor: 0x74ffda, shieldCaption: '#83cdbd', shieldText: '#dcfff4', hullSegments: 20, reveal: anvilReveal,
   },
   crusader: {
