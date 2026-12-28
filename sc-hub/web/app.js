@@ -1432,7 +1432,7 @@ function renderQuantum() {
     plot.style.setProperty('--orbit-angle', (24 - 44 * alignment) + 'deg');
     return;
   }
-  const drive = ['misc', 'argo', 'aegis', 'drake'].includes(theme) ? card.querySelector('.' + theme + '-drive') : card;
+  const drive = ['misc', 'argo', 'aegis', 'drake', 'gatac'].includes(theme) ? card.querySelector('.' + theme + '-drive') : card;
   if (drive === card && theme !== 'mirai' && theme !== 'anvil') {
     card.querySelector('.drive-frame rect').style.strokeDashoffset = String(100 * (1 - calibrationProgress));
   }
@@ -1446,6 +1446,10 @@ function renderQuantum() {
     if (thermalPhase === 'traveling') fill = 100;
   }
   drive.style.setProperty('--quantum-fill', `${fill}%`);
+  if (theme === 'gatac') {
+    drive.style.setProperty('--wing-angle', (calibrationProgress - 1) * 86 + 'deg');
+    return;
+  }
   drive.style.setProperty(
     '--quantum-calibration-sweep',
     `${calibrationProgress * 100}%`,
@@ -2058,6 +2062,11 @@ function renderFlight() {
       ? `${verticalSign}${Math.abs(verticalSpeed).toFixed(1)}`
       : '—');
   setInstrumentText('#flight-g', numberText(gLoad, 1));
+  if (document.documentElement.dataset.theme === 'gatac') {
+    const bearing = document.querySelector('#flight-heading');
+    if (roundedHeading == null) bearing.style.removeProperty('--bearing');
+    else bearing.style.setProperty('--bearing', roundedHeading + 'deg');
+  }
   setInstrumentText('#flight-heading', roundedHeading == null
       ? '—'
       : String(roundedHeading < 0 ? roundedHeading + 360 : roundedHeading).padStart(3, '0'));

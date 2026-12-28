@@ -1754,7 +1754,7 @@ html[data-view="walk"]:is([data-theme="rsi-mk2"],[data-theme="drake"]) {
 }
 
 /* Contract-first terminals share touch sizing and collapse to a single column. */
-html[data-view="walk"]:is([data-theme="crusader"],[data-theme="mirai"],[data-theme="misc"],[data-theme="argo"],[data-theme="aegis"],[data-theme="drake"],[data-theme="rsi-mk2"]) {
+html[data-view="walk"]:is([data-theme="crusader"],[data-theme="mirai"],[data-theme="misc"],[data-theme="argo"],[data-theme="aegis"],[data-theme="drake"],[data-theme="rsi-mk2"],[data-theme="gatac"]) {
   .brand::before {
     content: ""; flex: none; width: clamp(64px,7vw,104px); height: 44px;
     background: var(--walk-mark) center / contain no-repeat;

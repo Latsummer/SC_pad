@@ -10,15 +10,15 @@
   <script src="./theme-init.js?v=theme-7"></script>
   <title>SC Pad · RSI 飞船控制台</title>
   <link rel="stylesheet" href="./styles.css?v=fullscreen-2" />
-  <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-12" />
-  <link rel="stylesheet" href="./themes/walk-holo.css?v=holo-walk-28" />
+  <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-13" />
+  <link rel="stylesheet" href="./themes/walk-holo.css?v=holo-walk-29" />
   <link rel="stylesheet" href="./rsi-reveal.css" />
   <link rel="stylesheet" href="./origin-reveal.css" />
   <link rel="stylesheet" href="./themes/origin.css?v=origin-6" />
   <link rel="stylesheet" href="./themes/drake.css?v=drake-3" />
   <link rel="stylesheet" href="./drake-reveal.css" />
   <link rel="stylesheet" href="./themes/aegis.css" />
-  <link rel="stylesheet" href="./themes/gatac.css" />
+  <link rel="stylesheet" href="./themes/gatac.css?v=6" />
   <link rel="stylesheet" href="./themes/anvil.css" />
   <link rel="stylesheet" href="./themes/crusader.css" />
   <link rel="stylesheet" href="./themes/mirai.css" />
@@ -407,6 +407,52 @@
                 <circle cx="-119" cy="24.3" r="4" fill="#ffaf77" stroke="none"/>
                 <circle cx="-119" cy="24.3" r="9" stroke="#ffaf77" opacity=".6"/>
                 <circle cx="94" cy="-29.7" r="2.8" fill="currentColor"/>
+              </g>
+            </svg>
+            <svg class="gatac-drive" display="none" aria-hidden="true" viewBox="-150 -70 300 140" fill="none">
+              <defs>
+                <linearGradient id="gatac-ice" x2=".85" y2="1">
+                  <stop stop-color="#d7f4ff"/><stop offset=".43" stop-color="#bca4ff"/><stop offset="1" stop-color="#783aba"/>
+                </linearGradient>
+                <linearGradient id="gatac-violet" x2="0" y2="1">
+                  <stop stop-color="#f4caff"/><stop offset=".6" stop-color="#b55af3"/><stop offset="1" stop-color="#6632a3"/>
+                </linearGradient>
+                <radialGradient id="gatac-field">
+                  <stop stop-color="#d8baff" stop-opacity=".7"/><stop offset="1" stop-color="#804df8" stop-opacity="0"/>
+                </radialGradient>
+                <!-- Four tiles share a 46-unit side and a 46 × √3/2 altitude. -->
+                <path id="gatac-tile" d="M-23 0H23L0 39.837Z"/>
+                <g id="gatac-fold">
+                  <path d="M-60 -40H60L0 63.923Z" stroke="url(#gatac-ice)" stroke-width="1.5"/>
+                  <path d="M-60 -40H60L44 -35H-44Z M-60 -40L0 63.923 -44 -20Z M60 -40L0 63.923 44 -20Z" fill="url(#gatac-violet)"/>
+                  <path d="M-50 -34H50L0 52.603Z" stroke="#c6abff" stroke-opacity=".42"/>
+                </g>
+              </defs>
+              <g class="gatac-field">
+                <ellipse cy="49" rx="118" ry="16" fill="url(#gatac-field)"/>
+                <path d="M-114 41H114L0 66Z M-72 45H72L0 60Z" stroke="#be9aff" opacity=".55"/>
+                <path d="M-44 47H44L0 55Z" fill="#e2d4ff"/>
+              </g>
+              <g class="gatac-crown">
+                <g class="gatac-hover">
+                  <g class="gatac-tiles">
+                    <g fill="url(#gatac-ice)" stroke="#e4d6ff" stroke-width=".8" fill-opacity=".32">
+                      <g transform="translate(-27 -44)"><use class="gatac-wing" href="#gatac-tile"/></g>
+                      <g transform="translate(27 -44) scale(-1 1)"><use class="gatac-wing" href="#gatac-tile"/></g>
+                    </g>
+                    <use href="#gatac-tile" y=".45" fill="url(#gatac-violet)"/>
+                    <g class="gatac-seed">
+                      <g transform="translate(0 -4.163) scale(1 -1)">
+                        <use href="#gatac-tile" fill="#bca4ff" opacity=".26"/>
+                        <use class="gatac-heat" href="#gatac-tile" fill="url(#gatac-ice)"/>
+                      </g>
+                    </g>
+                  </g>
+                  <use class="gatac-gate" href="#gatac-fold" transform="translate(0 -11.2) scale(.82)"/>
+                </g>
+              </g>
+              <g class="gatac-passage">
+                <use href="#gatac-fold"/><use href="#gatac-fold"/><use href="#gatac-fold"/><use href="#gatac-fold"/>
               </g>
             </svg>
             <svg class="rsi-drive" display="none" aria-hidden="true" viewBox="-150 -72 300 144" fill="none" stroke="currentColor">
@@ -847,6 +893,23 @@
               </span>
             </div>
             <div class="contract-objective-block">
+              <svg class="gatac-seal" display="none" aria-hidden="true" viewBox="-210 -60 420 120" fill="none">
+                <defs>
+                  <linearGradient id="gatac-opal" x2=".2" y2="1">
+                    <stop stop-color="#cce5ff"/><stop offset=".45" stop-color="#ceb4ff"/><stop offset="1" stop-color="#913fbf"/>
+                  </linearGradient>
+                  <g id="gatac-feather" fill="url(#gatac-opal)">
+                    <path d="M-132 -24L-62 -12 -32 17 -74 0Z M-92 -32L-50 -24 -27 9 -62 -14Z" opacity=".75"/>
+                    <path d="M-53 -38L-23 -25 -17 10 -39 -20Z M-81 4L-39 19 -19 43Z"/>
+                    <path d="M-201 -16H-138L-85 4 M-139 -32L-77 -21 M-67 21L-31 44" fill="none" stroke="#b998ff" opacity=".65"/>
+                  </g>
+                </defs>
+                <use class="feather" href="#gatac-feather"/>
+                <g transform="scale(-1 1)"><use class="feather" href="#gatac-feather"/></g>
+                <path d="M0 -55L21 -22 0 48 -21 -22Z" fill="url(#gatac-opal)"/>
+                <path d="M0 -55V-5L21 -22Z M0 -5V48L-21 -22Z" fill="#602e93"/>
+                <path d="M0 -33L7 -20 0 -10 -7 -20Z" fill="#241b40"/>
+              </svg>
               <span class="contract-kicker">当前目标</span>
               <p class="contract-objective" id="walk-contract-objective">将回收的货物运送至区域 18 的交货终端</p>
             </div>
@@ -943,6 +1006,6 @@
     </footer>
   </main>
 
-  <script type="module" src="./app.js?v=flight-16"></script>
+  <script type="module" src="./app.js?v=flight-18"></script>
 </body>
 </html>
