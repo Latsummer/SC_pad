@@ -597,10 +597,11 @@ html[data-theme="rsi-mk2"] {
     color: #dce8fa;
   }
   .control-grid .control-card::before {
-    background: linear-gradient(90deg,#ff962943,transparent 52%);
+    background: radial-gradient(ellipse 56% 52% at 15% 87%,#ffad383b,transparent),
+      linear-gradient(90deg,#ff9e3366,transparent 65%);
   }
   .power-primary .power-toggle::before {
-    background: linear-gradient(0deg,#ff96293d,transparent 60%);
+    background: linear-gradient(0deg,#ff9e3366,transparent 72%);
   }
   /* Let the original directional light sweeps run after the press. */
   .control-grid .control-card.is-active::after, .power-primary .power-toggle.is-on::after {
@@ -615,7 +616,14 @@ html[data-theme="rsi-mk2"] {
     box-shadow: 0 0 0 2px #422a18, 0 0 5px #ffb740, 4px 0 16px #ff901588, 10px 0 38px #ff8f2b44;
   }
   .control-grid .control-card.is-active, .power-primary .power-toggle.is-on {
-    color: #ffda9f; border-color: #aa7844;
+    color: #ffebbc; border-color: #d89b4d;
+  }
+  .control-card.is-active .control-copy b, .power-primary .power-toggle.is-on span {
+    text-shadow: 0 0 10px #ffab4266;
+  }
+  .power-primary .power-toggle.is-on::after {
+    background: #fff9dc;
+    box-shadow: 0 0 5px #ffca52, 0 -2px 13px #ff9f21cc, 0 -8px 32px #ff922b88;
   }
   .control-grid .control-card.is-busy { color: var(--green); border-color: currentColor; }
   .control-grid .control-card .control-accessory {
@@ -829,7 +837,8 @@ html[data-theme="rsi-mk2"][data-view="ship"] {
     box-shadow: none;
   }
   .control-grid .control-card.is-active::after {
-    background: repeating-linear-gradient(90deg,var(--draft-gold) 0 6px,transparent 6px 10px);
+    background: repeating-linear-gradient(90deg,#fff1ac 0 6px,transparent 6px 10px);
+    filter: drop-shadow(0 0 2px #ffbd2d) drop-shadow(0 0 6px #ff9c20aa);
     box-shadow: none;
   }
   .control-grid :is(button.control-card,.control-card-main) { align-items: center; justify-content: center; }
