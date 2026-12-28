@@ -31,7 +31,8 @@ const hornetHalf = [
   [431, 226], [437, 226], [441, 255], [331, 250],
   [355, 275], [354, 293], [351, 297], [346, 297], [290, 270],
   [287, 277], [300, 418], [309, 424], [308, 437], [301, 437],
-  [300, 447], [292, 447], [278, 424], [275, 411], [221, 411],
+  [300, 447], [292, 447], [278, 424],
+  [275, 411], [272, 410], [255, 408], [221, 407],
 ];
 
 // Match each half of the outline from nose to tail to the two tangents
@@ -43,6 +44,19 @@ function target(u) {
   if (f > .85) return [side * 4.4 * (1 - f) / .15, 22.95 - 8.27 * (1 - f) / .15];
   const a = -1.233 + 2.513 * (f - .18) / .67;
   return [side * 15.36 * Math.cos(a), 15.36 * Math.sin(a)];
+}
+
+// Counterclockwise opening above the Hornet's rear crossbar. Close it
+// toward the fuselage as the tail folds into the lower point of the crest.
+function tailOpening(path, xScale, yScale, y) {
+  path.moveTo(-42 * xScale, y);
+  path.lineTo(-50 * xScale, y + 58 * yScale);
+  path.quadraticCurveTo(-50 * xScale, y + 71 * yScale, -29 * xScale, y + 71 * yScale);
+  path.lineTo(29 * xScale, y + 71 * yScale);
+  path.quadraticCurveTo(50 * xScale, y + 71 * yScale, 50 * xScale, y + 58 * yScale);
+  path.lineTo(42 * xScale, y);
+  path.quadraticCurveTo(0, y - 12 * yScale, -42 * xScale, y);
+  path.closePath();
 }
 
 export function prepare({ type, crest }) {
@@ -66,64 +80,93 @@ export function prepare({ type, crest }) {
   function add(x, y, u) {
     const [tx, ty] = target(u);
     jet.lineTo(x, y);
-    points.push({ x, y, tx, ty });
+    points.push({ x, y, tx, ty, delay: ease(ty, -20, 20) });
   }
   for (const [x, y, d] of half) add(x, y, d / (2 * length));
-  add(0, (411 - 224) / 448, .5);
+  add(0, (hornetHalf.at(-1)[1] - 224) / 448, .5);
   for (let i = half.length - 1; i > 0; i--) {
     const [x, y, d] = half[i];
     add(-x, y, 1 - d / (2 * length));
   }
   jet.closePath();
+  tailOpening(jet, 1 / 448, 1 / 448, (315 - 224) / 448);
   art = { type, crest, jet, points };
 }
 
 const ink = '#13191a';
 
-// A tilted atmospheric limb recedes beneath the aircraft. Reuse the same
-// curve for the colour reversal when the nose breaks into open space.
-function horizon(ctx, w, edge, tilt, bow) {
-  ctx.moveTo(-w, edge + bow + tilt);
-  ctx.quadraticCurveTo(0, edge - bow, w, edge + bow - tilt);
+// The horizon recedes inside the outer ribbon, in units of screen height.
+function wakeHorizon(ctx, t) {
+  const edge = .13 + .09 * t + .082 * t * t;
+  const radius = .36 + .12 * t;
+  ctx.save();
+  ctx.clip();
+  ctx.translate(0, edge + radius);
+  const sky = ctx.createLinearGradient(0, -radius, 0, -radius + .31);
+  sky.addColorStop(0, '#e1ead5');
+  sky.addColorStop(.29, '#97bdb0');
+  sky.addColorStop(1, '#315b58');
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.fillStyle = sky;
+  ctx.fill();
+  ctx.lineWidth = .0012;
+  ctx.strokeStyle = '#e2edda';
+  ctx.beginPath();
+  ctx.arc(0, 0, radius + .008, Math.PI, 2 * Math.PI);
+  ctx.stroke();
+  ctx.restore();
 }
 
-function atmosphere(ctx, w, edge, tilt, bow) {
-  if (edge > 1100 + tilt) return;
+function wake(ctx, t, y, height, scale) {
+  const fade = 1 - ease(t, 2.05, 2.86);
+  if (!fade) return;
+  const spread = ease(t, 0, 1.35);
+  const unit = height * scale / 1000;
   ctx.save();
-  ctx.beginPath();
-  horizon(ctx, w, edge, tilt, bow);
-  ctx.lineTo(w, 1200 + tilt + bow);
-  ctx.lineTo(-w, 1200 + tilt + bow);
-  ctx.clip();
-  const sky = ctx.createLinearGradient(0, edge, 0, edge + 940);
-  sky.addColorStop(0, '#e2ebd9');
-  sky.addColorStop(.36, '#a3c4b7');
-  sky.addColorStop(1, '#406d69');
-  ctx.fillStyle = sky;
-  ctx.fillRect(-w, 0, 2 * w, 1000);
-  ctx.restore();
-  for (const [gap, tone] of [[10, '#c2d9c6'], [18, '#71958b'], [38, '#365550']]) {
+  ctx.translate(0, y + height * (404 - 224) / 448);
+  ctx.scale(1000 / scale, 1000 / scale);
+  ctx.globalAlpha = fade;
+  function ribbon(root, slope, depth, color, end, phase) {
+    const base = root * unit;
+    const angle = slope * (.36 + .64 * spread);
+    const tint = ctx.createLinearGradient(0, 0, 0, depth);
+    tint.addColorStop(0, color);
+    tint.addColorStop(.35, end);
+    tint.addColorStop(1, end.slice(0, 7) + '00');
+    ctx.fillStyle = tint;
     ctx.beginPath();
-    horizon(ctx, w, edge - gap, tilt, bow + gap * .1);
-    ctx.strokeStyle = tone;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+    // Carry the wave downstream. Keep both roots fixed to the crossbar
+    // while the layers drift and widen at slightly different rates.
+    for (const side of [1, -1]) {
+      for (let i = 0; i <= 64; i++) {
+        const d = depth * (side > 0 ? i : 64 - i) / 64;
+        const wave = 21 * d - 5.6 * t;
+        const drift = .075 * Math.sin(wave) + .055 * Math.sin(33 * d - 4 * t + phase);
+        const ripple = .105 * Math.sin(wave + phase + side * 1.2);
+        const width = base + angle * d * (1 + ripple);
+        ctx.lineTo(side * width + d * drift, d);
+      }
+    }
+    ctx.closePath();
+    ctx.fill();
   }
+  ribbon(.102, 1.02, .72, '#bde9d7', '#51acaa94', 0);
+  wakeHorizon(ctx, t);
+  ribbon(.076, .45, .53, '#f6f3d5', '#b7e2cd92', 1.7);
+  ribbon(.042, .15, .4, '#fffde5', '#edba79ce', 3.1);
+  ctx.restore();
 }
 
 function transit(ctx, t, w) {
-  const shift = ease(t, 4.8, 6.65);
+  const shift = ease(t, 4.52, 6.22);
   const radius = Math.min(w * .77, 280);
   const finalScale = Math.min(w / 111, 8.59);
   const scale = radius / 15.36 * (1 - shift) + finalScale * shift;
-  const fold = ease(t, 3.08, 4.15);
-  const open = ease(t, 3.15, 4.95);
+  const fold = ease(t, 2.87, 4.46);
+  const open = ease(t, 3.02, 4.66);
   ctx.fillStyle = ink;
   ctx.fillRect(-w, 0, 2 * w, 1000);
-  const edge = 180 + 150 * t + 405 * t * t;
-  const tilt = Math.min(w * .26, 240) * (1 - ease(t, 0, 1.55));
-  const bow = Math.min(w * .22, 195);
-  atmosphere(ctx, w, edge, tilt, bow);
   ctx.save();
   // Interpolate the centre in screen space so resizing cannot cause overshoot.
   ctx.translate(-72.64 * shift * finalScale, 500 + 1.61 * scale);
@@ -139,16 +182,11 @@ function transit(ctx, t, w) {
     ctx.globalCompositeOperation = 'source-over';
   }
 
-  const y = (190 - 28 * ease(t, 0, 1.4)) / scale * (1 - ease(t, 1.35, 3.15));
+  const y = (115 - 165 * (1 - ease(t, .45, 1.95))) / scale * (1 - ease(t, 1.35, 3.15));
   const height = 11 + 6.8 * ease(t, 1.15, 3.08);
-  if (t < 3.36) {
-    ctx.globalAlpha = ease(t, .18, .8) * (1 - ease(t, 2.68, 3.36));
-    ctx.fillStyle = '#bb9565';
-    ctx.fillRect(-.065, y, .13, 600 / scale);
-    ctx.globalAlpha = 1;
-  }
+  wake(ctx, t, y, height, scale);
   if (fold === 0) {
-    // Reverse the silhouette exactly at the horizon and solar limb.
+    // Reverse the silhouette exactly at the solar limb.
     ctx.save();
     ctx.translate(0, y);
     ctx.scale(height, height);
@@ -157,10 +195,7 @@ function transit(ctx, t, w) {
     ctx.restore();
     if (t < 2.78) {
       ctx.beginPath();
-      horizon(ctx, w / scale, (edge - 500) / scale - 1.61, tilt / scale, bow / scale);
-      ctx.lineTo(w / scale, -100);
-      ctx.lineTo(-w / scale, -100);
-      ctx.closePath();
+      ctx.rect(-12, -40, 24, 80);
       ctx.moveTo(15.36, sunY);
       ctx.arc(0, sunY, 15.36, 0, Math.PI * 2);
       ctx.clip('evenodd');
@@ -170,24 +205,48 @@ function transit(ctx, t, w) {
       ctx.fill(art.jet);
     }
   } else {
-    const cut = ease(t, 3.38, 4.75);
-    // Shift from the transit silhouette to the original SVG ink (#525445).
-    const settle = ease(t, 4.15, 5.32);
+    const settle = ease(t, 3.92, 5.02);
     ctx.fillStyle = 'rgb(' + (19 + 63 * settle) + ' ' + (25 + 59 * settle) + ' ' + (26 + 43 * settle) + ')';
-    if (cut < 1) {
-      ctx.beginPath();
-      for (const { x, y: v, tx, ty } of art.points) {
-        ctx.lineTo(x * height * (1 - fold) + tx * fold, (y + v * height) * (1 - fold) + ty * fold);
-      }
-      ctx.fill();
-      ctx.clip();
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 16 * cut, 27 * Math.sqrt(cut), 0, 0, Math.PI * 2);
-      ctx.clip();
+    if (fold < 1) {
+      // Leave the solar rim behind as the outer ring. Only the ship needs
+      // to grow into the interior, nose first and trailing edges last.
       ctx.save();
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.fillRect(-17, -27, 34, 54);
+      ctx.beginPath();
+      ctx.rect(-16, -16, 11.7, 32);
+      ctx.rect(4.3, -16, 11.7, 32);
+      ctx.clip();
+      ctx.beginPath();
+      ctx.arc(0, 0, 15.36, 0, Math.PI * 2);
+      ctx.arc(0, 0, 15.36 - 2 * ease(t, 3.02, 3.75), 0, Math.PI * 2, true);
+      ctx.clip('evenodd');
+      ctx.translate(-23.36, -97.61);
+      ctx.fill(art.crest, 'evenodd');
       ctx.restore();
+
+      const outline = new Path2D();
+      for (const { x, y: v, tx, ty, delay } of art.points) {
+        const progress = ease(t, 2.87 + .27 * delay, 4.17 + .29 * delay);
+        outline.lineTo(x * height * (1 - progress) + tx * progress,
+          (y + v * height) * (1 - progress) + ty * progress);
+      }
+      outline.closePath();
+      const gap = 1 - ease(t, 2.98, 3.58);
+      if (gap > 0) {
+        const unit = height / 448;
+        tailOpening(outline, unit * gap, unit * gap, y + (315 - 224) * unit);
+      }
+      // Keep the nose and tail solid until each reaches the insignia.
+      // Paint through the mask once to avoid a fringe from erasing an
+      // already antialiased silhouette.
+      const cut = ease(t, 3.23, 4.4);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-18, -32, 36, 64);
+      ctx.ellipse(0, -2 * cut, 18 * cut, 29 * cut, 0, 0, Math.PI * 2);
+      ctx.clip('evenodd');
+      ctx.fill(outline);
+      ctx.restore();
+      ctx.clip(outline);
     }
     ctx.translate(-23.36, -97.61);
     ctx.fill(art.crest, 'evenodd');
@@ -258,7 +317,7 @@ export async function play() {
     console.warn('铁砧标志加载失败', error);
     stage.innerHTML = '<img src="./assets/anvil.svg#compact" alt="">';
   }
-  clock = stage.animate([{ opacity: 1 }, { opacity: 1, offset: .91 }, { opacity: 0 }],
+  clock = stage.animate([{ opacity: 1 }, { opacity: 1, offset: .935 }, { opacity: 0 }],
     { duration: 8000, fill: 'both' });
   clock.onfinish = stop;
 }
