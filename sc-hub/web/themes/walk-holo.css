@@ -106,10 +106,12 @@ html[data-view="walk"] .footer-actions button {
   font-size: 11px;
 }
 
-html[data-view="walk"] .footer-actions button:hover {
-  color: var(--text);
-  border-color: var(--line-strong);
-  filter: none;
+@media (hover: hover) {
+  html[data-view="walk"] .footer-actions button:hover {
+    color: var(--text);
+    border-color: var(--line-strong);
+    filter: none;
+  }
 }
 
 /* Information layout: contract at left, person + actions stacked at right, location row below. */
@@ -248,16 +250,18 @@ html[data-view="walk"] .emote-more-button[aria-expanded="true"] {
     0 0 14px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
-html[data-view="walk"] .emote-button:hover {
-  color: var(--text);
-  border-color: var(--accent);
-  background:
-    linear-gradient(145deg, color-mix(in srgb, var(--accent) 12%, transparent), transparent 62%),
-    rgba(9, 20, 34, .62);
-}
+@media (hover: hover) {
+  html[data-view="walk"] .emote-button:hover {
+    color: var(--text);
+    border-color: var(--accent);
+    background:
+      linear-gradient(145deg, color-mix(in srgb, var(--accent) 12%, transparent), transparent 62%),
+      rgba(9, 20, 34, .62);
+  }
 
-html[data-view="walk"] .emote-button:hover .emote-name {
-  color: var(--text);
+  html[data-view="walk"] .emote-button:hover .emote-name {
+    color: var(--text);
+  }
 }
 
 html[data-view="walk"] .emote-button:active,
@@ -398,7 +402,13 @@ html[data-view="walk"] .emote-popover-close {
   -webkit-tap-highlight-color: transparent;
 }
 
-html[data-view="walk"] .emote-popover-close:hover,
+@media (hover: hover) {
+  html[data-view="walk"] .emote-popover-close:hover {
+    color: var(--text);
+    border-color: var(--accent);
+  }
+}
+
 html[data-view="walk"] .emote-popover-close:active {
   color: var(--text);
   border-color: var(--accent);

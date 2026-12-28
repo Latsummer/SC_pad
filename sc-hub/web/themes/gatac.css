@@ -135,9 +135,11 @@ html[data-theme="gatac"]:is([data-view="ship"], [data-view="walk"]) {
     background: linear-gradient(155deg, #231938bd, #0e0b1cc9);
     box-shadow: inset 0 1px #f0e8ff1a, inset 0 0 14px #5e236829;
   }
-  .screen-toggle:hover {
-    border-color: #c8b2ff8c;
-    background: linear-gradient(155deg, #30234bc7, #141026d4);
+  @media (hover: hover) {
+    .screen-toggle:hover {
+      border-color: #c8b2ff8c;
+      background: linear-gradient(155deg, #30234bc7, #141026d4);
+    }
   }
 
   .status-panel {
@@ -468,9 +470,11 @@ html[data-theme="gatac"]:is([data-view="ship"], [data-view="walk"]) {
     color: #b7a9d2;
     background: #17112888;
   }
-  .footer-actions button:hover {
-    border-color: #bca4ff70;
-    color: #f0e7ff;
+  @media (hover: hover) {
+    .footer-actions button:hover {
+      border-color: #bca4ff70;
+      color: #f0e7ff;
+    }
   }
 }
 

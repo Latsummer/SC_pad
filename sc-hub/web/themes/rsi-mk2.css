@@ -460,13 +460,19 @@ button.control-card, .control-card-main {
 @media (hover:hover) {
   .control-grid .control-card:hover, .power-toggle:hover, .quantum-control:hover { border-color: var(--cyan); filter: brightness(1.13); }
   .control-grid .control-card .control-accessory:hover { background: #ffffff0d; }
+  .controls-content .quantum-control.is-ready .quantum-start:not(:disabled):hover {
+    transform: translateY(-50%) scale(1.04);
+  }
+}
+/* Small standalone controls lack the keycap feedback of the main bank. */
+:where(.view-switch, .footer-actions, #theme-picker) button:enabled:active,
+:is(.screen-toggle, .power-mini, .emote-popover-close):enabled:active {
+  transform: translateY(1px) scale(.97);
+  filter: brightness(1.24);
 }
 .control-grid .control-card:active, .power-primary .power-toggle:active,
 .controls-content .quantum-control:active {
   transform: translateY(2px) scale(.98); filter: brightness(1.24); transition-duration: .06s;
-}
-.controls-content .quantum-control.is-ready .quantum-start:not(:disabled):hover {
-  transform: translateY(-50%) scale(1.04);
 }
 
 /* Personal terminal */

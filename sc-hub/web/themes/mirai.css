@@ -161,8 +161,10 @@ html[data-theme="mirai"][data-view="ship"] {
     color: #e4f2ff; font-weight: 750; letter-spacing: .065em;
     text-shadow: none;
   }
-  .control-grid .control-card:hover:not(.is-active) {
-    filter: brightness(1.16); background: linear-gradient(112deg,#293775,#131b40 74%);
+  @media (hover: hover) {
+    .control-grid .control-card:hover:not(.is-active) {
+      filter: brightness(1.16); background: linear-gradient(112deg,#293775,#131b40 74%);
+    }
   }
   .control-grid .control-card.is-active {
     background: linear-gradient(115deg,#265baf,#183573 64%,#241c53);
@@ -208,7 +210,9 @@ html[data-theme="mirai"][data-view="ship"] {
     transform: skewX(-30deg); background: #4965aa; box-shadow: none;
     mask: repeating-linear-gradient(90deg,#000 0 calc(25% - 2px),transparent 0 25%);
   }
-  .power-primary .power-toggle:hover:not(.is-on) { filter: brightness(1.16); }
+  @media (hover: hover) {
+    .power-primary .power-toggle:hover:not(.is-on) { filter: brightness(1.16); }
+  }
   .power-primary .power-toggle.is-on {
     color: #effaff; border: 0;
     background: linear-gradient(112deg,#1f80cf,#153767);

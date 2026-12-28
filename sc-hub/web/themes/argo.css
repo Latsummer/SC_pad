@@ -176,7 +176,9 @@ html[data-theme="argo"][data-view="ship"] {
   .control-grid .control-copy b {
     color: #f4eee1; font-weight: 800; letter-spacing: .065em; text-shadow: 0 1px 1px #000;
   }
-  .control-grid .control-card:hover:not(.is-active) { filter: brightness(1.1); }
+  @media (hover: hover) {
+    .control-grid .control-card:hover:not(.is-active) { filter: brightness(1.1); }
+  }
   .control-grid .control-card.is-active {
     color: #fff5e7; border-color: #0a0c0d;
     background: linear-gradient(168deg,#8a4925 0,#67351e 45%,#442619 100%);
@@ -242,7 +244,9 @@ html[data-theme="argo"][data-view="ship"] {
     box-shadow: inset 0 1px 2px #000e, 0 1px #ffffff22;
     transition: background .2s, box-shadow .2s;
   }
-  .power-primary .power-toggle:hover:not(.is-on) { filter: brightness(1.12); }
+  @media (hover: hover) {
+    .power-primary .power-toggle:hover:not(.is-on) { filter: brightness(1.12); }
+  }
   .power-primary .power-toggle.is-on {
     color: #fff0cc; border-color: #b8863f;
     background: linear-gradient(168deg,#6b4a27,#3c2b19 62%,#261c13);

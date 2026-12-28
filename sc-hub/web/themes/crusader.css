@@ -166,7 +166,8 @@ html[data-theme="crusader"][data-view="ship"] {
     color: #b7dbff; background: #04193277; border: 1px solid #91cffb36; border-radius: 80px;
   }
   .control-grid .control-accessory:is(.is-on,.is-locked) { color: #ffda97; border-color: #ffc26a; background: #53351c99; }
-  .control-grid button:active, .power-primary .power-toggle:active {
+  .control-grid button:enabled:active, .power-primary .power-toggle:enabled:active,
+  .controls-content #quantum-control:has(button:enabled:active) {
     transform: scale(.96); filter: brightness(1.45); transition-duration: .05s;
   }
   @media (max-height: 780px), (orientation: portrait) {

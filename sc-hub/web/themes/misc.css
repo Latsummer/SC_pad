@@ -187,7 +187,9 @@ html[data-theme="misc"][data-view="ship"] {
     color: #f3d484; font: 650 clamp(15px,1.12vw,19px)/1.2 'Noto Sans SC',sans-serif;
     letter-spacing: .04em; text-shadow: 0 1px #000;
   }
-  .control-grid .control-card:hover:not(.is-active) { filter: brightness(1.14); border-color: #c8a95f; }
+  @media (hover: hover) {
+    .control-grid .control-card:hover:not(.is-active) { filter: brightness(1.14); border-color: #c8a95f; }
+  }
   .control-grid .control-card.is-active {
     color: #fff0bd; border-color: var(--amber);
     background: linear-gradient(180deg,#60481f,#352812);
