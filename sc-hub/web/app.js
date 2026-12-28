@@ -1889,6 +1889,18 @@ function drawBipolarGauge(id, value, range, palette) {
   ctx.fillText('+' + range, width - margin / 2, 30);
 }
 
+// Mirai devotes half of its sweep to the first 200 m/s. The digital readout
+// stays uncapped above the last graduation.
+function updateSpeedArc(speed, scale) {
+  const dial = document.querySelector('.mirai-speed');
+  const value = Number.isFinite(speed) ? clamp(speed, 0, scale.at(-1)) : 0;
+  const upper = scale.findIndex((mark, i) => i > 0 && value <= mark);
+  const lower = scale[upper - 1];
+  const ratio = (upper - 1 + (value - lower) / (scale[upper] - lower)) / (scale.length - 1);
+  dial.style.setProperty('--sweep', ratio * 100);
+  dial.style.setProperty('--needle', (ratio * 240 - 120) + 'deg');
+}
+
 function renderFlight() {
   const { speed, radarAltitude, verticalSpeed, gLoad, heading } = dashboardState.flight;
   const numberText = (value, digits, fallback = '—') =>
@@ -1906,7 +1918,8 @@ function renderFlight() {
       : String(roundedHeading < 0 ? roundedHeading + 360 : roundedHeading).padStart(3, '0'));
   const palette = presentation.current().tape;
   if (palette) {
-    drawFlightTape('speed', speed, 50, palette);
+    if (palette.speedScale) updateSpeedArc(speed, palette.speedScale);
+    else drawFlightTape('speed', speed, 50, palette);
     drawFlightTape('flight-altitude', radarAltitude, 10, palette);
     drawBipolarGauge('flight-vsi', verticalSpeed, 20, palette);
     drawBipolarGauge('flight-g', gLoad, 5, palette);

@@ -1,4 +1,4 @@
-.mirai-mark { display: none; }
+.mirai-mark, .mirai-lights { display: none; }
 .mirai-starting .console { visibility: hidden; }
 .mirai-boot {
   position: fixed; inset: 0; z-index: 10000; overflow: hidden; pointer-events: none;
@@ -41,67 +41,92 @@ html[data-theme="mirai"] {
   }
 }
 html[data-theme="mirai"][data-view="ship"] {
-  body { background: radial-gradient(ellipse at top right,#191944,#050818 66%); }
-  .status-panel, .controls-content .quantum-control {
-    background: linear-gradient(120deg,#101636,#070b1c 74%);
-    border: 1px solid var(--line); border-radius: 2px; box-shadow: none;
+  body { background: radial-gradient(ellipse at 36% 0,#172044,#06091b 66%); }
+  .topbar { border-bottom: 1px solid #354571; }
+  .status-panel {
+    border: 0; background: none; box-shadow: none; border-radius: 0;
+    gap: var(--gap);
   }
-  .module-head h2 {
-    padding: .18em 1.35em; color: #071530; background: var(--cyan); font-weight: 750;
-    clip-path: polygon(.75em 0,100% 0,calc(100% - .75em) 100%,0 100%);
+  .status-panel .module, .controls-content .quantum-control {
+    background: linear-gradient(130deg,#151e42,#090e24 80%);
+    border: 1px solid #2c3a63; border-radius: 12px; box-shadow: inset 0 1px #7ab9ff0d;
   }
-  .shield-module { background: radial-gradient(ellipse,#10447880,transparent 70%); }
-  .shield-engraving > .mirai-vector { display: inline; color: #71dfff78; }
+  .module .module-head h2 {
+    display: flex; gap: .65em; align-items: center; color: #e6f4ff; font-weight: 700;
+  }
+  .module-head h2::before {
+    content: ""; width: 1em; height: .9em; transform: skew(-26deg);
+    background: linear-gradient(90deg,var(--cyan) 0 30%,transparent 30% 46%,#607ffc 46% 76%,transparent 76% 86%,#ff426d 86%);
+  }
+  .status-panel .shield-module { background: radial-gradient(ellipse,#143870,#0b1230 66%,#0b0f26); }
+  .shield-stage { margin: 0; }
+  .shield-engraving > .mirai-vector { display: inline; color: #71dfffa3; }
   .shield-visual::before { background: none; }
-  .flight-label, .flight-mode b, .fuel-strip b { color: var(--cyan); }
-  .flight-metric b { font-style: italic; }
-  .flight-grid { gap: 0; }
-  @media (min-height: 735px) {
-    .flight-tape { display: block; width: 100%; height: clamp(14px,2vh,24px); }
+  .flight-mode b, .fuel-strip b { color: var(--cyan); }
+  .flight-mode small { display: none; }
+  .fuel-strip { margin: 0 10px 10px 0; gap: 6px; }
+  .status-panel .flight-module { background: radial-gradient(ellipse at 50% 42%,#1c3b70,#101835 47%,#090d22 85%); }
+  .status-panel .flight-grid {
+    grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: minmax(0,1fr) auto;
+    gap: 0; padding: 0 4% 4%;
   }
-  .annunciator-grid { padding: 6px; gap: 3px; }
-  .annunciator-grid .annunciator {
-    --lamp: var(--cyan); color: var(--lamp); background: #1a2146; border: 0;
-    clip-path: polygon(12% 0,100% 0,88% 100%,0 100%); border-radius: 0;
+  .flight-metric {
+    clip-path: none; align-items: center; justify-content: center;
+    gap: 6px; border-top: 1px solid #3b5283; padding: 10px 0 0;
   }
-  .annunciator-grid .annunciator.off { color: #7f8baa; background: #10142b; }
-  .annunciator-grid .annunciator.major { --lamp: var(--red); }
-  .annunciator-grid .annunciator.minor { --lamp: var(--amber); }
-  .annunciator-grid .annunciator:is(.minor,.major) {
-    --lit: 1;
-    background: color-mix(in srgb,var(--lamp) calc(100% * var(--lit)),#141b34);
-    color: color-mix(in srgb,#060818 calc(100% * var(--lit)),var(--lamp));
+  .flight-label { color: #a8bfec; }
+  .flight-metric b { font: italic 700 clamp(14px,1.5vw,25px)/1 var(--num); gap: 2px; }
+  .flight-metric b small { color: #a7b9df; font-size: 10px; }
+  .flight-grid .flight-metric-speed, .flight-grid .flight-metric:nth-child(4) {
+    grid-area: 1 / 1 / 2 / -1; container-type: size; border: none; padding: 0;
   }
-  .annunciator-grid .annunciator.flashing { --lit: var(--signal,1); transition: none; }
-  .annunciator::before, .annunciator::after { display: none; }
-  .power-primary .power-toggle, .control-grid .control-card {
-    background: linear-gradient(112deg,#202751,#101631 75%);
-    color: var(--text); border: 1px solid #455597; border-radius: 2px; box-shadow: none;
+  .mirai-speed { display: block; width: 100%; height: 100%; position: absolute; inset: 0; }
+  .mirai-needle { transform-origin: 200px 200px; transform: rotate(var(--needle,-120deg)); }
+  .mirai-sweep { stroke-dasharray: var(--sweep,0) 101; }
+  @media (prefers-reduced-motion:no-preference) {
+    .mirai-needle { transition: transform .18s linear; }
+    .mirai-sweep { transition: stroke-dasharray .18s linear; }
   }
-  .power-primary .power-toggle::before, .control-grid .control-card::before { display: none; }
-  .power-primary .power-toggle::after, .control-grid .control-card::after {
-    inset: auto auto 0 0; width: 27%; height: 3px; background: #5771ae; box-shadow: none;
-    transform: skewX(-25deg);
+  .flight-metric-speed .flight-label, .flight-metric:nth-child(4) .flight-label { display: none; }
+  .flight-grid .flight-metric-speed b {
+    position: absolute; top: calc(50% + min(9cqw,11.46cqh)); transform: translateY(-50%);
+    flex-direction: column; align-items: center; color: white;
+    font: italic 800 min(20cqw,25.48cqh)/1 Arial,sans-serif; letter-spacing: -.065em;
+    text-shadow: 0 3px 20px #4eafff4d;
+    small { font: italic 600 min(4cqw,5cqh)/1 var(--num); color: var(--cyan); letter-spacing: .07em; }
   }
-  .power-primary .power-toggle::after {
-    inset: 16% 6% 16% auto; width: 7%; height: auto; transform: none;
-    mask: repeating-linear-gradient(to top,black 0 13%,transparent 13% 17%);
+  .flight-grid .flight-metric:nth-child(4) {
+    pointer-events: none;
+    b { position: absolute; top: calc(50% + min(23cqw,29.3cqh)); font-size: min(6cqw,7.64cqh); }
+    small { font: inherit; color: #ff6888; }
+    .flight-tape {
+      display: block; position: absolute; top: calc(50% + min(30cqw,38.2cqh));
+      width: min(58cqw,74cqh); height: auto;
+    }
   }
-  .power-primary .power-toggle.is-on, .control-grid .control-card.is-active {
-    background: linear-gradient(112deg,#1457a1,#183668); border-color: var(--cyan);
+  @media (min-width:911px) and (min-height:621px), (orientation:portrait) and (min-width:621px) {
+    .ship-dashboard .status-panel {
+      grid-template-columns: repeat(2,minmax(0,1fr));
+      grid-template-rows: minmax(0,1.85fr) minmax(172px,1fr);
+      grid-template-areas: "shield flight" "power alarms";
+    }
   }
-  .power-primary .power-toggle.is-on::after, .control-grid .control-card.is-active::after {
-    background: var(--cyan); box-shadow: 0 0 9px #40adff66;
+  @media (max-height:620px), (max-width:620px), (orientation:landscape) and (max-width:910px) {
+    .ship-dashboard .status-panel {
+      grid-template-columns: 55% 1fr;
+      grid-template-areas: "shield flight" "power power" "alarms alarms";
+    }
+    .ship-dashboard .status-panel .flight-module { display: flex; flex-direction: column; }
+    .flight-module .module-head, .shield-module .module-head,
+    .flight-grid .flight-metric:not(:first-child,:nth-child(4)) { display: none; }
+    .status-panel .flight-grid { padding: 0 3px; flex: 1; }
+    .status-panel .fuel-strip { margin: 0 4px 4px 0; }
+    .fuel-label b { font-size: 10px; }
   }
-  .control-grid :is(button.control-card,.control-card-main) { align-items: center; padding: 0 3px; }
-  .control-grid .control-card .control-icon, .power-primary .power-toggle svg { color: var(--cyan); filter: none; }
-  .control-grid .control-icon svg { width: clamp(25px,4vh,42px); height: auto; aspect-ratio: 1; }
-  .control-grid .control-card .control-accessory { border-color: #566caa; color: #adceff; }
-  .control-grid .control-card .control-accessory:is(.is-on,.is-locked) { background: #184278; color: var(--cyan); }
-  .control-grid .control-card:active, .power-primary .power-toggle:active { filter: brightness(1.5); }
-  .orbit-art, .quantum-control .quantum-label { color: var(--cyan); }
-  .orbit-art #limb stop { stop-color: #636bff; }
-  .status-footer { background: #1d204c; }
+  .power-primary .power-toggle::before { display: none; }
+  .control-grid .control-card-main { margin-right: max(35%,50px); }
+  .power-primary .power-toggle, .control-grid .control-card { -webkit-tap-highlight-color: transparent; }
+  .status-footer { background: none; }
 }
 
 /* Performance blades: slanted modules, forward-slash marks and ice-blue light edges. */
@@ -109,17 +134,18 @@ html[data-theme="mirai"][data-view="ship"] {
   .control-grid { gap: 10px 12px; }
   .control-grid .control-card {
     overflow: hidden; border: 0; border-radius: 0;
-    clip-path: polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%);
-    background: linear-gradient(112deg,#202b60,#101533 74%);
+    clip-path: polygon(13px 0,100% 0,100% calc(100% - 13px),calc(100% - 13px) 100%,0 100%,0 13px);
+    background: linear-gradient(155deg,#283968,#141d40 54%,#0b112c);
     box-shadow: none; isolation: isolate;
     transition: filter .18s, background .18s, transform .18s, box-shadow .18s;
   }
   .control-grid .control-card::before {
     content: ""; display: block; position: absolute; inset: 0 auto 0 0; z-index: 0;
-    width: 4px; background: linear-gradient(180deg,#87ebff,#378cff); opacity: .78;
+    width: 3px; background: linear-gradient(180deg,#87ebff,#378cff); opacity: .78; transform: none;
   }
   .control-grid .control-card::after {
-    inset: 10px 12px auto auto; width: 18%; height: 2px; border-radius: 0; opacity: .52;
+    inset: 10px 12px auto auto; width: 21px; height: 8px; border-radius: 0; opacity: .5;
+    mask-image: repeating-linear-gradient(115deg,black 0 4px,transparent 4px 7px);
     background: #6e8edb; box-shadow: none; transform: none;
   }
   .control-grid :is(button.control-card,.control-card-main) {
@@ -139,7 +165,7 @@ html[data-theme="mirai"][data-view="ship"] {
     filter: brightness(1.16); background: linear-gradient(112deg,#293775,#131b40 74%);
   }
   .control-grid .control-card.is-active {
-    background: linear-gradient(112deg,#1e7dce,#15376f 78%);
+    background: linear-gradient(115deg,#265baf,#183573 64%,#241c53);
     box-shadow: inset 0 1px #c2f1ff66, inset 0 -3px #0c2552;
     filter: drop-shadow(0 0 8px #1d9bff70);
     transform: translateY(-1px);
@@ -167,7 +193,7 @@ html[data-theme="mirai"][data-view="ship"] {
 
   .power-primary { gap: 9px; }
   .power-primary .power-toggle {
-    position: relative; flex-direction: column; gap: 5px; padding: 6px 8px 12px;
+    position: relative; overflow: hidden; flex-direction: row; gap: 5px; padding: 3px 4px 9px;
     border: 0; border-radius: 0; color: #9fb5d6;
     clip-path: polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%);
     background: linear-gradient(112deg,#202b62,#101633 76%); box-shadow: none;
@@ -224,7 +250,7 @@ html[data-theme="mirai"][data-view="ship"] {
   }
   .annunciator-grid .annunciator::before, .annunciator-grid .annunciator::after { display: none; }
   .annunciator-grid .annunciator-lamp {
-    display: block; flex: none; width: 40px; height: 8px; transform: skewX(-34deg);
+    display: block; flex: none; width: min(65%,40px); height: 7px; transform: skewX(-34deg);
     background: linear-gradient(90deg,#485879 0 39%,transparent 39% 58%,#485879 58%);
     opacity: 1; filter: drop-shadow(0 1px 0 #02050e);
   }
@@ -272,5 +298,54 @@ html[data-theme="mirai"][data-view="ship"] {
     opacity: calc(.18 + .82 * var(--lit));
     filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px var(--lamp)) drop-shadow(0 0 11px var(--lamp))
       brightness(calc(.05 + 1.1 * var(--lit))) saturate(calc(.25 + .75 * var(--lit)));
+  }
+}
+
+@keyframes mirai-lap { to { stroke-dashoffset: 104; } }
+html[data-theme="mirai"][data-view="ship"] #quantum-control {
+  background: linear-gradient(118deg,#101733 20%,#192958 71%,#141633);
+  &::before, &::after, .orbit-art, .quantum-icon, .quantum-heat, .quantum-ready-glow,
+  .drive-frame, .quantum-flight, .quantum-cooldown::before { display: none; }
+  .mirai-track {
+    display: block; position: absolute; width: 46%; left: 33%; height: 100%; top: 0;
+    mask-image: linear-gradient(90deg,transparent,#000 25% 82%,transparent);
+  }
+  &.is-off .mirai-track { width: 66%; left: 34%; }
+  .quantum-mode-toggle { align-items: start; flex-direction: column; justify-content: center; padding: 0 3%; gap: 5px; }
+  .quantum-idle-label { font-style: italic; }
+  .quantum-header, .quantum-route { width: 40%; max-width: none; }
+  .quantum-route { flex-direction: column; align-items: start; gap: 3px; }
+  .quantum-stat { width: 100%; justify-content: space-between; white-space: nowrap; }
+  .quantum-title .eyebrow { color: var(--cyan); }
+  &:is(.is-spooling,.is-spooled):not(.is-cooling) .mirai-lights {
+    display: block; position: absolute; right: 4%; width: 21%; height: 22%; top: 36%; transform: skew(-14deg);
+    background: linear-gradient(90deg,#ff4775 var(--quantum-fill),#394675 var(--quantum-fill));
+    mask-image: repeating-linear-gradient(90deg,black 0 16%,transparent 16% 20%);
+  }
+  &:is(.is-spooling,.is-spooled):not(.is-cooling)::after {
+    content: ""; display: block; opacity: 1; position: absolute; inset: 64% 4% auto auto; width: 21%; height: 3px;
+    background: linear-gradient(90deg,var(--cyan) var(--quantum-calibration-sweep),#394675 var(--quantum-calibration-sweep));
+  }
+  &:is(.is-ready,.is-traveling) .quantum-start, .quantum-cooldown {
+    left: auto; right: 4%; width: 21%; height: 55%; padding: 0; justify-content: center;
+    color: #09132c; background: #64efff; border: none; border-radius: 0; box-shadow: none;
+    clip-path: polygon(13% 0,100% 0,87% 100%,0 100%); font-weight: 800; animation: none;
+  }
+  &.is-traveling .quantum-start { background: #ff537b; }
+  &.is-cooling .quantum-title .eyebrow { display: none; }
+  @media (max-height:620px), (max-width:620px), (orientation:landscape) and (max-width:910px) {
+    &:not(.is-off) {
+      .quantum-mode-toggle { justify-content: start; padding: 2px 3%; gap: 2%; }
+      .quantum-header { width: 25%; }
+      .quantum-route { width: 31%; }
+      .quantum-stat b { font-size: 11px; }
+      .mirai-track { left: 55%; width: 23%; }
+    }
+  }
+  &.is-cooling .quantum-cooldown { background: #27365c; color: #addfff; font-size: 12px; }
+  @media (prefers-reduced-motion:no-preference) {
+    &:not(.is-off,.is-cooling,.is-arrived) .mirai-lane { animation: mirai-lap 1.3s linear infinite; }
+    &.is-ready .mirai-lane { animation-duration: .7s; }
+    &.is-traveling .mirai-lane { animation-duration: .32s; stroke-width: 5; }
   }
 }

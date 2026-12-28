@@ -33,9 +33,9 @@ const themes = {
   mirai: {
     name: 'MIRAI', manufacturer: 'MIRAI',
     demoShip: '守护者 MX', demoClass: 'MRAI_Guardian_MX',
-    tape: { major: '#acefff', minor: '#6385bb', track: '#282d54', fill: '#58ceff', pointer: '#ff5475' },
+    tape: { speedScale: [0, 50, 100, 150, 200, 300, 400, 800, 1600], major: '#acefff', minor: '#6385bb', track: '#282d54', fill: '#58ceff', pointer: '#ff5475' },
     shield: [.27, .74, 1], shieldThickness: .68, shieldBrightness: 1.36,
-    shieldCaption: '#95dfff', shieldText: '#ecfaff', hullSegments: 12, reveal: miraiReveal,
+    projectionColor: 0xb3efff, shieldCaption: '#95dfff', shieldText: '#ecfaff', hullSegments: 12, reveal: miraiReveal,
   },
   misc: {
     name: 'MISC', manufacturer: 'MUSASHI INDUSTRIAL & STARFLIGHT CONCERN',
