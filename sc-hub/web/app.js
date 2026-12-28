@@ -1407,15 +1407,54 @@ function isQuantumReady() {
 }
 
 function renderQuantum() {
+  if (walkState.view !== 'ship') return;
+  const { quantumThermalPhase: thermalPhase, quantumThermalProgress: thermalProgress,
+    quantumCalibrationProgress: calibrationProgress } = dashboardState;
+  const visualPhase = isQuantumReady() ? 'ready' : thermalPhase;
+  // Only progress changes every frame. Do not rewrite button state or route labels with it.
+  renderChanged(renderQuantumState, visualPhase, dashboardState.quantumCooling,
+    dashboardState.quantumCalibrationActive, calibrationProgress >= 1,
+    !liveTelemetry || telemetrySourceCommandable());
+  const route = dashboardState.quantumRoute || QUANTUM_ROUTE;
+  renderChanged(renderQuantumRoute, route.destination, route.etaSeconds, route.distanceMeters,
+    dashboardState.quantumCooling, liveTelemetry, !liveTelemetry && thermalPhase === 'traveling' ? thermalProgress : 0);
+  setQuantumFlight(visualPhase, thermalProgress, calibrationProgress);
+  // Crusader draws both progress values directly on its canvas.
+  const theme = document.documentElement.dataset.theme;
+  if (theme === 'crusader') return;
+  const card = document.querySelector('#quantum-control');
+  // Keep inherited progress changes local to the SVG where possible.
+  const drive = theme === 'misc' || theme === 'argo' ? card.querySelector('.' + theme + '-drive') : card;
+  if (drive === card && theme !== 'mirai' && theme !== 'anvil') {
+    card.querySelector('.drive-frame rect').style.strokeDashoffset = String(100 * (1 - calibrationProgress));
+  }
+  let fill = 0;
+  if (thermalPhase === 'spooling') fill = thermalProgress * 100;
+  if (thermalPhase === 'spooled') fill = 100;
+  drive.style.setProperty('--quantum-fill', `${fill}%`);
+  drive.style.setProperty(
+    '--quantum-calibration-sweep',
+    `${calibrationProgress * 100}%`,
+  );
+}
+
+function renderQuantumRoute() {
+  const route = dashboardState.quantumRoute || QUANTUM_ROUTE;
+  const progress = dashboardState.quantumThermalPhase === 'traveling' ? 1 - dashboardState.quantumThermalProgress : 1;
+  const eta = liveTelemetry ? route.etaSeconds : QUANTUM_ROUTE.etaSeconds * progress;
+  const distance = liveTelemetry ? route.distanceMeters : QUANTUM_ROUTE.distanceMeters * progress;
+  setInstrumentText('#quantum-destination', route.destination);
+  setInstrumentText('#quantum-eta', dashboardState.quantumCooling || eta == null ? '—' : formatQuantumEta(eta));
+  setInstrumentText('#quantum-distance', dashboardState.quantumCooling || distance == null ? '—' : formatQuantumDistance(distance));
+}
+
+function renderQuantumState() {
   const card = document.querySelector('#quantum-control');
   const modeToggle = document.querySelector('#quantum-mode-toggle');
   const startButton = document.querySelector('#quantum-start');
   const thermalPhase = dashboardState.quantumThermalPhase;
-  const thermalProgress = dashboardState.quantumThermalProgress;
-  const calibrationProgress = dashboardState.quantumCalibrationProgress;
   const calibrating = dashboardState.quantumCalibrationActive;
-  const calibrationComplete =
-    calibrationProgress >= 1 && thermalPhase !== 'off';
+  const calibrationComplete = dashboardState.quantumCalibrationProgress >= 1 && thermalPhase !== 'off';
   const ready = isQuantumReady();
   const visualPhase = ready ? 'ready' : thermalPhase;
 
@@ -1425,8 +1464,6 @@ function renderQuantum() {
   });
   card.classList.toggle('is-calibrating', calibrating);
   card.classList.toggle('is-calibrated', calibrationComplete);
-  const frame = card.querySelector('.drive-frame rect');
-  frame.style.strokeDashoffset = String(100 * (1 - calibrationProgress));
   const phase = { spooling: '预热', spooled: '预热完成', arrived: '跃迁结束', ready: '就绪', traveling: '跃迁中' };
   const calibration = calibrationComplete ? '校准完成' : calibrating ? '校准中' : '等待校准';
   const label = card.querySelector('.quantum-title .eyebrow');
@@ -1435,39 +1472,11 @@ function renderQuantum() {
     : phase[visualPhase] || '量子模式';
   if (label.textContent !== status) label.textContent = status;
   card.dataset.phase = visualPhase;
-  setQuantumFlight(visualPhase === 'traveling');
   card.dataset.calibration = calibrating
     ? 'calibrating'
     : calibrationComplete
       ? 'calibrated'
       : 'idle';
-
-  let fill = 0;
-  if (thermalPhase === 'spooling') fill = thermalProgress * 100;
-  if (thermalPhase === 'spooled') fill = 100;
-  card.style.setProperty('--quantum-fill', `${fill}%`);
-  card.style.setProperty(
-    '--quantum-calibration-sweep',
-    `${calibrationProgress * 100}%`,
-  );
-  let travelProgress = 1;
-  if (thermalPhase === 'traveling') travelProgress = 1 - thermalProgress;
-  const route = dashboardState.quantumRoute || QUANTUM_ROUTE;
-  document.querySelector('#quantum-destination').textContent = route.destination;
-  if (dashboardState.quantumCooling) {
-    document.querySelector('#quantum-eta').textContent = '—';
-    document.querySelector('#quantum-distance').textContent = '—';
-  } else if (liveTelemetry) {
-    document.querySelector('#quantum-eta').textContent =
-      route.etaSeconds == null ? '—' : formatQuantumEta(route.etaSeconds);
-    document.querySelector('#quantum-distance').textContent =
-      route.distanceMeters == null ? '—' : formatQuantumDistance(route.distanceMeters);
-  } else {
-    document.querySelector('#quantum-eta').textContent =
-      formatQuantumEta(QUANTUM_ROUTE.etaSeconds * travelProgress);
-    document.querySelector('#quantum-distance').textContent =
-      formatQuantumDistance(QUANTUM_ROUTE.distanceMeters * travelProgress);
-  }
 
   const commandAvailable = !liveTelemetry || telemetrySourceCommandable();
   modeToggle.disabled = !commandAvailable;
@@ -1807,6 +1816,32 @@ function setInstrumentText(selector, value) {
   if (element.textContent !== text) element.textContent = text;
 }
 
+// A theme can hide individual tapes at compact sizes. Observe layout changes
+// instead of forcing a layout read on every telemetry packet.
+const visibleTapes = new Set();
+const tapeReadings = new WeakMap();
+const tapeObserver = new ResizeObserver(entries => {
+  let revealed = false;
+  for (const { target, contentRect } of entries) {
+    if (!contentRect.width || !contentRect.height) {
+      visibleTapes.delete(target);
+    } else if (!visibleTapes.has(target)) {
+      visibleTapes.add(target);
+      revealed = true;
+    }
+  }
+  if (revealed) renderFlight();
+});
+document.querySelectorAll('.flight-tape').forEach(tape => tapeObserver.observe(tape));
+
+function needsTapeDraw(tape, value, palette) {
+  if (!visibleTapes.has(tape)) return false;
+  const previous = tapeReadings.get(tape);
+  if (previous && previous.palette === palette && Object.is(previous.value, value)) return false;
+  tapeReadings.set(tape, { palette, value });
+  return true;
+}
+
 // Each tape spans four major intervals. Keep the exact reading above it.
 // The two tapes face inwards, with the live readout covering the centre tick.
 function drawVerticalTape(tape, value, interval, palette, left) {
@@ -1816,7 +1851,7 @@ function drawVerticalTape(tape, value, interval, palette, left) {
   if (!Number.isFinite(value)) return;
   const step = interval / 5;
   const centre = value / step;
-  ctx.font = '24px monospace';
+  if (ctx.font !== '24px monospace') ctx.font = '24px monospace';
   ctx.textAlign = left ? 'right' : 'left';
   ctx.textBaseline = 'middle';
   for (let i = Math.ceil(centre - 12); i <= centre + 12; i++) {
@@ -1834,6 +1869,7 @@ function drawVerticalTape(tape, value, interval, palette, left) {
 
 function drawFlightTape(id, value, interval, palette, compass = false) {
   const tape = document.getElementById(id).closest('.flight-metric').querySelector('.flight-tape');
+  if (!needsTapeDraw(tape, value, palette)) return;
   const vertical = palette.vertical && !compass;
   // Restore the shared canvas when switching back to horizontal instruments.
   const targetWidth = vertical ? 144 : 400;
@@ -1849,7 +1885,8 @@ function drawFlightTape(id, value, interval, palette, compass = false) {
   const step = interval / 5;
   const centre = value / step;
   const cardinal = ['N', 'E', 'S', 'W'];
-  ctx.font = `${palette.fontSize ?? 23}px monospace`;
+  const font = `${palette.fontSize ?? 23}px monospace`;
+  if (ctx.font !== font) ctx.font = font;
   ctx.textAlign = 'center';
   for (let i = Math.ceil(centre - 10); i <= centre + 10; i++) {
     if (id === 'speed' && i < 0) continue;
@@ -1869,6 +1906,7 @@ function drawFlightTape(id, value, interval, palette, compass = false) {
 // A fixed zero mark shows the direction of climb and acceleration.
 function drawBipolarGauge(id, value, range, palette) {
   const tape = document.getElementById(id).closest('.flight-metric').querySelector('.flight-tape');
+  if (!needsTapeDraw(tape, value, palette)) return;
   const ctx = tape.getContext('2d');
   const { width, height } = tape;
   ctx.clearRect(0, 0, width, height);
@@ -1883,7 +1921,8 @@ function drawBipolarGauge(id, value, range, palette) {
   ctx.fillStyle = palette.pointer;
   ctx.fillRect(centre - 2, 7, 4, 30);
   ctx.fillStyle = palette.major;
-  ctx.font = `${palette.fontSize ?? 22}px monospace`;
+  const font = `${palette.fontSize ?? 22}px monospace`;
+  if (ctx.font !== font) ctx.font = font;
   ctx.textAlign = 'center';
   ctx.fillText('−' + range, margin / 2, 30);
   ctx.fillText('+' + range, width - margin / 2, 30);
@@ -1915,12 +1954,6 @@ function renderArgoFlight(speed, climb, gLoad) {
   }
 
   const canvas = grid.querySelector('.flight-metric-speed .flight-tape');
-  if (canvas.width !== 400) {
-    canvas.width = 400;
-    canvas.height = 44;
-  }
-  const ctx = canvas.getContext('2d');
-  const { width, height } = canvas;
   const now = liveTelemetry ? finiteNumber(transportMeta.received_at_unix_ms) ?? performance.now() : performance.now();
   const source = liveTelemetry ? transportMeta.source : 'demo';
   const ship = dashboardState.telemetryVehicle?.class_name;
@@ -1930,10 +1963,20 @@ function renderArgoFlight(speed, climb, gLoad) {
       elapsed > 2500 || !Number.isFinite(speed)) samples.length = 0;
   argoHistory.source = source;
   argoHistory.ship = ship;
+  if (Number.isFinite(speed) && (!samples.length || elapsed >= 100)) {
+    samples.push({ time: now, speed });
+    while (samples[0].time < now - 12000) samples.shift();
+  }
+  // Keep scrolling between samples, but skip duplicate packets and repeated clears.
+  if (!needsTapeDraw(canvas, samples.length ? now : null, 'history')) return;
+  if (canvas.width !== 400) {
+    canvas.width = 400;
+    canvas.height = 44;
+  }
+  const ctx = canvas.getContext('2d');
+  const { width, height } = canvas;
   ctx.clearRect(0, 0, width, height);
-  if (!Number.isFinite(speed)) return;
-  if (!samples.length || elapsed >= 100) samples.push({ time: now, speed });
-  while (samples[0].time < now - 12000) samples.shift();
+  if (!samples.length) return;
 
   const values = samples.map(sample => sample.speed);
   const low = Math.min(...values);
@@ -1954,7 +1997,42 @@ function renderArgoFlight(speed, climb, gLoad) {
   ctx.fill();
 }
 
+// A rolling compass rose. Its curvature is fixed, independent of ship attitude.
+function drawCourseArc(heading) {
+  const tape = document.querySelector('#flight-heading').closest('.flight-metric').querySelector('canvas');
+  if (!needsTapeDraw(tape, heading, 'course')) return;
+  if (tape.width !== 800) {
+    tape.width = 800;
+    tape.height = 164;
+  }
+  const ctx = tape.getContext('2d');
+  ctx.clearRect(0, 0, 800, 164);
+  if (!Number.isFinite(heading)) return;
+  if (ctx.font !== '500 29px system-ui') ctx.font = '500 29px system-ui';
+  ctx.save();
+  ctx.translate(400, 1100);
+  ctx.strokeStyle = '#99deff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 1080, -2, -1.1);
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  for (let i = Math.ceil(heading / 5 - 9); i <= heading / 5 + 9; i++) {
+    ctx.save();
+    ctx.rotate((i * 5 - heading) * .009);
+    const bearing = (i * 5 % 360 + 360) % 360;
+    ctx.fillStyle = bearing % 90 ? '#bfdef7' : '#86e5ff';
+    ctx.fillRect(-1.5, -1074, 3, bearing % 15 ? 9 : 19);
+    if (!(bearing % 15)) ctx.fillText(['N','E','S','W'][bearing / 90] ?? bearing, 0, -1020);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 function renderFlight() {
+  if (walkState.view !== 'ship') return;
+  // Canvas text metrics can force a style flush. Draw before changing the readouts.
+  drawFlightInstruments(dashboardState.flight);
   const { speed, radarAltitude, verticalSpeed, gLoad, heading } = dashboardState.flight;
   const numberText = (value, digits, fallback = '—') =>
     Number.isFinite(value) ? value.toFixed(digits) : fallback;
@@ -1969,9 +2047,13 @@ function renderFlight() {
   setInstrumentText('#flight-heading', roundedHeading == null
       ? '—'
       : String(roundedHeading < 0 ? roundedHeading + 360 : roundedHeading).padStart(3, '0'));
-  const { tape: palette, speedHistory } = presentation.current();
+}
+
+function drawFlightInstruments({ speed, radarAltitude, verticalSpeed, gLoad, heading }) {
+  const { tape: palette, speedHistory, courseArc } = presentation.current();
   if (speedHistory) return renderArgoFlight(speed, verticalSpeed, gLoad);
   argoHistory.samples.length = 0;
+  if (courseArc) return drawCourseArc(heading);
   if (palette) {
     if (palette.speedScale) updateSpeedArc(speed, palette.speedScale);
     else drawFlightTape('speed', speed, 50, palette);
@@ -2187,13 +2269,19 @@ function renderWalkContract() {
   document.querySelector('#walk-contract-giver').textContent = contract.giver;
   document.querySelector('#walk-contract-objective').textContent = contract.objective;
   document.querySelector('#walk-contract-fraction').textContent = `${completed} / ${total}`;
+  body.style.setProperty('--completed', progress);
   document.querySelector('#walk-contract-progress-bar').style.width = `${progress * 100}%`;
-  document.querySelector('#walk-contract-remaining').textContent = formatContractCountdown(
-    contract.endsAtUnixMs
-      ? Math.max(0, (contract.endsAtUnixMs - telemetryNowMs()) / 1000)
-      : contract.remainingSeconds,
-  );
   status.textContent = finished ? '目标完成' : '进行中';
+  renderContractCountdown();
+}
+
+function renderContractCountdown() {
+  const contract = walkState.contract;
+  if (!walkState.contractTracked || !contract || walkState.view !== 'walk') return;
+  const remaining = contract.endsAtUnixMs
+    ? (contract.endsAtUnixMs - telemetryNowMs()) / 1000
+    : contract.remainingSeconds;
+  setInstrumentText('#walk-contract-remaining', formatContractCountdown(remaining));
 }
 
 function renderWalkLocation() {
@@ -2335,10 +2423,15 @@ function renderView() {
   renderTopbar();
   renderFooterState();
   if (liveTelemetry) updateFooterCaption();
-  if (view !== 'walk') closeWalkEmotePopover();
+  if (view !== 'walk') {
+    closeWalkEmotePopover();
+    renderFlight();
+    renderQuantum();
+  }
   if (view === 'walk') {
     resetShieldMotion();
     presentation.leave();
+    renderContractCountdown();
     scheduleWalkLocationFit();
   }
   if (previousView === 'walk' && view === 'ship' && (!liveTelemetry || shipIdentityKnown)) {
@@ -2390,17 +2483,13 @@ function toggleWalkEva() {
 }
 
 function tickWalkContract() {
-  if (liveTelemetry) {
-    if (walkState.view === 'walk' && walkState.contractTracked && !telemetryRuntime.replay?.active) {
-      scheduleTelemetryRender();
-    }
-    return;
+  if (!walkState.contractTracked || !walkState.contract) return;
+  // Replay time follows recorded packets, not the wall clock.
+  if (liveTelemetry && telemetryRuntime.replay?.active) return;
+  if (!liveTelemetry && walkState.contract.remainingSeconds > 0) {
+    walkState.contract.remainingSeconds -= 1;
   }
-  if (!walkState.contractTracked || !walkState.contract || walkState.contract.remainingSeconds <= 0) {
-    return;
-  }
-  walkState.contract.remainingSeconds -= 1;
-  renderWalkContract();
+  renderContractCountdown();
 }
 
 function setWalkEmoteStatus(message, tone = 'idle') {
@@ -3363,9 +3452,8 @@ function applyTelemetryState() {
     renderChanged(renderWalkEnvironment, walkState.environment, walkState.locomotion);
     renderChanged(renderWalkLocation, walkState.location, walkState.jurisdiction,
       walkState.armisticeZone, walkState.uecBalance);
-    const endsAt = walkState.contractTracked && walkState.contract?.endsAtUnixMs;
-    const remaining = endsAt ? Math.ceil((endsAt - telemetryNowMs()) / 1000) : null;
-    renderChanged(renderWalkContract, walkState.contractTracked, walkState.contract, remaining);
+    renderChanged(renderWalkContract, walkState.contractTracked, walkState.contract);
+    if (telemetryRuntime.replay?.active) renderContractCountdown();
     return;
   }
   const ship = dashboardState;
@@ -3614,6 +3702,7 @@ presentation.initialize({
     shieldSegments.forEach(segment => { segment.ratio = null; });
     renderHealth();
     renderFlight();
+    renderQuantum();
     renderTopbar();
   },
 });

@@ -1,4 +1,4 @@
-.crusader-mark, .crusader-starting .console { display: none; }
+.crusader-drive, .crusader-mark, .crusader-starting .console { display: none; }
 .crusader-boot {
   position: fixed; inset: 0; z-index: 10000; overflow: hidden; pointer-events: none;
   background: radial-gradient(ellipse at 50% 47%,#0d223b,#040c19 61%,#02050c);
@@ -72,58 +72,221 @@ html[data-theme="crusader"][data-view="ship"] {
   .shield-module {
     background: linear-gradient(transparent 49.8%,#81caff36 50%,transparent 50.2%),
       linear-gradient(#0b2345bf,#0a1b30e8 80%),url("../assets/crusader-sky.webp") center 75% / cover;
-    border-radius: 13px 0 0;
+    border-radius: 0;
   }
   .shield-stage {
     background: radial-gradient(ellipse,#06192dac,transparent 70%);
   }
   .shield-visual::before { background: none; }
   .shield-engraving > .crusader-wings { display: inline; color: #94d8ff9c; }
-  .flight-grid { gap: 0; background: #040e1c66; }
-  .flight-label, .fuel-strip b, .flight-mode b { color: var(--cyan); }
-  .flight-metric b { font-variant-numeric: tabular-nums; }
-  @media (min-width: 1000px) and (min-height: 700px) {
+  .ship-dashboard .status-panel {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    grid-template-rows: 18% minmax(0,1fr) 30%;
+    grid-template-areas: "flight flight" "shield shield" "power alarms";
+  }
+  .status-panel .flight-module {
+    border: 0; border-bottom: 1px solid var(--line);
+    background: radial-gradient(ellipse at 50% 115%,#31629177,transparent 62%),#091c30;
+  }
+  .flight-module { position: relative; }
+  .flight-module .module-head {
+    position: absolute; inset: 0 0 auto; z-index: 1; margin: 0;
+    justify-content: center; min-height: 0; height: 20%; pointer-events: none;
+    h2, small { display: none; }
+  }
+  .status-panel .flight-module .module-head { min-height: 0; }
+  .flight-module .flight-mode { margin: 0; }
+  .flight-module .flight-mode b { color: #aff0ff; font-size: 12px; }
+  .status-panel .flight-grid {
+    padding: 0 3%; gap: 0;
+    grid-template: "speed heading alt" 56% "load heading climb" 44% / 25% 50% 25%;
+  }
+  .flight-grid .flight-metric {
+    align-items: start; flex-direction: column; gap: 4px;
+    b { flex-direction: row; font-variant-numeric: tabular-nums; font-size: clamp(17px,2.5vh,32px); }
+    small, .flight-label { color: #a3c5df; }
+  }
+  .flight-grid .flight-metric-speed { grid-area: speed; }
+  .flight-metric:nth-child(2) { grid-area: alt; }
+  .flight-metric:nth-child(3) { grid-area: climb; }
+  .flight-metric:nth-child(4) { grid-area: load; }
+  .flight-grid .flight-metric:nth-child(2), .flight-grid .flight-metric:nth-child(3) { align-items: end; }
+  .flight-grid .flight-metric:nth-child(-n+2) b { font-size: clamp(22px,3.8vh,46px); color: #dbf6ff; }
+  .flight-grid .flight-metric:last-child {
+    grid-area: heading; align-items: center; padding-top: 1.9vh;
+    .flight-label { display: none; }
+    b { color: #8fe4ff; font-size: clamp(24px,3.7vh,48px); }
+    b small { align-self: start; }
     .flight-tape {
-      display: block; width: 100%; height: clamp(14px,2vh,24px);
-      mask-image: linear-gradient(90deg,transparent,black 9% 91%,transparent);
+      display: block; width: 100%; height: 43%; max-height: 6vw;
+      mask-image: linear-gradient(90deg,transparent,#000 18% 82%,transparent);
+    }
+    b::after {
+      content: ""; position: absolute; left: 50%; transform: translate(-50%,100%);
+      width: 12px; height: 8px; align-self: end; background: #ffcd91;
+      clip-path: polygon(0 0,100% 0,50% 100%);
     }
   }
-  .annunciator-grid .annunciator { overflow: hidden; border-radius: 6px; }
+
+  .fuel-strip b { color: var(--cyan); }
+  .annunciator-grid .annunciator { overflow: hidden; border-radius: 10px; }
   .annunciator-grid .annunciator::before { width: 36%; }
   .annunciator-grid .annunciator::after { inset: -15%; }
+  .annunciator-grid .annunciator.off { background: #081525; color: #93abc1; }
+  .control-grid { gap: clamp(6px,1.35vh,16px); }
   .control-grid :is(button.control-card,.control-card-main) {
     padding-inline: 3px; align-items: center;
   }
-  .control-grid .control-icon svg { width: clamp(23px,3.9vh,40px); height: auto; aspect-ratio: 1; }
-  .annunciator-grid .annunciator.off { background: #081525; color: #93abc1; }
-  .control-grid { gap: clamp(6px,1vh,12px); }
+  .control-grid .control-icon svg { width: clamp(22px,3.7vh,40px); height: auto; aspect-ratio: 1; }
   .power-primary .power-toggle, .control-grid .control-card {
-    background: linear-gradient(170deg,#223f5a,#11263e 58%,#0d2036);
-    color: var(--text); border: 1px solid #4c7191; border-radius: 11px;
-    box-shadow: inset 0 1px #b5dcff48,inset 0 -3px #071527,0 3px 4px #0006;
-    transition: transform .16s, filter .16s;
+    color: #e0efff; border: 1px solid #739cc269; border-radius: clamp(14px,3vh,38px);
+    background: linear-gradient(155deg,#29496999,#142e4b40 50%),#0c2039;
+    box-shadow: inset 0 1px #d5f2ff38,inset 0 -8px 22px #04152d55;
+    transition: transform .16s, box-shadow .28s, border-color .25s;
+    -webkit-tap-highlight-color: transparent;
   }
+  .power-primary .power-toggle { border-radius: 100px; padding: 0; }
+  .power-primary .power-toggle svg { height: clamp(18px,2.65vh,30px); }
   .power-primary .power-toggle::before, .control-grid .control-card::before { display: none; }
   .power-primary .power-toggle::after, .control-grid .control-card::after {
-    content: ""; position: absolute; inset: 3px 32% auto;
-    width: auto; height: 2px; background: #a7d6f4; border-radius: 2px;
-    box-shadow: 0 0 6px #55bfff9c; transform: none;
+    content: ""; position: absolute; inset: auto 30% 0; width: auto; height: 2px;
+    background: #b9edff; transform: scaleX(0); transition: transform .3s;
   }
   .power-primary .power-toggle.is-on, .control-grid .control-card.is-active {
-    color: var(--amber); border-color: #e5b461;
-    background: linear-gradient(170deg,#564334,#211f20);
-  }
-  .power-primary .power-toggle.is-on::after, .control-grid .control-card.is-active::after {
-    background: #ffe198; box-shadow: 0 0 9px #ffab25;
+    color: #edfcff; border-color: #80d6ff;
+    background: radial-gradient(ellipse at bottom,#2985bf88,transparent 80%),#11355a;
+    box-shadow: inset 0 1px #fff6,inset 0 -4px 20px #47bcff40;
+    text-shadow: 0 0 10px #6dd2ff99;
+    &::after { transform: scaleX(1); box-shadow: 0 -2px 12px #73dfff; }
   }
   .control-grid .control-icon, .power-primary .power-toggle svg { color: var(--cyan); }
-  .power-primary .power-toggle.is-on svg { color: var(--amber); }
-  .control-grid .control-card .control-accessory { color: #add8ff; border-color: #496986; }
-  .control-grid .control-accessory:is(.is-on,.is-locked) { color: var(--amber); background: #523c25; }
-  .control-grid .control-card:active, .power-primary .power-toggle:active {
-    transform: translateY(2px) scale(.975); filter: brightness(1.4); transition-duration: .05s;
+  .power-primary .power-toggle.is-on svg { color: #cbf7ff; filter: drop-shadow(0 0 4px #53dfff); }
+  .control-grid .control-card .control-accessory {
+    align-self: center; height: 70%; width: 31%; min-width: 44px; margin-right: 4%;
+    color: #b7dbff; background: #04193277; border: 1px solid #91cffb36; border-radius: 80px;
   }
-  .orbit-art, .quantum-control .quantum-label { color: var(--cyan); }
-  .orbit-art #limb stop { stop-color: #61afff; }
-  .status-footer { color: var(--muted); }
+  .control-grid .control-accessory:is(.is-on,.is-locked) { color: #ffda97; border-color: #ffc26a; background: #53351c99; }
+  .control-grid button:active, .power-primary .power-toggle:active {
+    transform: scale(.96); filter: brightness(1.45); transition-duration: .05s;
+  }
+  @media (max-height: 780px), (orientation: portrait) {
+    .flight-grid .flight-metric:nth-child(n+3):not(:last-child) { flex-direction: row; align-items: center; justify-content: start; }
+    .flight-grid .flight-metric:nth-child(3):not(:last-child) { justify-content: end; }
+    .flight-grid .flight-metric:nth-child(n+3):not(:last-child) b { font-size: 15px; }
+    .flight-grid .flight-metric:last-child {
+      padding-top: 1.4vh;
+      b { font-size: 26px; }
+      .flight-tape { width: min(100%,32vh); }
+    }
+    .power-primary { padding-block: 4px; gap: 4px; }
+    .power-secondary { padding-bottom: 4px; }
+  }
+  @media (max-width:620px), (max-height:620px), (orientation:landscape) and (max-width:910px) {
+    .ship-dashboard .status-panel {
+      grid-template-columns: 1fr;
+      grid-template-rows: 49px minmax(0,1fr) 50px 72px;
+      grid-template-areas: "flight" "shield" "power" "alarms";
+    }
+    .ship-dashboard .status-panel .flight-module { display: flex; }
+    .flight-module .module-head { display: none; }
+    .flight-grid .flight-metric:last-child { padding: 0; .flight-label { display: block; } }
+    .status-panel .flight-grid { grid-template: "speed alt climb load heading" 1fr / 21% 23% 22% 14% 20%; padding: 0 1%; }
+    .status-panel .flight-grid .flight-metric:nth-child(n) {
+      align-items: center; justify-content: center; flex-direction: column; gap: 3px;
+      b { font-size: 14px; gap: 1px; }
+      small { font-size: 9px; }
+      .flight-label { font-size: 10px; }
+      .flight-tape, b::after { display: none; }
+    }
+    .control-grid .control-card .control-accessory { height: 90%; margin-right: 2%; }
+    @media (orientation:landscape) {
+      .ship-dashboard .status-panel { grid-template-rows: 40px minmax(0,1fr) 46px 42px; }
+    }
+  }
+}
+
+html[data-theme="crusader"][data-view="ship"] .controls-content #quantum-control {
+  --drive-width: 57%;
+  background: radial-gradient(ellipse at 85% 88%,#73506252,transparent 54%),linear-gradient(120deg,#143250,#071426);
+  border-radius: clamp(14px,3vh,38px);
+  &::before, &::after, .orbit-art, .quantum-icon, .quantum-ready-glow,
+  .drive-frame, .quantum-flight, .quantum-heat, .quantum-cooldown::before { display: none; }
+  .crusader-drive {
+    display: block; position: absolute; right: 0; top: 0; width: var(--drive-width); height: 100%;
+    pointer-events: none;
+  }
+  &.is-off .crusader-drive { width: 67%; }
+  &:is(.is-ready,.is-traveling,.is-cooling) .crusader-drive { height: calc(100% - 22px); }
+  &.is-cooling .crusader-drive { opacity: .35; }
+  .quantum-mode-toggle { align-items: start; flex-direction: column; justify-content: center; padding: 0 3%; gap: 5px; }
+  .quantum-header, .quantum-route { width: 41%; max-width: none; }
+  .quantum-route { flex-direction: column; align-items: start; gap: 3px; }
+  .quantum-stat { width: 100%; justify-content: space-between; white-space: nowrap; }
+  .quantum-stat b, .quantum-title .eyebrow { color: #9bdeff; }
+  &:is(.is-ready,.is-traveling) .quantum-start, &.is-cooling .quantum-cooldown {
+    inset: 0 0 0 auto; transform: none; width: var(--drive-width); height: 100%;
+    align-items: end; justify-content: center; padding: 0 0 7px;
+    background: none; box-shadow: none; border: none; color: #adeaff;
+    animation: none; transition: none; -webkit-tap-highlight-color: transparent;
+  }
+  .quantum-start span::before { content: "点击"; }
+  &.is-traveling .quantum-start { color: #ffd4b4; }
+  &:has(.quantum-start:enabled:active) .crusader-drive { filter: brightness(1.5); }
+  &.is-cooling .quantum-title .eyebrow { display: none; }
+  @media (max-height:620px), (max-width:620px), (orientation:landscape) and (max-width:910px) {
+    &:not(.is-off) {
+      --drive-width: 40%;
+      .quantum-mode-toggle { flex-direction: row; align-items: center; justify-content: start; gap: 2%; }
+      .quantum-header { width: 25%; }
+      .quantum-route { width: 31%; }
+      .quantum-stat b { font-size: 11px; }
+      .quantum-start, .quantum-cooldown { font-size: 11px; padding-bottom: 4px; }
+      &:is(.is-ready,.is-traveling,.is-cooling) .crusader-drive { height: calc(96% - 18px); }
+    }
+  }
+}
+
+html[data-theme="crusader"][data-view="walk"] {
+  --walk-mark: url('../assets/crusader.svg');
+  --walk-radius: clamp(16px,2vw,32px);
+  .brand::before { filter: contrast(.55) brightness(1.8); width: 36px; }
+  body { background: linear-gradient(155deg,#132f50,#061323 72%); }
+  .walk-dashboard .walk-card {
+    background: linear-gradient(140deg,#193550,#0b1b30 76%);
+    box-shadow: inset 0 1px #c1e6ff30;
+  }
+  .walk-dashboard .contract-card {
+    background: linear-gradient(180deg,#071a2dce,#0b2543da 45%,#122338a8 76%,#0a1b30),
+      url('../assets/crusader-sky.webp') center / cover;
+  }
+  .walk-card .module-head { border: none; margin-inline: 4%; }
+  .walk-card .module-head h2 { color: #b6e6ff; letter-spacing: .12em; }
+  #walk-contract-status { border-radius: 2em; color: #abedff; background: #60cdff1a; }
+  .contract-body {
+    grid-template-rows: auto minmax(0,1fr) clamp(48px,12vh,136px) auto;
+    grid-template-areas: "title title" "objective objective" "route route" "progress time";
+  }
+  .contract-objective-block { background: none; box-shadow: none; border: 0; padding: 0; }
+  .contract-kicker { color: #9de4ff; letter-spacing: .2em; }
+  .contract-objective { font-weight: 450; }
+  .crusader-route { display: block; grid-area: route; width: 100%; height: 100%; }
+  .route-complete { stroke-dashoffset: calc(1 - var(--completed,0)); }
+  .route-position { stroke-dashoffset: calc(-.999 * var(--completed,0)); }
+  .contract-progress-track { display: none; }
+  .contract-progress-head { flex-direction: column; gap: 7px; }
+  .contract-progress-head b, .contract-time-block b { font: 450 clamp(26px,3vw,46px)/1 var(--num); color: #ebf7ff; }
+  .contract-time-block b { color: #ffd4b2; }
+  .vital-ring-dial { padding-left: 10px; }
+  .vital-ring-dial::before {
+    inset: 14% auto 14% 7%; width: 5px; border-radius: 6px;
+    background: linear-gradient(to top,var(--ring-color) var(--value),#314866 var(--value));
+  }
+  .emote-button {
+    border-radius: 100px; border-color: #8bc1e950;
+    background: linear-gradient(155deg,#29507988,#11305233);
+    box-shadow: inset 0 1px #d2ebff30;
+  }
+  .emote-more-button .emote-name { color: var(--cyan); }
+  .emote-popover { background: #0c2139; border-radius: 22px; }
+  @media (max-width:910px) { .contract-body { grid-template-rows: auto minmax(0,1fr) 56px auto; } }
 }

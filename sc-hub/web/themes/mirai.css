@@ -349,3 +349,65 @@ html[data-theme="mirai"][data-view="ship"] #quantum-control {
     &.is-traveling .mirai-lane { animation-duration: .32s; stroke-width: 5; }
   }
 }
+
+html[data-theme="mirai"][data-view="walk"] {
+  --walk-mark: url('../assets/mirai.svg');
+  --walk-radius: 14px;
+  body { background: radial-gradient(ellipse at 25% 30%,#1a2050,#060817 70%); }
+  .walk-dashboard .walk-card { background: linear-gradient(120deg,#101836,#0b0e20); }
+  .walk-card .module-head h2 {
+    font-style: italic; letter-spacing: .08em;
+    &::before {
+      content: ""; display: inline-block; position: static; flex: none; width: 18px; height: 11px; margin-right: 8px; transform: skew(-24deg);
+      background: linear-gradient(90deg,#ef426f 25%,transparent 25% 38%,#a9efff 38% 63%,transparent 63% 76%,#74caff 76%);
+    }
+  }
+  .walk-dashboard .contract-card {
+    background: radial-gradient(ellipse at 100% 22%,#51224588,transparent 48%),
+      linear-gradient(135deg,#192858,#0d122f 60%,#161533);
+  }
+  .contract-body {
+    grid-template: "title time" auto "objective objective" minmax(0,1fr) "progress progress" auto / minmax(0,1fr) auto;
+  }
+  .contract-title-block { border: none; padding: 0; align-self: center; }
+  .contract-time-block { align-self: center; }
+  .contract-time-block b {
+    color: #ff7290; font: italic 700 clamp(32px,4.7vw,74px)/1 var(--num); letter-spacing: -.04em;
+  }
+  .contract-objective-block {
+    border: 0; padding-inline: 4%; border-radius: 0; box-shadow: none;
+    background: linear-gradient(110deg,#78dfff25,transparent 52%),
+      repeating-linear-gradient(110deg,transparent 0 11px,#68c5ff0b 11px 13px);
+    border-left: 3px solid var(--cyan);
+  }
+  .contract-kicker { color: var(--cyan); font-style: italic; }
+  .contract-objective { font-style: italic; font-size: clamp(21px,2.15vw,34px); }
+  .contract-progress-head b { font: italic 650 25px var(--num); }
+  .contract-progress-track {
+    height: clamp(14px,2.4vh,32px); margin-inline: 5px; border-radius: 0;
+    transform: skewX(-21deg); background: #2c3456;
+    mask: repeating-linear-gradient(90deg,#000 0 calc(4% - 3px),transparent 0 4%);
+    i { background: linear-gradient(90deg,#419afa,#75ecff 75%,#fff); }
+  }
+  .vital-ring-dial {
+    width: 93%; padding-bottom: 7px; gap: 3px;
+    &::before {
+      inset: auto 10% 5%; height: 5px; transform: skewX(-22deg);
+      background: linear-gradient(90deg,var(--ring-color) var(--value),#2c3555 var(--value));
+    }
+  }
+  .vital-ring-reading strong { font-style: italic; font-weight: 700; }
+  .emote-featured { gap: 5px; }
+  .emote-button {
+    background: linear-gradient(150deg,#263966,#131c3c);
+    border-radius: 0; clip-path: polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%);
+    .emote-name { font-style: italic; color: #eff6ff; }
+    &:is(.is-sent,:active) { background: #244882; }
+  }
+  .emote-more-button { background: linear-gradient(150deg,#74324d,#391e40); }
+  .wallet-value strong { font-style: italic; }
+  @media (max-width:620px) {
+    .contract-time-block b { font-size: 26px; }
+    .contract-title { font-size: 18px; }
+  }
+}

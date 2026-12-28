@@ -26,8 +26,8 @@ const themes = {
   crusader: {
     name: 'Crusader', manufacturer: 'CRUSADER INDUSTRIES',
     demoShip: '无畏 Intrepid', demoClass: 'CRUS_Intrepid',
-    tape: { major: '#d7ecff', minor: '#6789ac', track: '#1c3550', fill: '#62baff', pointer: '#ffcd65' },
-    shield: [.23, .67, 1], shieldThickness: .76, shieldBrightness: 1.32,
+    courseArc: true,
+    shield: [.23, .67, 1], shieldThickness: .49, shieldBrightness: 1.5,
     shieldCaption: '#94d4ff', shieldText: '#f2f8ff', hullSegments: 16, reveal: crusaderReveal,
   },
   mirai: {
