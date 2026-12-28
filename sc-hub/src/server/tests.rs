@@ -347,6 +347,8 @@ async fn control_and_display_surfaces_expose_separate_routes() {
         "/assets/origin-reveal-logo.webp",
         "/assets/ships/201.webp",
         "/assets/ships/315.webp",
+        "/assets/ships/331.webp",
+        "/assets/ships/10005.webp",
         "/ship-model.js",
         "/ship-projection.js",
         "/assets/ships/catalog.js",
