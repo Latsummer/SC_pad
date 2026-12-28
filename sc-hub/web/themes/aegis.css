@@ -361,21 +361,43 @@ html[data-theme="aegis"][data-view="ship"] #quantum-control {
     stroke-dashoffset: calc((100% - var(--quantum-fill,0%)) * 1.411);
   }
   .aegis-locks use { transform: translateY(calc((var(--quantum-calibration-sweep,0%) - 100%) * .1)); }
-  .aegis-transit, &.is-traveling .aegis-sight { display: none; }
-  &.is-ready .aegis-heat { stroke: var(--green); }
-  &:is(.is-ready,.is-traveling) .aegis-vector { fill: currentColor; }
-  &.is-traveling .aegis-transit { display: inline; }
+  .aegis-vector { fill: currentColor; fill-opacity: 0; }
+  .aegis-transit { opacity: 0; }
   .aegis-transit path { opacity: .45; }
+  &:is(.is-ready,.is-traveling) {
+    .aegis-heat { stroke: var(--green); }
+    .aegis-vector { fill-opacity: 1; }
+    .aegis-locks use { transform: translateY(0); }
+  }
+  &.is-traveling {
+    .aegis-sight { opacity: 0; }
+    .aegis-transit { opacity: 1; }
+  }
   @media (prefers-reduced-motion:no-preference) {
-    &.is-calibrating .aegis-locks { animation: aegis-track 4s linear infinite; }
-    .aegis-transit path { animation: aegis-stream .32s linear infinite; }
-    .aegis-transit use { animation: aegis-pass 1.6s linear infinite; }
-    .aegis-transit use:nth-of-type(2) { animation-delay: -.4s; }
-    .aegis-transit use:nth-of-type(3) { animation-delay: -.8s; }
-    .aegis-transit use:nth-of-type(4) { animation-delay: -1.2s; }
+    .aegis-drive { transition: height .44s ease, opacity .3s ease; }
+    .aegis-locks { transform: rotate(var(--lock-angle,0deg)); transition: transform .16s linear; }
+    .aegis-locks use { transition: transform .16s linear; }
+    .aegis-heat { transition: stroke .42s ease, stroke-dashoffset .12s linear; }
+    .aegis-vector { transition: fill-opacity .36s ease, transform .4s ease; }
+    .aegis-sight { transition: opacity .32s ease, transform .48s ease; }
+    .aegis-transit { transition: opacity .28s ease; }
+    &.is-ready .start-label { animation: aegis-prompt .32s ease .12s backwards; }
+    &.is-traveling {
+      .aegis-sight {
+        transform: scale(2.35);
+        transition: transform .64s cubic-bezier(.42,0,.7,.5), opacity .42s ease-in .16s;
+      }
+      .aegis-vector { transform: scale(.82); }
+      .aegis-transit { transition: opacity .46s ease-in .1s; }
+      .aegis-transit path { animation: aegis-stream .32s linear infinite; }
+      .aegis-transit use { animation: aegis-pass 1.6s linear infinite; }
+      .aegis-transit use:nth-of-type(2) { animation-delay: -.4s; }
+      .aegis-transit use:nth-of-type(3) { animation-delay: -.8s; }
+      .aegis-transit use:nth-of-type(4) { animation-delay: -1.2s; }
+    }
   }
 }
-@keyframes aegis-track { to { transform: rotate(120deg); } }
+@keyframes aegis-prompt { from { opacity: 0; transform: translateY(4px); } }
 @keyframes aegis-stream { to { stroke-dashoffset: -32; } }
 @keyframes aegis-pass {
   0% { transform: scale(.18); opacity: 0; }

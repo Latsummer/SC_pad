@@ -1431,6 +1431,12 @@ function renderQuantum() {
   let fill = 0;
   if (thermalPhase === 'spooling') fill = thermalProgress * 100;
   if (thermalPhase === 'spooled') fill = 100;
+  if (theme === 'aegis') {
+    // Keep the locked reticle intact while it opens into the first transit gate.
+    const remaining = thermalPhase === 'traveling' ? 0 : 1 - calibrationProgress;
+    drive.style.setProperty('--lock-angle', (-120 * remaining * remaining) + 'deg');
+    if (thermalPhase === 'traveling') fill = 100;
+  }
   drive.style.setProperty('--quantum-fill', `${fill}%`);
   drive.style.setProperty(
     '--quantum-calibration-sweep',
