@@ -1,6 +1,6 @@
-use super::Action;
+use super::{Action, Shutdown};
 use eframe::egui;
-use std::sync::mpsc;
+use std::sync::{mpsc, Weak};
 use tray_icon::{
     menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem},
     Icon, TrayIcon, TrayIconBuilder, TrayIconEvent,
@@ -22,6 +22,7 @@ pub(super) fn create(
     version: &str,
     image: &egui::IconData,
     creation: &eframe::CreationContext<'_>,
+    shutdown: Weak<Shutdown>,
 ) -> Result<Tray, Box<dyn std::error::Error>> {
     let labels = if cjk {
         ["显示主窗口", "打开控制面板", "检查更新", "退出程序"]
@@ -51,32 +52,23 @@ pub(super) fn create(
         .with_menu(Box::new(menu))
         .build()?;
     let (send, actions) = mpsc::channel();
-    let ctx = creation.egui_ctx.clone();
-    #[cfg(windows)]
-    let window = windows_window(creation);
-    let dispatch = move |action| {
+    let dispatch = TrayDispatch {
+        send,
+        ctx: creation.egui_ctx.clone(),
+        shutdown,
         #[cfg(windows)]
-        let restore = matches!(action, Action::Show | Action::Update);
-        if send.send(action).is_ok() {
-            #[cfg(windows)]
-            if let Some(window) = window.filter(|_| restore) {
-                // A hidden window may not render a frame to process egui's
-                // visibility command. Restore it from the tray callback.
-                restore_windows_window(window);
-            }
-            ctx.request_repaint();
-        }
+        window: windows_window(creation),
     };
     let menu_dispatch = dispatch.clone();
     MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
         if let Some(action) = menu_action(&event.id.0) {
-            menu_dispatch(action);
+            menu_dispatch.handle(action);
         }
     }));
     let icon_id = icon.id().clone();
     TrayIconEvent::set_event_handler(Some(move |event: TrayIconEvent| {
         if event.id() == &icon_id && shows_window(&event) {
-            dispatch(Action::Show);
+            dispatch.handle(Action::Show);
         }
     }));
     Ok(Tray {
@@ -85,10 +77,74 @@ pub(super) fn create(
     })
 }
 
+#[derive(Clone)]
+struct TrayDispatch {
+    send: mpsc::Sender<Action>,
+    ctx: egui::Context,
+    shutdown: Weak<Shutdown>,
+    #[cfg(windows)]
+    window: Option<isize>,
+}
+
+impl TrayDispatch {
+    fn handle(&self, action: Action) {
+        let Some(shutdown) = self.shutdown.upgrade() else {
+            return;
+        };
+        if shutdown.requested() {
+            return;
+        }
+        // A hidden window may not render a frame to drain the action queue.
+        // Signal shutdown immediately, before posting the native close event.
+        if matches!(action, Action::Quit) {
+            shutdown.request();
+            #[cfg(windows)]
+            if let Some(window) = self.window {
+                close_windows_window(window);
+            }
+        } else {
+            #[cfg(windows)]
+            let restore = matches!(action, Action::Show | Action::Update);
+            if self.send.send(action).is_err() {
+                return;
+            }
+            #[cfg(windows)]
+            if let Some(window) = self.window.filter(|_| restore) {
+                restore_windows_window(window);
+            }
+        }
+        self.ctx.request_repaint();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use tray_icon::{MouseButton, MouseButtonState};
+
+    #[test]
+    fn quit_stops_the_service_without_a_window_frame() {
+        let (stop, mut stopped) = tokio::sync::oneshot::channel();
+        let shutdown = std::sync::Arc::new(Shutdown::new(stop));
+        let (send, actions) = mpsc::channel();
+        let dispatch = TrayDispatch {
+            send,
+            ctx: egui::Context::default(),
+            shutdown: std::sync::Arc::downgrade(&shutdown),
+            #[cfg(windows)]
+            window: None,
+        };
+        dispatch.handle(menu_action("show").unwrap());
+        assert!(matches!(actions.try_recv(), Ok(Action::Show)));
+        assert!(!shutdown.requested());
+
+        dispatch.handle(menu_action("quit").unwrap());
+        assert_eq!(stopped.try_recv(), Ok(()));
+        assert!(shutdown.requested());
+        dispatch.handle(Action::Quit);
+        dispatch.handle(Action::Show);
+        assert!(matches!(actions.try_recv(), Err(mpsc::TryRecvError::Empty)));
+    }
 
     #[test]
     fn windows_left_release_shows_the_window_without_a_double_click() {
@@ -146,6 +202,16 @@ fn windows_window(creation: &eframe::CreationContext<'_>) -> Option<isize> {
     match creation.window_handle().ok()?.as_raw() {
         RawWindowHandle::Win32(handle) => Some(handle.hwnd.get()),
         _ => None,
+    }
+}
+
+#[cfg(windows)]
+fn close_windows_window(window: isize) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
+    // Defer closing until the tray menu callback has returned. The main
+    // thread joins the service thread after eframe exits.
+    if unsafe { PostMessageW(window, WM_CLOSE, 0, 0) } == 0 {
+        eprintln!("发送窗口关闭消息失败：{}", std::io::Error::last_os_error());
     }
 }
 
