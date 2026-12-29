@@ -98,6 +98,7 @@ impl LauncherApp {
         error: Option<&str>,
     ) -> Option<Action> {
         let mut action = None;
+        let exiting = self.shutdown.requested();
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(BG))
             .show(ctx, |ui| {
@@ -120,7 +121,7 @@ impl LauncherApp {
                 );
                 label(93., 43., "SC Hub", 25., TEXT);
                 label(93., 70., &self.version, 14., SUB);
-                let (status, tone) = if self.exit_requested {
+                let (status, tone) = if exiting {
                     (self.t("正在退出", "Stopping"), SUB)
                 } else if error.is_some() {
                     (self.t("启动失败", "Failed"), Color::LIGHT_RED)
@@ -161,7 +162,7 @@ impl LauncherApp {
                     rect(26., 150., 172., 44.),
                     self.t("打开控制面板", "Open Control Panel"),
                     true,
-                    url.is_some() && error.is_none() && !self.exit_requested,
+                    url.is_some() && error.is_none() && !exiting,
                 ) {
                     action = Some(Action::Open);
                 }
@@ -175,7 +176,7 @@ impl LauncherApp {
                         self.t("检查更新", "Check Update")
                     },
                     false,
-                    !checking && !self.exit_requested,
+                    !checking && !exiting,
                 ) {
                     action = Some(Action::Update);
                 }
@@ -190,7 +191,7 @@ impl LauncherApp {
                     rect(346., 150., 108., 44.),
                     close_label,
                     false,
-                    !self.exit_requested,
+                    !exiting,
                 ) {
                     action = Some(if hide { Action::Close } else { Action::Quit });
                 }

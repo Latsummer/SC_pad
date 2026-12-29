@@ -51,6 +51,27 @@ impl ServiceState {
 const WIDTH: f32 = 480.;
 const HEIGHT: f32 = 262.;
 
+// The tray callback and the window share one stop signal. Taking the sender
+// also marks subsequent close events as a real exit, even during cleanup.
+struct Shutdown(Mutex<Option<oneshot::Sender<()>>>);
+
+impl Shutdown {
+    fn new(stop: oneshot::Sender<()>) -> Self {
+        Self(Mutex::new(Some(stop)))
+    }
+
+    fn request(&self) {
+        let stop = self.0.lock().unwrap().take();
+        if let Some(stop) = stop {
+            let _ = stop.send(());
+        }
+    }
+
+    fn requested(&self) -> bool {
+        self.0.lock().unwrap().is_none()
+    }
+}
+
 pub fn run(
     state: Arc<ServiceState>,
     stop: oneshot::Sender<()>,
@@ -84,20 +105,26 @@ pub fn run(
                 ),
                 egui::TextureOptions::LINEAR,
             );
+            let shutdown = Arc::new(Shutdown::new(stop));
             #[cfg(any(windows, target_os = "macos"))]
-            let tray = tray::create(localized, &version, &icon)
-                .map_err(|e| eprintln!("托盘启动失败，保留窗口退出入口：{e}"))
-                .ok();
+            let tray = tray::create(
+                localized,
+                &version,
+                &icon,
+                creation,
+                Arc::downgrade(&shutdown),
+            )
+            .map_err(|e| eprintln!("托盘启动失败，保留窗口退出入口：{e}"))
+            .ok();
             Ok(Box::new(LauncherApp {
                 state,
-                stop: Some(stop),
+                shutdown,
                 localized,
                 version,
                 logo,
                 instance,
                 #[cfg(any(windows, target_os = "macos"))]
                 tray,
-                exit_requested: false,
                 hidden: false,
                 check: UpdateState::Checking {
                     rx: update::start(ctx.clone()),
@@ -152,15 +179,14 @@ fn expand_updates(ctx: &egui::Context) {
 
 struct LauncherApp {
     state: Arc<ServiceState>,
-    stop: Option<oneshot::Sender<()>>,
+    shutdown: Arc<Shutdown>,
     localized: bool,
     version: String,
     logo: egui::TextureHandle,
     instance: Instance,
     #[cfg(any(windows, target_os = "macos"))]
-    tray: Option<tray_icon::TrayIcon>,
+    tray: Option<tray::Tray>,
     hidden: bool,
-    exit_requested: bool,
     check: UpdateState,
     next_wake: Instant,
 }
@@ -193,7 +219,7 @@ impl LauncherApp {
     }
 
     fn handle(&mut self, action: Action, ctx: &egui::Context, url: Option<&str>) {
-        if self.exit_requested {
+        if self.shutdown.requested() {
             return;
         }
         match action {
@@ -224,10 +250,7 @@ impl LauncherApp {
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(WIDTH, HEIGHT)));
             }
             Action::Quit => {
-                self.exit_requested = true;
-                if let Some(stop) = self.stop.take() {
-                    let _ = stop.send(());
-                }
+                self.shutdown.request();
                 ctx.request_repaint();
             }
         }
@@ -237,10 +260,11 @@ impl LauncherApp {
 impl eframe::App for LauncherApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let done = self.state.done.load(Ordering::Acquire);
+        let exiting = self.shutdown.requested();
         let url = self.state.control_url.lock().ok().and_then(|v| v.clone());
         let error = self.state.error.lock().ok().and_then(|v| v.clone());
         // Backend shutdown (including Ctrl+C) must never be intercepted as hide.
-        if done && (self.exit_requested || error.is_none()) {
+        if done && (exiting || error.is_none()) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return;
         }
@@ -252,7 +276,7 @@ impl eframe::App for LauncherApp {
         if done && self.hidden {
             self.show(ctx);
         }
-        if self.has_tray() && !done && ctx.input(|i| i.viewport().close_requested()) {
+        if self.has_tray() && !done && !exiting && ctx.input(|i| i.viewport().close_requested()) {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             // Keep the window in AppKit's window list so the Dock can restore it.
             #[cfg(target_os = "macos")]
@@ -268,7 +292,7 @@ impl eframe::App for LauncherApp {
             }
         }
         #[cfg(any(windows, target_os = "macos"))]
-        while let Some(action) = tray::next_action() {
+        while let Some(action) = self.tray.as_ref().and_then(tray::Tray::next_action) {
             self.handle(action, ctx, url.as_deref());
         }
         if let UpdateState::Checking { rx, manual } = &self.check {
@@ -288,19 +312,13 @@ impl eframe::App for LauncherApp {
                 self.handle(action, ctx, url.as_deref());
             }
         }
-        ctx.request_repaint_after(Duration::from_millis(if self.exit_requested {
-            60
-        } else {
-            250
-        }));
+        ctx.request_repaint_after(Duration::from_millis(if exiting { 60 } else { 250 }));
     }
 }
 
 impl Drop for LauncherApp {
     fn drop(&mut self) {
-        if let Some(stop) = self.stop.take() {
-            let _ = stop.send(());
-        }
+        self.shutdown.request();
     }
 }
 fn install_cjk_font(ctx: &egui::Context) -> bool {
