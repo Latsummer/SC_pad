@@ -59,5 +59,5 @@ export function createShipProjection(group, redraw) {
     if (projected) material.color.setHex(ratio < .3 ? 0xff5055 : ratio < .6 ? 0xffc34a : (theme.projectionColor ?? 0xffffff));
   }
 
-  return { select, update };
+  return { select, update, color: material.color };
 }

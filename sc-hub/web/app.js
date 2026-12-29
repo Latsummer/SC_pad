@@ -221,6 +221,7 @@ const SHIELD_MAX_PITCH = 0.36;
 const SHIELD_MAX_ROLL = 0.24;
 const SHIELD_MAX_TURN = Math.PI / 4;
 const SHIELD_FULL_TURN_RATE = 45; // degrees per second
+// Keep SDK face order: front, back, left, right.
 const SHIELD_SEGMENTS = [
   { key: 'front', angle: 90 },
   { key: 'back', angle: -90 },
@@ -1029,6 +1030,55 @@ function createShieldScene() {
   requestShieldRender();
 }
 
+const impactFlashes = new Map();
+const lastImpact = new Map();
+const shieldImpactColor = new THREE.Color(0xfff5db);
+const hullImpactColor = new THREE.Color(0xff3026);
+let previousImpactSample = null;
+
+function flashImpact(key) {
+  if (reduceMotion || !shieldRenderer) return;
+  const now = performance.now();
+  if (now - (lastImpact.get(key) ?? -Infinity) < 360) return;
+  lastImpact.set(key, now);
+  impactFlashes.set(key, now);
+  requestShieldRender();
+}
+
+// Tint only this draw. The health tween and theme can change the base colors
+// between frames, even while a hit is fading out.
+function drawImpactFrame(now) {
+  const originals = [];
+  const opacities = [];
+  function tint(color, target, strength) {
+    originals.push([color, color.clone()]);
+    color.lerp(target, strength);
+  }
+  for (const [key, start] of impactFlashes) {
+    const age = Math.max(0, now - start);
+    if (age >= 230) {
+      impactFlashes.delete(key);
+      continue;
+    }
+    const strength = Math.min(1, age / 32) * Math.pow(1 - Math.max(0, age - 55) / 175, 2);
+    if (key === 'hull') {
+      tint(shipProjection.color, hullImpactColor, strength);
+      tint(hullHealthLabel.value.material.color, hullImpactColor, strength);
+      tint(hullBarFill.material.color, hullImpactColor, strength);
+    } else {
+      const uniforms = shieldSegments.get(key).reflection.material.uniforms;
+      tint(uniforms.uTintColor.value, shieldImpactColor, strength);
+      opacities.push([uniforms.uTintOpacity, uniforms.uTintOpacity.value]);
+      uniforms.uTintOpacity.value += 3 * strength;
+      tint(shieldHealthLabels.get(key).value.material.color, hullImpactColor, strength);
+    }
+    requestShieldRender();
+  }
+  shieldRenderer.render(shieldScene, shieldCamera);
+  for (const [color, original] of originals) color.copy(original);
+  for (const [uniform, original] of opacities) uniform.value = original;
+}
+
 const shieldEngraving = document.querySelector('.shield-engraving');
 let lastMotionFrame = null;
 function renderShieldFrame(now) {
@@ -1056,7 +1106,8 @@ function renderShieldFrame(now) {
   hullHealthLabel.group.rotation.z = -rotation.z;
   lastMotionFrame = needsAnotherFrame ? now : null;
 
-  shieldRenderer.render(shieldScene, shieldCamera);
+  if (impactFlashes.size) drawImpactFrame(now);
+  else shieldRenderer.render(shieldScene, shieldCamera);
   // Drake fully clips the shield until 7.05s. Submit the initial draw while
   // the terminal is still covering it, rather than on the first visible frame.
   if (shieldWarmupPending && document.documentElement.dataset.theme === 'drake') {
@@ -1292,12 +1343,13 @@ const DEMO_LAMPS = {
 };
 const DAMAGED_LAMPS = {
   ...DEMO_LAMPS, wpn: 'MAJOR_FLASHING', shld: 'MAJOR_FLASHING',
-  prox: 'MAJOR_FLASHING', hit: 'MAJOR_FLASHING',
+  prox: 'MAJOR_FLASHING', hit: 'NOMINAL',
 };
 
 function annunciators() {
   if (liveTelemetry) return dashboardState.telemetryAnnunciators;
-  return dashboardState.damaged ? DAMAGED_LAMPS : DEMO_LAMPS;
+  if (!dashboardState.damaged) return DEMO_LAMPS;
+  return demoUnderFire ? { ...DAMAGED_LAMPS, hit: 'MAJOR_FLASHING' } : DAMAGED_LAMPS;
 }
 
 function renderAlerts() {
@@ -2782,7 +2834,15 @@ function renderDashboard() {
   updateTopMetrics();
 }
 
+let demoDamageTimer = null;
+let demoUnderFire = false;
+
 function resetDemo() {
+  demoUnderFire = false;
+  clearTimeout(demoDamageTimer);
+  demoDamageTimer = null;
+  impactFlashes.clear();
+  lastImpact.clear();
   resetShieldMotion();
   state.front = 1;
   state.right = 1;
@@ -2808,17 +2868,63 @@ function resetDemo() {
   renderDashboard();
 }
 
+// Approximate the 600i recording: sustained fire, then clusters of faster
+// impacts separated by short pauses. Keep the demo's original end levels.
 function simulateDamage() {
+  if (liveTelemetry || demoDamageTimer !== null) return;
+  if (dashboardState.damaged) {
+    for (const key of HEALTH_KEYS) state[key] = 1;
+    lastImpact.clear();
+    impactFlashes.clear();
+    render();
+  }
   resetShieldMotion();
-  state.front = 0.68;
-  state.right = 0.42;
-  state.hull = 0.8;
   dashboardState.damaged = true;
+  demoUnderFire = true;
   dashboardState.hydrogenFuel = 0.93;
   dashboardState.quantumFuel = 0.84;
   updateFlightDemo();
-  render();
   renderDashboard();
+
+  const hits = [];
+  function burst(key, start, intervals, target) {
+    let time = start;
+    intervals.forEach((delay, index) => {
+      time += delay;
+      const ratio = 1 - (1 - target) * (index + 1) / intervals.length;
+      hits.push({ time, key, ratio });
+    });
+  }
+  burst('front', 106, Array(32).fill(104), 0.68);
+  burst('right', 3800, [
+    0, 51, 51, 258, 52, 51, 52, 156, 51, 52, 52, 259, 52, 52, 104,
+    156, 52, 54, 54, 51, 209, 105, 51, 260, 52, 53, 54, 261, 582,
+  ], 0.42);
+  burst('hull', 7400, [0, 52, 52, 53, 212, 314], 0.8);
+
+  const start = performance.now();
+  let index = 0;
+  function advance() {
+    const elapsed = performance.now() - start;
+    const before = index;
+    while (index < hits.length && hits[index].time <= elapsed) {
+      const { key, ratio } = hits[index++];
+      state[key] = ratio;
+      flashImpact(key);
+    }
+    if (index !== before) render();
+    if (index < hits.length) {
+      demoDamageTimer = setTimeout(advance, hits[index].time - elapsed);
+    } else {
+      // The HIT annunciator outlasts the last drop by ~0.8 s in the 600i trace.
+      demoDamageTimer = setTimeout(() => {
+        demoUnderFire = false;
+        demoDamageTimer = null;
+        renderAlerts();
+      }, 780);
+    }
+  }
+  advance();
 }
 
 function initializeDashboard() {
@@ -3130,6 +3236,39 @@ function reconcileTelemetryTransition(key, finalValue, reached) {
   if (!dashboardState.controlPending.has(key)) return;
   const desired = dashboardState.controlPending.get(key);
   if (desired === finalValue) clearTelemetryPending(key);
+}
+
+// Compare raw samples, never interpolated values or the simulated NAV drain.
+function trackImpacts(vehicle, sourceChanged) {
+  const previous = previousImpactSample;
+  const ship = vehicle?.class_name || vehicle?.name;
+  if (!ship || walkState.view !== 'ship' || reduceMotion) {
+    previousImpactSample = null;
+    impactFlashes.clear();
+    lastImpact.clear();
+    return;
+  }
+  const time = finiteNumber(transportMeta.received_at_unix_ms) ?? performance.now();
+  const { health, shields, power } = vehicle;
+  const faces = shields?.faces ?? [];
+  const powered = power?.shield_generators && power?.shield_emitters &&
+    vehicle.master_mode?.mode !== 'NAVIGATION' && !dashboardState.quantumActive;
+  previousImpactSample = { ship, time, health, powered, faces: [...faces], level: shields?.level };
+  if (sourceChanged || previous?.ship !== ship || time < previous.time || time - previous.time > 1000) {
+    impactFlashes.clear();
+    lastImpact.clear();
+    return;
+  }
+  if (health != null && previous.health != null && health < previous.health) flashImpact('hull');
+  if (!powered || !previous.powered || !/^(MAJOR|MINOR)_/.test(vehicle.annunciators?.hit) ||
+      previous.faces.length !== faces.length) return;
+  if (faces.length === 4 || faces.length === 2) {
+    faces.forEach((ratio, index) => {
+      if (ratio < previous.faces[index]) flashImpact(SHIELD_SEGMENTS[index].key);
+    });
+  } else if (shields?.level != null && shields.level < previous.level) {
+    SHIELD_SEGMENTS.forEach(({ key }) => flashImpact(key));
+  }
 }
 
 function mapTelemetryVehicle(vehicle) {
@@ -3519,6 +3658,7 @@ function applyTelemetryState() {
     renderedValues.clear();
     renderView();
   }
+  trackImpacts(vehicle, sourceChanged);
   trackShieldMotion(vehicle);
   if (walkState.view === 'walk') {
     renderChanged(renderTopbar, walkState.playerName, walkState.locomotion);
@@ -3643,6 +3783,7 @@ function connectTelemetryEvents() {
       const payload = JSON.parse(event.data);
       const revision = Number(payload.revision || 0);
       resetShieldMotion();
+      previousImpactSample = null;
       // A reconnect may reach a restarted hub with a lower revision.
       transportRevision = revision;
       transportState = isObject(payload.state) ? payload.state : {};
