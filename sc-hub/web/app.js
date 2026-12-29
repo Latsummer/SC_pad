@@ -1426,11 +1426,11 @@ function renderQuantum() {
   const card = document.querySelector('#quantum-control');
   // Keep inherited progress changes local to the SVG where possible.
   if (theme === 'kruger') {
-    const wing = card.querySelector('.kruger-drive');
+    const dial = card.querySelector('.kruger-drive');
     const heat = thermalPhase === 'spooling' ? thermalProgress :
       ['spooled', 'traveling'].includes(thermalPhase) ? 1 : 0;
-    wing.style.setProperty('--k-gap', 1 - heat);
-    wing.style.setProperty('--k-lock', 1 + (1 - calibrationProgress) * 1.8);
+    dial.style.setProperty('--k-gap', 1 - heat);
+    dial.style.setProperty('--k-offset', (1 - calibrationProgress) * 54 + 'px');
     return;
   }
   if (theme === 'origin') {
