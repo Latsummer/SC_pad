@@ -71,7 +71,10 @@ def api(method, path, *, data=None, files=None, missing_ok=False):
     auth = {"access_token": os.environ["GITEE_TOKEN"]}
     query = method in ("GET", "DELETE")
     download = path.endswith("/download")
-    # urllib3 switches to the read timeout only after sending the request body.
+    # requests 的 timeout=(连接超时, 读取超时)。urllib3 发送请求体时仍沿用
+    # 第一个值，发完才切换到第二个值。慢速上传 ZIP 时，(10, 120) 可在
+    # 写入约 10 秒后报 ConnectionError -> ProtocolError -> TimeoutError。
+    # 因此上传要放宽第一个值，单独增加读取超时或重试次数无法解决写入超时。
     timeout = (120, 120) if files else (10, 120)
     started = time.monotonic()
     try:
