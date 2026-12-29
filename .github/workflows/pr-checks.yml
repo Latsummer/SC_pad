@@ -26,6 +26,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Test SC Hub release uploads on loopback
+        run: |
+          python3 -m pip install requests==2.32.5
+          python3 -m unittest discover -s sc-hub/scripts -p 'test_sync_gitee_release.py'
       - name: Check Python syntax
         env:
           PYTHONPYCACHEPREFIX: ${{ runner.temp }}/python-cache

@@ -67,21 +67,16 @@ def error_types(exc):
     return " -> ".join(names)
 
 
-def api(method, path, *, data=None, files=None, missing_ok=False):
+def api(method, path, *, data=None, missing_ok=False):
     auth = {"access_token": os.environ["GITEE_TOKEN"]}
     query = method in ("GET", "DELETE")
     download = path.endswith("/download")
-    # requests 的 timeout=(连接超时, 读取超时)。urllib3 发送请求体时仍沿用
-    # 第一个值，发完才切换到第二个值。慢速上传 ZIP 时，(10, 120) 可在
-    # 写入约 10 秒后报 ConnectionError -> ProtocolError -> TimeoutError。
-    # 因此上传要放宽第一个值，单独增加读取超时或重试次数无法解决写入超时。
-    timeout = (120, 120) if files else (10, 120)
     started = time.monotonic()
     try:
         response = requests.request(
             method, API + path, params=auth if query else None,
-            data=None if query else {**auth, **(data or {})}, files=files,
-            timeout=timeout, allow_redirects=download,
+            data=None if query else {**auth, **(data or {})},
+            timeout=(10, 120), allow_redirects=download,
         )
     except requests.RequestException as exc:
         # The URL in requests exceptions can contain the token.
@@ -91,11 +86,7 @@ def api(method, path, *, data=None, files=None, missing_ok=False):
         ) from None
     if missing_ok and response.status_code == 404:
         return None
-    if not 200 <= response.status_code < 300:
-        message = f"Gitee {method} {path} returned HTTP {response.status_code}."
-        if response.status_code in (408, 429) or 500 <= response.status_code < 600:
-            raise TransientError(message)
-        raise SystemExit(message)
+    check_status(method, path, response.status_code)
     if download:
         return response.content
     if method != "DELETE" and response.content:
@@ -103,6 +94,46 @@ def api(method, path, *, data=None, files=None, missing_ok=False):
             return response.json()
         except ValueError:
             raise TransientError(f"Gitee {method} {path} returned invalid JSON.") from None
+
+
+def check_status(method, path, status):
+    if 200 <= status < 300:
+        return
+    message = f"Gitee {method} {path} returned HTTP {status}."
+    if status in (408, 429) or 500 <= status < 600:
+        raise TransientError(message)
+    raise SystemExit(message)
+
+
+def post_zip(path, name, content):
+    # requests 写入 ZIP 时沿用连接超时，ConnectionError 无法显示已发送的字节数。
+    # curl 单独限制连接和总时长。重试交给 upload，确保每次重传前先核验远端。
+    with tempfile.TemporaryDirectory() as directory:
+        archive = Path(directory) / name
+        archive.write_bytes(content)
+        reply = Path(directory) / "response.json"
+        # Read the token as a form field from stdin. Never log the response or stderr.
+        result = subprocess.run([
+            "curl", "--disable", "--silent", "--connect-timeout", "15", "--max-time", "240",
+            "--form", "access_token=<-", "--form", f"file=@{archive};type=application/zip",
+            "--output", str(reply), "--write-out",
+            "%{http_code} %{size_upload} %{speed_upload} %{time_total}", API + path,
+        ], input=os.environ["GITEE_TOKEN"].encode(), capture_output=True,
+            env={k: v for k, v in os.environ.items() if k not in ("GITEE_TOKEN", "GH_TOKEN")})
+        metrics = result.stdout.split()
+        if len(metrics) != 4:
+            raise TransientError(f"curl exit={result.returncode}, no upload metrics.")
+        status, sent, speed, elapsed = (value.decode("ascii") for value in metrics)
+        print(f"Gitee ZIP: curl={result.returncode} HTTP={status} sent={sent} bytes "
+              f"speed={speed} B/s elapsed={elapsed}s", flush=True)
+        if status != "000":
+            check_status("POST", path, int(status))
+        if result.returncode or status == "000":
+            raise TransientError(f"curl upload failed (exit={result.returncode}).")
+        try:
+            return json.loads(reply.read_bytes())
+        except (OSError, ValueError):
+            raise TransientError("Gitee upload returned invalid JSON.") from None
 
 
 def mirror(release, archive, commit):
@@ -149,7 +180,7 @@ def upload(path, name, content):
             if delay and uploaded(path, name, content):
                 print("Verified ZIP on Gitee after interrupted upload.")
                 return
-            result = api("POST", path, files={"file": (name, content, "application/zip")})
+            result = post_zip(path, name, content)
             if not isinstance(result, dict) or "name" not in result or "size" not in result:
                 raise TransientError("Gitee upload returned no attachment metadata.")
             if result["name"] != name or result["size"] != len(content):
