@@ -10,6 +10,13 @@ export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc
 export WINDRES=x86_64-w64-mingw32-windres
 export CARGO_NET_GIT_FETCH_WITH_CLI=true
 rustc --version
+
+# The image mounts rustc's sysroot read-only. Keep host tools and build
+# scripts on that sysroot and override only the Windows target.
+sysroot=$(mktemp -d)
+trap 'rm -rf "$sysroot"' EXIT
+export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS="--sysroot=$sysroot"
+
 # Gitee Go's Ubuntu Rust image provides rustc/cargo without rustup.
 # Use only the matching target library, pinned by the official manifest:
 # https://static.rust-lang.org/dist/channel-rust-1.89.0.toml
@@ -31,10 +38,13 @@ install_std() {
         fi
     done
     echo "$sha  $file" | sha256sum -c -
-    tar -xzf "$file" -C "$(rustc --print sysroot)" --strip-components=2 \
+    tar -xzf "$file" -C "$sysroot" --strip-components=2 \
         "$package/rust-std-$target/lib/rustlib/$target"
 }
 install_std
+# Check the compiler/stdlib pair without requiring a linker.
+echo 'pub fn check() {}' | rustc --target "$target" --sysroot "$sysroot" \
+    --crate-type lib --emit metadata -o "$sysroot/check.rmeta" -
 
 # Detect blocked SDK access before the slower system package installation.
 cargo fetch --locked --target "$target" --manifest-path sc-hub/Cargo.toml
