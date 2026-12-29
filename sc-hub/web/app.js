@@ -1425,6 +1425,14 @@ function renderQuantum() {
   if (theme === 'crusader') return;
   const card = document.querySelector('#quantum-control');
   // Keep inherited progress changes local to the SVG where possible.
+  if (theme === 'kruger') {
+    const wing = card.querySelector('.kruger-drive');
+    const heat = thermalPhase === 'spooling' ? thermalProgress :
+      ['spooled', 'traveling'].includes(thermalPhase) ? 1 : 0;
+    wing.style.setProperty('--k-gap', 1 - heat);
+    wing.style.setProperty('--k-lock', 1 + (1 - calibrationProgress) * 1.8);
+    return;
+  }
   if (theme === 'origin') {
     const lens = card.querySelector('.origin-drive');
     const heat = thermalPhase === 'spooling' ? thermalProgress : ['spooled', 'traveling'].includes(thermalPhase) ? 1 : 0;
