@@ -3,10 +3,7 @@ use serde_json::Value;
 use std::{sync::mpsc, time::Duration};
 
 const PREFIX: &str = "sc-hub-v";
-const SOURCES: [&str; 2] = [
-    "https://gitee.com/api/v5/repos/latsummer/sc_pad/releases?per_page=20",
-    "https://api.github.com/repos/Latsummer/SC_pad/releases?per_page=20",
-];
+const GITHUB_API: &str = "https://api.github.com/repos/Latsummer/SC_pad/releases?per_page=20";
 
 pub(super) fn current() -> Option<Version> {
     Version::parse(option_env!("RELEASE_TAG")?.strip_prefix(PREFIX)?).ok()
@@ -18,9 +15,9 @@ pub(super) struct Release {
 }
 
 impl Release {
-    pub fn page(&self, gitee: bool) -> String {
-        let repo = if gitee {
-            "gitee.com/latsummer/sc_pad"
+    pub fn page(&self, cnb: bool) -> String {
+        let repo = if cnb {
+            "cnb.cool/latsummer/SC_pad/-"
         } else {
             "github.com/Latsummer/SC_pad"
         };
@@ -145,37 +142,16 @@ fn public_release() -> Option<Release> {
 }
 pub(super) struct Check {
     pub release: Release,
-    pub gitee: bool,
+    pub cnb: bool,
     pub github: bool,
-}
-
-fn select(gitee: Option<Release>, github: Option<Release>) -> Option<Check> {
-    match (gitee, github) {
-        (Some(g), Some(h)) if g.version >= h.version => Some(Check {
-            github: g.version == h.version,
-            gitee: true,
-            release: g,
-        }),
-        (_, Some(h)) => Some(Check {
-            release: h,
-            github: true,
-            gitee: false,
-        }),
-        (Some(g), None) => Some(Check {
-            release: g,
-            github: false,
-            gitee: true,
-        }),
-        _ => None,
-    }
 }
 
 fn manifest(json: &str) -> Option<Check> {
     let data: Value = serde_json::from_str(json).ok()?;
     let version = Version::parse(data["version"].as_str()?).ok()?;
     let github = data["github"].as_bool()?;
-    let gitee = data["gitee"].as_bool()?;
-    if !version.pre.is_empty() || !version.build.is_empty() || !(github || gitee) {
+    let cnb = data["cnb"].as_bool()?;
+    if !version.pre.is_empty() || !version.build.is_empty() || !(github || cnb) {
         return None;
     }
     let notes = data["notes"]
@@ -187,8 +163,19 @@ fn manifest(json: &str) -> Option<Check> {
     Some(Check {
         release: Release { version, notes },
         github,
-        gitee,
+        cnb,
     })
+}
+
+fn cnb_mirrored(version: &Version) -> bool {
+    let tag = format!("{PREFIX}{version}");
+    let url = format!(
+        "https://cnb.cool/latsummer/SC_pad/-/releases/download/{tag}/{tag}-windows-x64.zip"
+    );
+    agent()
+        .head(url)
+        .call()
+        .is_ok_and(|response| matches!(response.status().as_u16(), 200 | 302))
 }
 
 fn check() -> Option<Check> {
@@ -196,9 +183,13 @@ fn check() -> Option<Check> {
     if let Some(result) = read(&agent(), url).and_then(|body| manifest(&body)) {
         return Some(result);
     }
-    let mirror = std::thread::spawn(|| fetch(SOURCES[0]));
-    let github = fetch(SOURCES[1]).or_else(public_release);
-    select(mirror.join().unwrap_or_default(), github)
+    let release = fetch(GITHUB_API).or_else(public_release)?;
+    let cnb = cnb_mirrored(&release.version);
+    Some(Check {
+        release,
+        github: true,
+        cnb,
+    })
 }
 
 pub(super) fn start(ctx: eframe::egui::Context) -> mpsc::Receiver<Option<Check>> {
@@ -228,41 +219,35 @@ mod tests {
     }
 
     #[test]
-    fn mirror_must_have_the_same_version_to_offer_both_links() {
-        let release = |patch| {
-            Some(Release {
-                version: Version::new(0, 4, patch),
-                notes: String::new(),
-            })
-        };
-        let result = select(release(0), release(1)).unwrap();
-        assert!(result.github && !result.gitee);
-        let result = select(release(1), release(1)).unwrap();
-        assert!(result.github && result.gitee);
-        let result = select(release(1), None).unwrap();
-        assert!(result.gitee && !result.github);
-        assert!(select(None, None).is_none());
-    }
-
-    #[test]
-    fn mirror_asset_urls_only_identify_the_file() {
+    fn github_asset_urls_only_identify_the_file() {
         let json = r#"[{"tag_name":"sc-hub-v0.4.1","assets":["https://example.org/sc-hub-v0.4.1-windows-x64.zip?download=1"]}]"#;
         assert_eq!(
+            latest(json).unwrap().page(false),
+            "https://github.com/Latsummer/SC_pad/releases/tag/sc-hub-v0.4.1"
+        );
+        assert_eq!(
             latest(json).unwrap().page(true),
-            "https://gitee.com/latsummer/sc_pad/releases/tag/sc-hub-v0.4.1"
+            "https://cnb.cool/latsummer/SC_pad/-/releases/tag/sc-hub-v0.4.1"
         );
         assert!(latest(&json.replace(".zip", ".zip.exe")).is_none());
     }
 
     #[test]
     fn site_manifest_requires_a_stable_downloadable_version() {
-        let json =
-            r#"{"version":"0.4.1","notes":["feat(sc-hub): 更新"],"github":true,"gitee":false}"#;
+        let json = r#"{"version":"0.4.1","notes":["feat(sc-hub): 更新"],"github":true,"cnb":true,"gitee":false}"#;
         let result = manifest(json).unwrap();
-        assert!(result.github && !result.gitee);
+        assert!(result.github && result.cnb);
         assert_eq!(result.release.notes, "• 更新");
-        assert!(manifest(&json.replace("true", "false")).is_none());
+        assert!(manifest(&json.replace("\"github\":true", "\"github\":false")).is_some());
+        assert!(manifest(&json.replace("\"cnb\":true", "\"cnb\":false")).is_some());
+        assert!(manifest(
+            &json
+                .replace("\"github\":true", "\"github\":false")
+                .replace("\"cnb\":true", "\"cnb\":false")
+        )
+        .is_none());
         assert!(manifest(&json.replace("0.4.1", "0.4.2-rc.1")).is_none());
+        assert!(manifest(&json.replace("\"cnb\":true", "\"cnb\":\"true\"")).is_none());
         assert!(manifest("<html>404</html>").is_none());
     }
 }

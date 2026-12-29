@@ -59,10 +59,10 @@ git switch feat/freight-cargo-grid
 git pull --ff-only origin feat/freight-cargo-grid
 ```
 
-Gitee 也会同步所有 GitHub 分支，等待 GitHub Actions 的 `Sync branches to Gitee` 变绿后也可以从 Gitee 拉取：
+CNB 也会同步所有 GitHub 分支，等待 GitHub Actions 的 `Sync branches to CNB` 变绿后也可以从 CNB 拉取：
 
 ```powershell
-git clone -b feat/freight-cargo-grid https://gitee.com/latsummer/sc_pad.git
+git clone -b feat/freight-cargo-grid https://cnb.cool/latsummer/SC_pad.git
 ```
 
 ## 连接开发板

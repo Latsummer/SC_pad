@@ -236,6 +236,6 @@ make missions-build
 
 ## SC Hub 更新清单
 
-正式部署时用 Python 3.9+ 和已登录的 GitHub CLI 生成 `dist/sc-hub/latest.json`，无需手工维护。脚本从已发布且包含 Windows ZIP 的稳定版本中选最高版本，仅在 Gitee 同名附件大小匹配时启用镜像。清单只供原生启动器读取，不加入 PWA 离线资源。
+正式部署时用 Python 3.9+ 和已登录的 GitHub CLI 生成 `dist/sc-hub/latest.json`，无需手工维护。脚本从已发布且包含 Windows ZIP 的稳定版本中选最高版本，再对 CNB 公开下载地址发送 HEAD 请求，仅在同名 ZIP 返回 200 且大小匹配时启用 CNB 镜像。清单同时保留 `gitee: false` 供旧启动器识别，新启动器改用 `cnb` 字段。清单只供原生启动器读取，不加入 PWA 离线资源。
 
 `Release sc-hub` 流程完成后，部署工作流使用 main 重新发布整站。即使镜像步骤失败，也可发布 GitHub 下载入口。可单独运行 `python3 ../sc-hub/scripts/update_manifest.py /tmp/latest.json` 预览。

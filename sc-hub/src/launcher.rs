@@ -347,7 +347,7 @@ mod startup_tests {
                     version: Version::new(1, 1, 0),
                     notes: String::new(),
                 },
-                gitee: false,
+                cnb: false,
                 github: true,
             })
         };

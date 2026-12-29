@@ -4,10 +4,11 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 REPO = "Latsummer/SC_pad"
-GITEE = f"https://gitee.com/api/v5/repos/{REPO.lower()}/releases"
+CNB_DOWNLOAD = "https://cnb.cool/latsummer/SC_pad/-/releases/download"
 
 
 def newest(releases):
@@ -27,18 +28,14 @@ def newest(releases):
     return candidates[max(candidates)]
 
 
-def mirrored(tag, asset):
+def cnb_available(tag, asset):
     try:
-        with urlopen(f"{GITEE}/tags/{tag}", timeout=10) as response:
-            release = json.load(response)
-        if not release or release["tag_name"] != tag or release.get("prerelease"):
-            return False
-        with urlopen(f"{GITEE}/{int(release['id'])}/attach_files?per_page=100",
-                     timeout=10) as response:
-            return any(item["name"] == asset["name"] and int(item["size"]) == asset["size"]
-                       for item in json.load(response))
-    except (OSError, KeyError, TypeError, ValueError) as error:
-        print(f"Gitee ZIP not confirmed ({error}), offering GitHub only.", file=sys.stderr)
+        request = Request(f"{CNB_DOWNLOAD}/{tag}/{asset['name']}", method="HEAD")
+        with urlopen(request, timeout=10) as response:
+            return (response.status == 200
+                    and response.headers.get("Content-Length") == str(asset["size"]))
+    except (OSError, HTTPError) as error:
+        print(f"CNB ZIP not confirmed ({error}), offering GitHub only.", file=sys.stderr)
         return False
 
 
@@ -53,7 +50,9 @@ def main():
         "notes": [line[2:].split(" ([`", 1)[0] for line in (release["body"] or "").splitlines()
                   if line.startswith("- ")],
         "github": True,
-        "gitee": mirrored(tag, asset),
+        "cnb": cnb_available(tag, asset),
+        # Older launchers require this field. Keep it false so they stop offering Gitee.
+        "gitee": False,
     }
     output = Path(sys.argv[1])
     output.parent.mkdir(parents=True, exist_ok=True)
