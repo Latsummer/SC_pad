@@ -3088,6 +3088,7 @@ dependencies = [
  "objc2-app-kit 0.3.2",
  "prost",
  "qrcode",
+ "raw-window-handle",
  "sc-telemetry-client",
  "sc-telemetry-mock",
  "sc-telemetry-proto",

@@ -85,7 +85,7 @@ pub fn run(
                 egui::TextureOptions::LINEAR,
             );
             #[cfg(any(windows, target_os = "macos"))]
-            let tray = tray::create(localized, &version, &icon)
+            let tray = tray::create(localized, &version, &icon, creation)
                 .map_err(|e| eprintln!("托盘启动失败，保留窗口退出入口：{e}"))
                 .ok();
             Ok(Box::new(LauncherApp {
@@ -158,7 +158,7 @@ struct LauncherApp {
     logo: egui::TextureHandle,
     instance: Instance,
     #[cfg(any(windows, target_os = "macos"))]
-    tray: Option<tray_icon::TrayIcon>,
+    tray: Option<tray::Tray>,
     hidden: bool,
     exit_requested: bool,
     check: UpdateState,
@@ -268,7 +268,7 @@ impl eframe::App for LauncherApp {
             }
         }
         #[cfg(any(windows, target_os = "macos"))]
-        while let Some(action) = tray::next_action() {
+        while let Some(action) = self.tray.as_ref().and_then(tray::Tray::next_action) {
             self.handle(action, ctx, url.as_deref());
         }
         if let UpdateState::Checking { rx, manual } = &self.check {
