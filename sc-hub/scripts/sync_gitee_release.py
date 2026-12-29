@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 import requests
@@ -51,6 +52,10 @@ def push_tag(tag):
     return commit
 
 
+class TransientError(RuntimeError):
+    """Sanitized error for requests that may have reached Gitee."""
+
+
 def api(method, path, *, data=None, files=None, missing_ok=False):
     auth = {"access_token": os.environ["GITEE_TOKEN"]}
     query = method in ("GET", "DELETE")
@@ -61,17 +66,23 @@ def api(method, path, *, data=None, files=None, missing_ok=False):
             data=None if query else {**auth, **(data or {})}, files=files,
             timeout=(10, 120), allow_redirects=download,
         )
-    except requests.RequestException:
+    except requests.RequestException as exc:
         # The URL in requests exceptions can contain the token.
-        raise SystemExit(f"Gitee {method} {path} failed. Check connectivity.") from None
+        raise TransientError(f"Gitee {method} {path} failed: {type(exc).__name__}") from None
     if missing_ok and response.status_code == 404:
         return None
     if not 200 <= response.status_code < 300:
-        raise SystemExit(f"Gitee {method} {path} returned HTTP {response.status_code}.")
+        message = f"Gitee {method} {path} returned HTTP {response.status_code}."
+        if response.status_code in (408, 429) or 500 <= response.status_code < 600:
+            raise TransientError(message)
+        raise SystemExit(message)
     if download:
         return response.content
     if method != "DELETE" and response.content:
-        return response.json()
+        try:
+            return response.json()
+        except ValueError:
+            raise TransientError(f"Gitee {method} {path} returned invalid JSON.") from None
 
 
 def mirror(release, archive, commit):
@@ -92,21 +103,51 @@ def mirror(release, archive, commit):
     print(f"Published https://gitee.com/{REPO}/releases/tag/{tag}")
 
 
-def upload_zip(path, name, content):
-    def upload(payload):
-        result = api("POST", path, files={"file": (name, payload, "application/zip")})
-        if result["name"] != name or result["size"] != len(payload):
-            raise SystemExit("Unexpected Gitee attachment name or size.")
-
-    # Gitee has no in-place attachment update. Keep the old ZIP for recovery.
+def find_attachment(path, name):
     attachments = api("GET", path + "?per_page=100")
     matches = [item for item in attachments if item["name"] == name]
     if len(matches) > 1 or len(attachments) == 100:
         raise SystemExit("Ambiguous Gitee attachment list. Check the release manually.")
-    if not matches:
-        upload(content)
+    return matches[0] if matches else None
+
+
+def uploaded(path, name, content):
+    item = find_attachment(path, name)
+    if not item:
+        return False
+    if item["size"] != len(content) or api("GET", f"{path}/{item['id']}/download") != content:
+        raise SystemExit("Conflicting Gitee ZIP after upload. Keeping the remote file.")
+    return True
+
+
+def upload(path, name, content):
+    # A connection can drop after Gitee commits the ZIP. Never blindly replay a POST.
+    for attempt, delay in enumerate((0, 2, 4, 8), start=1):
+        if delay:
+            time.sleep(delay)
+        try:
+            if delay and uploaded(path, name, content):
+                print("Verified ZIP on Gitee after interrupted upload.")
+                return
+            result = api("POST", path, files={"file": (name, content, "application/zip")})
+            if not isinstance(result, dict) or "name" not in result or "size" not in result:
+                raise TransientError("Gitee upload returned no attachment metadata.")
+            if result["name"] != name or result["size"] != len(content):
+                raise SystemExit("Unexpected Gitee attachment name or size.")
+            return
+        except TransientError as exc:
+            print(f"Gitee upload attempt {attempt}/4: {exc}", flush=True)
+    # Even the final attempt can succeed without delivering a response.
+    if not uploaded(path, name, content):
+        raise SystemExit("Gitee ZIP upload failed after retries.")
+
+
+def upload_zip(path, name, content):
+    # Gitee has no in-place attachment update. Keep the old ZIP for recovery.
+    old = find_attachment(path, name)
+    if not old:
+        upload(path, name, content)
         return
-    old = matches[0]
     old_path = f"{path}/{old['id']}"
     backup = api("GET", old_path + "/download")
     if backup == content:
@@ -115,10 +156,11 @@ def upload_zip(path, name, content):
         raise SystemExit("Cannot verify previous Gitee ZIP. Keeping the existing file.")
     api("DELETE", old_path)
     try:
-        upload(content)
-    except (SystemExit, ValueError, KeyError, TypeError):
-        print("Upload failed. Attempting to restore the previous ZIP.")
-        upload(backup)
+        upload(path, name, content)
+    except (SystemExit, TransientError, ValueError, KeyError, TypeError):
+        if not find_attachment(path, name):
+            print("Upload failed. Attempting to restore the previous ZIP.")
+            upload(path, name, backup)
         raise
 
 
@@ -134,4 +176,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except TransientError as exc:
+        raise SystemExit(str(exc)) from None
