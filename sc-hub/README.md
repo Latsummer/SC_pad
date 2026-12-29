@@ -93,14 +93,13 @@ git push origin sc-hub-v0.1.0
 
 工作流会运行 Rust 测试和锁定 Release 构建，把 `sc-hub.exe` 和本说明压缩为带版本号的 `sc-hub-v0.1.0-windows-x64.zip`，上传为 Actions artifact，并创建或更新对应 GitHub Release。发布说明只统计 `sc-hub/` 目录下的提交；再次运行同一 tag 会同步刷新 Release 说明。手动运行必须从 `main` 分支启动。
 
-### 同步到 Gitee 发行版
+### Gitee Go 独立发布
 
-GitHub 发布成功后，`sync-gitee-release` 会下载已发布的 Windows ZIP，核对文件大小及 GitHub 提供的 SHA-256，再同步对应 Git Tag、标题、更新说明、预发布标记和 ZIP 到 [Gitee 发行版](https://gitee.com/latsummer/sc_pad/releases)。分支镜像仍由独立工作流负责。
+GitHub Release 成功后，GitHub Actions 使用已有的 `GITEE_TOKEN` 仅推送对应 Git 标签，不强制覆盖。分支镜像仍由 `.github/workflows/sync-gitee.yml` 管理。在 GitHub 修改 `.workflow/sc-hub.yml`，避免 Gitee 上的单独提交被分支镜像覆盖。
 
-- 复用 GitHub Actions 仓库密钥 `GITEE_TOKEN`。令牌需能推送 Tag、读写发行版及上传和删除发行版附件。若 Gitee 同名 Tag 指向不同对象，同步会停止，不强制覆盖。
-- 单独补发时，从 `main` 运行 **Actions → Release sc-hub → Run workflow**，填写已有版本（例如 `sc-hub-v0.4.1`），勾选 **Only sync an existing GitHub Release to Gitee**。这会跳过构建，保留 GitHub 上的发行版。也可以在失败的运行中只重试失败任务。
-- 上传遇到网络异常、HTTP 408、429 或 5xx 时，等待 2、4、8 秒，最多重试 3 次。每次重试前先查询同名附件，内容一致则直接完成，内容冲突或无法确认时不会盲目重传。附件请求的连接和写入超时设为 120 秒，其他请求仍为 10 秒。网络异常日志记录耗时和嵌套异常类型，不输出原始异常消息。
-- 相同内容的 ZIP 会跳过上传。若同名 ZIP 内容改变，工作流会先下载旧包，再替换，上传失败时尝试恢复旧包。其他附件保持不变。Gitee 同步失败会标红该任务，已发布的 GitHub 版本仍可下载。
+- 在 Gitee Go 配置保密变量 `SC_HUB_RELEASE_TOKEN`，仅授权可信发布任务读写本仓库发行版和附件。不要把令牌写入 YAML。GitHub 的密钥不会传给 Gitee Go。
+- 普通分支手动执行只构建预览 ZIP，无需令牌。`sc-hub-v*` 标签触发正式构建，校验提交后将 Windows x64 ZIP 和更新说明发布到 [Gitee 发行版](https://gitee.com/latsummer/sc_pad/releases)。已存在的标签不会因重复推送再次触发，可在 Gitee Go 选择包含此流水线的原标签重跑。
+- Gitee 使用 Rust 1.89 和 MinGW 交叉编译，GitHub 使用 Windows MSVC。两边文件名和源码版本一致，二进制和校验值可以不同。Gitee 构建失败不影响 GitHub 下载。
 
 ## 录制、上传与回放
 

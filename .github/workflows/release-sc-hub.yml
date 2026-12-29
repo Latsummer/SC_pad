@@ -11,10 +11,6 @@ on:
         required: true
         default: 'sc-hub-v0.1.0'
         type: string
-      gitee_only:
-        description: 'Only sync an existing GitHub Release to Gitee (no rebuild)'
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -25,7 +21,6 @@ concurrency:
 
 jobs:
   build-windows:
-    if: ${{ !inputs.gitee_only }}
     runs-on: windows-latest
     timeout-minutes: 30
     env:
@@ -105,36 +100,31 @@ jobs:
               --notes-file release-notes.md
           }
 
-  sync-gitee-release:
+  push-release-tag:
     needs: build-windows
-    if: >-
-      !cancelled() && (needs.build-windows.result == 'success' ||
-      (github.event_name == 'workflow_dispatch' && inputs.gitee_only))
     runs-on: ubuntu-latest
-    timeout-minutes: 25
     permissions:
       contents: read
-    env:
-      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
-      - name: Validate manual sync branch
-        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
-        run: |
-          echo '::error::Manual sync must be started from main.'
-          exit 1
+      # A manual GitHub release creates the tag after the build checkout.
       - uses: actions/checkout@v4
         with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - run: python -m pip install requests==2.32.5
-      - name: Test Gitee upload recovery
-        run: python -m unittest discover -s sc-hub/scripts -p 'test_sync_gitee_release.py'
-      - name: Mirror published tag, notes and Windows ZIP to Gitee
+      - name: Trigger Gitee Go with the published Git tag only
         env:
-          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
           GIT_TERMINAL_PROMPT: '0'
-        run: python sc-hub/scripts/sync_gitee_release.py
+        run: |
+          set -euo pipefail
+          : "${GITEE_TOKEN:?Missing GITEE_TOKEN}"
+          ref="refs/tags/$RELEASE_TAG"
+          test "$(git rev-parse "$ref^{commit}")" = "$GITHUB_SHA" || {
+            echo '::error::Release tag points to a different commit.'
+            exit 1
+          }
+          git -c credential.helper= \
+            -c 'credential.helper=!f() { if [ "$1" = get ]; then echo username=latsummer; echo "password=$GITEE_TOKEN"; fi; }; f' \
+            push https://gitee.com/latsummer/sc_pad.git "$ref:$ref"

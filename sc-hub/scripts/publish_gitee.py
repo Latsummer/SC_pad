@@ -1,55 +1,59 @@
-"""Mirror one published sc-hub release without rebuilding or moving tags."""
+"""Package a local Windows build and publish only a verified Gitee tag."""
 
 import hashlib
-import json
 import os
-import subprocess
-import tempfile
+import sys
 import time
+import zipfile
 from pathlib import Path
 
 import requests
 
-from release_notes import TAG_PATTERN
+from release_notes import TAG_PATTERN, git, render_notes, resolve_tag
 
 REPO = "latsummer/sc_pad"
 API = f"https://gitee.com/api/v5/repos/{REPO}/releases"
 
 
-def github_release(tag, directory):
-    repo = os.environ["GITHUB_REPOSITORY"]
-    release = json.loads(subprocess.check_output([
-        "gh", "release", "view", tag, "--repo", repo,
-        "--json", "tagName,name,body,isDraft,isPrerelease,assets",
-    ]))
-    if release["isDraft"] or release["tagName"] != tag:
-        raise SystemExit("Expected a published GitHub Release for the requested tag.")
-    archive = directory / f"{tag}-windows-x64.zip"
-    asset = next((a for a in release["assets"] if a["name"] == archive.name), None)
-    if not asset or not 0 < asset["size"] <= 100_000_000:
-        raise SystemExit("Missing Windows ZIP or outside the Gitee attachment size limit.")
-    subprocess.run([
-        "gh", "release", "download", tag, "--repo", repo,
-        "--pattern", archive.name, "--dir", str(directory),
-    ], check=True)
-    digest = "sha256:" + hashlib.sha256(archive.read_bytes()).hexdigest()
-    if archive.stat().st_size != asset["size"] or asset.get("digest") not in (None, digest):
-        raise SystemExit("Downloaded ZIP does not match the GitHub Release.")
-    return release, archive
+def release_tag():
+    # The tag may be a short name or a refs/tags/... ref. Never choose the
+    # newest tag: several releases can point to the same source commit.
+    ref = os.getenv("GITEE_TAG") or os.getenv("GITEE_BRANCH", "")
+    if ref.startswith("refs/heads/") or os.getenv("GITEE_PULL_ID"):
+        return ""
+    tag = ref[len("refs/tags/"):] if ref.startswith("refs/tags/") else ref
+    if not ref:
+        if not os.getenv("GITEE_COMMIT"):
+            raise SystemExit("No Gitee build ref.")
+        tags = git("tag", "--points-at", "HEAD", "--list", "sc-hub-v*").stdout.splitlines()
+        if not tags:
+            return ""
+        if len(tags) != 1:
+            raise SystemExit("Missing or ambiguous Gitee tag. Select an explicit tag or branch.")
+        tag = tags[0]
+    if not tag.startswith("sc-hub-v"):
+        return ""
+    if not TAG_PATTERN.fullmatch(tag):
+        raise SystemExit("Invalid SC Hub tag.")
+    source = git("rev-parse", f"refs/tags/{tag}^{{commit}}").stdout.strip()
+    if source != git("rev-parse", "HEAD").stdout.strip() or os.getenv("GITEE_COMMIT", source) != source:
+        raise SystemExit("Tag does not match the checked out commit.")
+    return tag
 
 
-def push_tag(tag):
-    ref = f"refs/tags/{tag}"
-    commit = subprocess.check_output(
-        ["git", "rev-parse", "--verify", f"{ref}^{{commit}}"], text=True
-    ).strip()
-    # The helper reads the secret at runtime. Never put it in the remote URL.
-    helper = '!f() { if [ "$1" = get ]; then echo username=latsummer; echo "password=$GITEE_TOKEN"; fi; }; f'
-    subprocess.run([
-        "git", "-c", "credential.helper=", "-c", f"credential.helper={helper}",
-        "push", f"https://gitee.com/{REPO}.git", f"{ref}:{ref}",
-    ], check=True)
-    return commit
+def package(exe, readme, archive):
+    with exe.open("rb") as binary:
+        if binary.read(2) != b"MZ":
+            raise SystemExit("Expected a Windows executable.")
+        binary.seek(60)
+        binary.seek(int.from_bytes(binary.read(4), "little"))
+        if binary.read(6) != b"PE\0\0\x64\x86":
+            raise SystemExit("Expected a Windows x64 executable.")
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as output:
+        output.write(exe, "sc-hub.exe")
+        output.write(readme, "README.md")
+    print(f"{archive} SHA256 {hashlib.sha256(archive.read_bytes()).hexdigest()}")
 
 
 class TransientError(RuntimeError):
@@ -68,7 +72,7 @@ def error_types(exc):
 
 
 def api(method, path, *, data=None, files=None, missing_ok=False):
-    auth = {"access_token": os.environ["GITEE_TOKEN"]}
+    auth = {"access_token": os.environ["SC_HUB_RELEASE_TOKEN"]}
     query = method in ("GET", "DELETE")
     download = path.endswith("/download")
     # requests 的 timeout=(连接超时, 读取超时)。urllib3 发送请求体时仍沿用
@@ -105,12 +109,15 @@ def api(method, path, *, data=None, files=None, missing_ok=False):
             raise TransientError(f"Gitee {method} {path} returned invalid JSON.") from None
 
 
-def mirror(release, archive, commit):
-    tag = release["tagName"]
+def publish(tag, archive):
+    repo = "Latsummer/SC_pad"
+    _, target, previous = resolve_tag(repo, tag)
+    commit = git("rev-parse", "HEAD").stdout.strip()
+    notes = render_notes(repo, tag, target, previous)
     data = {
-        "tag_name": tag, "name": release["name"] or tag,
-        "body": release["body"] or tag,
-        "prerelease": str(release["isPrerelease"]).lower(),
+        "tag_name": tag, "name": tag,
+        "body": notes + f"\n源码提交 `{commit}`\n",
+        "prerelease": str("-" in tag[len("sc-hub-v"):]).lower(),
     }
     existing = api("GET", f"/tags/{tag}", missing_ok=True)
     if existing is None:
@@ -185,14 +192,19 @@ def upload_zip(path, name, content):
 
 
 def main():
-    tag = os.environ["RELEASE_TAG"]
-    if not TAG_PATTERN.fullmatch(tag):
-        raise SystemExit("Invalid sc-hub tag.")
-    if not os.environ.get("GITEE_TOKEN"):
-        raise SystemExit("Set GITEE_TOKEN with Gitee repository and release write access.")
-    with tempfile.TemporaryDirectory() as directory:
-        release, archive = github_release(tag, Path(directory))
-        mirror(release, archive, push_tag(tag))
+    tag = release_tag()
+    if sys.argv[1:] == ["--resolve-tag"]:
+        print(tag)
+        return
+    if tag != os.getenv("RELEASE_TAG", ""):
+        raise SystemExit("Build version and Gitee ref disagree.")
+    archive = Path("dist") / f"{tag or 'sc-hub-preview'}-windows-x64.zip"
+    package(Path("sc-hub/target/x86_64-pc-windows-gnu/release/sc-hub.exe"),
+            Path("sc-hub/README.md"), archive)
+    if tag:
+        if not os.getenv("SC_HUB_RELEASE_TOKEN"):
+            raise SystemExit("Configure SC_HUB_RELEASE_TOKEN in Gitee Go.")
+        publish(tag, archive)
 
 
 if __name__ == "__main__":

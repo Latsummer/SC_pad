@@ -23,14 +23,14 @@ concurrency:
 
 jobs:
   deploy:
-    # A failed mirror can still leave a valid GitHub release. Always rebuild
+    # A failed tag push can still leave a valid GitHub release. Always rebuild
     # from trusted main and public releases, never from workflow artifacts.
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name != 'workflow_run' ||
        contains(fromJSON('["success","failure"]'), github.event.workflow_run.conclusion))
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - name: Check deployment credential
         env:
@@ -55,6 +55,8 @@ jobs:
       - name: Generate SC Hub update manifest
         env:
           GH_TOKEN: ${{ github.token }}
+          # Wait only after a release. Normal site deployments never wait for a build.
+          GITEE_WAIT_SECONDS: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && '1200' || '0' }}
         run: python3 sc-hub/scripts/update_manifest.py scminer-local/dist/sc-hub/latest.json
       - name: Install EdgeOne CLI
         run: npm install --global edgeone@1.6.40

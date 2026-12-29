@@ -1,0 +1,25 @@
+version: "1.0"
+name: sc-hub
+displayName: SC Hub Windows x64
+triggers:
+  push:
+    tags:
+      prefix:
+        - sc-hub-v
+stages:
+  - name: windows
+    displayName: 构建 Windows x64
+    strategy: naturally
+    trigger: auto
+    steps:
+      - step: build@rust
+        name: build-hub
+        displayName: 交叉编译、打包并发布版本标签
+        rustVersion: "1.89"
+        commands:
+          - bash sc-hub/scripts/build_gitee.sh
+        artifacts:
+          - name: SC_HUB_WINDOWS
+            path:
+              - ./dist/*-windows-x64.zip
+            type: .tar.gz

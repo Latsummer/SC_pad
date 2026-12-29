@@ -6,7 +6,7 @@ from unittest.mock import Mock, call, patch
 
 from urllib3.exceptions import ProtocolError
 
-import sync_gitee_release as sync
+import publish_gitee as sync
 
 PATH = "/123/attach_files"
 FAKE_TOKEN = secrets.token_hex(16)
@@ -20,7 +20,7 @@ def response(data=None, status=200):
     return result
 
 
-@patch.dict(sync.os.environ, {"GITEE_TOKEN": FAKE_TOKEN})
+@patch.dict(sync.os.environ, {"SC_HUB_RELEASE_TOKEN": FAKE_TOKEN})
 class UploadTests(unittest.TestCase):
     def setUp(self):
         self.request = self.enterContext(patch.object(sync.requests, "request"))
@@ -91,3 +91,36 @@ class UploadTests(unittest.TestCase):
                             response(status=422), response([]), response(ITEM))
         self.assertEqual(self.methods(), ["GET", "GET", "DELETE", "POST", "GET", "POST"])
         self.assertEqual(self.request.call_args.kwargs["files"]["file"][1], b"PKold")
+
+
+class ReleaseTests(unittest.TestCase):
+    @patch.dict(sync.os.environ, {"GITEE_BRANCH": "feat/sc-hub-gitee-build"}, clear=True)
+    def test_branch_cannot_publish(self):
+        with patch.object(sync, "package") as package, patch.object(sync, "publish") as publish:
+            sync.main()
+            self.assertEqual(package.call_args.args[-1].name, "sc-hub-preview-windows-x64.zip")
+            publish.assert_not_called()
+
+    @patch.dict(sync.os.environ, {"GITEE_TAG": "sc-hub-v1.2.3"}, clear=True)
+    def test_mismatched_tag_rejected(self):
+        with patch.object(sync, "git", side_effect=[Mock(stdout="aaa"), Mock(stdout="bbb")]):
+            with self.assertRaisesRegex(SystemExit, "commit"):
+                sync.release_tag()
+
+    @patch.dict(sync.os.environ, {"GITEE_BRANCH": "refs/tags/sc-hub-v1.2.3"}, clear=True)
+    def test_tag_ref(self):
+        with patch.object(sync, "git", return_value=Mock(stdout="abc")):
+            self.assertEqual(sync.release_tag(), "sc-hub-v1.2.3")
+
+    def test_gitee_build_must_have_same_commit_but_can_differ_in_size(self):
+        import update_manifest as manifest
+        tag = "sc-hub-v1.2.3"
+        asset = {"name": tag + "-windows-x64.zip", "size": 20}
+        release = {"id": 1, "tag_name": tag, "target_commitish": "abc"}
+        with patch.object(manifest, "urlopen"), patch.object(
+            manifest.json, "load", side_effect=[release, release, [{**asset, "size": 12}],
+                                               release, [{**asset, "size": 0}]]
+        ):
+            self.assertFalse(manifest.gitee_ready(tag, asset, "def"))
+            self.assertTrue(manifest.gitee_ready(tag, asset, "abc"))
+            self.assertFalse(manifest.gitee_ready(tag, asset, "abc"))
