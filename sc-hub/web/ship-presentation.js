@@ -23,7 +23,7 @@ const themes = {
     demoShip: 'S-65 刺鳐', demoClass: 'KRIG_S65_Stingray',
     tape: { major: '#ede6cb', minor: '#787971', track: '#353b38', fill: '#7ce2c5', pointer: '#ff7144' },
     shield: [.39, .92, .78], shieldThickness: .52, shieldBrightness: 1.23,
-    projectionColor: 0xffedd0, shieldCaption: '#d3c6ab', shieldText: '#f7f1dd', hullSegments: 16, reveal: krugerReveal,
+    inlineHullTitle: true, projectionColor: 0xffedd0, shieldCaption: '#d3c6ab', shieldText: '#f7f1dd', hullSegments: 16, reveal: krugerReveal,
   },
   anvil: {
     name: 'Anvil', manufacturer: 'ANVIL AEROSPACE',

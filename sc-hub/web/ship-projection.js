@@ -47,8 +47,14 @@ export function createShipProjection(group, redraw) {
 
   function update(ratio, hull, theme) {
     const projected = plane.visible;
-    hull.title.visible = hull.barGroup.visible = !projected;
-    hull.group.position.set(0, projected ? -1.14 : (theme.hullOffset ?? 0), projected ? .08 : .62);
+    const inline = projected && theme.inlineHullTitle === true;
+    plane.position.y = inline ? .09 : .205;
+    hull.title.visible = !projected || inline;
+    hull.barGroup.visible = !projected;
+    hull.title.position.set(inline ? -.81 : 0, inline ? .01 : .35, 0);
+    hull.title.scale.setScalar(inline ? 1.28 : 1);
+    hull.value.position.x = inline ? .41 : 0;
+    hull.group.position.set(0, projected ? (inline ? -1.125 : -1.14) : (theme.hullOffset ?? 0), projected ? .08 : .62);
     hull.group.scale.setScalar(projected ? .60 : (theme.hullScale ?? 1));
     if (projected) material.color.setHex(ratio < .3 ? 0xff5055 : ratio < .6 ? 0xffc34a : (theme.projectionColor ?? 0xffffff));
   }

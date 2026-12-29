@@ -45,6 +45,25 @@ html[data-theme="kruger"][data-view="ship"] {
   .fuel-bar i { background:var(--cyan); }
   .shield-visual::before { background:none; }
   .flight-metric b { color:var(--cyan); }
+  @media (orientation:landscape) and (min-width:911px) and (min-height:621px) {
+    .status-panel .shield-module .module-head { position:absolute; inset:6px 0 auto; z-index:2; pointer-events:none }
+    .shield-stage { margin:0; background:radial-gradient(ellipse at center,#34594824,transparent 70%) }
+    .status-panel .fuel-strip { grid-area:shield; place-self:end stretch; margin:0 3% 2%; display:flex; justify-content:space-between; pointer-events:none }
+    .fuel-item { width:20%; max-width:118px; gap:7px; }
+    .fuel-strip .fuel-label { flex-direction:row; justify-content:space-between; align-items:baseline }
+    .fuel-label b { font-size:clamp(14px,1.8vh,20px) }
+    .fuel-label span { font-size:12px; color:var(--text-soft) }
+    .fuel-strip .fuel-bar { width:100%; height:5px; mask:repeating-linear-gradient(90deg,black 0 8%,transparent 8% 10%) }
+    .flight-grid { grid-template-rows:1.35fr repeat(4,1fr); gap:0 }
+    .flight-grid .flight-metric { display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto auto; align-content:center; align-items:baseline; gap:5px; border-top:1px solid var(--line) }
+    .flight-grid .flight-metric b { justify-self:end; font-variant-numeric:tabular-nums; font-size:clamp(16px,2.3vh,26px) }
+    .flight-grid .flight-metric .flight-tape { grid-column:1/-1; height:clamp(16px,2.6vh,26px) }
+    .flight-grid .flight-metric-speed { border:0; display:flex; align-items:flex-start; justify-content:center; }
+    .flight-grid .flight-metric-speed b { font-size:clamp(32px,5.4vh,58px) }
+    .flight-grid .flight-metric:last-child { grid-row:2 }
+    .flight-grid .flight-label { font-size:clamp(11px,.9vw,14px) }
+  }
+
   .alerts-module .annunciator-grid { gap:4px; padding:4px 8px; }
   .annunciator-grid .annunciator {
     --lamp:#83dfc2; --lit:1;
