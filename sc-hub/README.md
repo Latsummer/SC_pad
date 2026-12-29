@@ -87,6 +87,14 @@ git push origin sc-hub-v0.1.0
 
 工作流会运行 Rust 测试和锁定 Release 构建，把 `sc-hub.exe` 和本说明压缩为带版本号的 `sc-hub-v0.1.0-windows-x64.zip`，上传为 Actions artifact，并创建或更新对应 GitHub Release。发布说明只统计 `sc-hub/` 目录下的提交；再次运行同一 tag 会同步刷新 Release 说明。手动运行必须从 `main` 分支启动。
 
+### 同步到 Gitee 发行版
+
+GitHub 发布成功后，`sync-gitee-release` 会下载已发布的 Windows ZIP，核对文件大小及 GitHub 提供的 SHA-256，再同步对应 Git Tag、标题、更新说明、预发布标记和 ZIP 到 [Gitee 发行版](https://gitee.com/latsummer/sc_pad/releases)。分支镜像仍由独立工作流负责。
+
+- 复用 GitHub Actions 仓库密钥 `GITEE_TOKEN`。令牌需能推送 Tag、读写发行版及上传和删除发行版附件。若 Gitee 同名 Tag 指向不同对象，同步会停止，不强制覆盖。
+- 单独补发时，从 `main` 运行 **Actions → Release sc-hub → Run workflow**，填写已有版本（例如 `sc-hub-v0.4.1`），勾选 **Only sync an existing GitHub Release to Gitee**。这会跳过构建，保留 GitHub 上的发行版。也可以在失败的运行中只重试失败任务。
+- 相同内容的 ZIP 会跳过上传。若同名 ZIP 内容改变，工作流会先下载旧包，再替换，上传失败时尝试恢复旧包。其他附件保持不变。Gitee 同步失败会标红该任务，已发布的 GitHub 版本仍可下载。
+
 ## 录制、上传与回放
 
 控制面的“录制”区可以直接指定保存目录、文件名和单片大小。单片大小限制为 50–80 MB，默认 64 MB；写入下一条会超过上限时自动切分，例如 `flight.jsonl`、`flight.part0002.jsonl`。录制文件写在指定目录，每行是原始遥测 JSONL，包含 `protobuf_base64` 和 `received_at_unix_ms`。动作 allowlist 变化也会写入同一个 JSONL，记录类型为 `triggerable_actions`。
