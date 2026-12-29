@@ -12,7 +12,13 @@ cargo run --locked --manifest-path sc-hub/Cargo.toml
 
 唯一的启动参数是 `--control-port PORT`。不指定时默认 `21818`，若该端口已被占用会自动选择后续可用端口；显式指定的端口不可用时程序直接报错退出。
 
-启动后显示一个跨平台的原生小窗口，不会自动打开浏览器。窗口只有「打开控制面板」和「退出程序」两个按钮，点击前者时才用系统默认浏览器打开控制页。关闭网页后仍可从小窗口退出；点击「退出程序」或关闭小窗口会停止录制、遥测和 Pad 连接后结束进程，控制面板网页本身不提供退出入口。Windows Release 构建使用 GUI 子系统，双击时不显示常驻控制台；`cargo run` 等调试构建保留控制台日志，也会显示同一个原生窗口。自动化验证时可设置 `SC_HUB_NO_UI=1` 不启动原生窗口。
+启动后显示原生窗口，点击「打开控制面板」才会打开默认浏览器。Windows 和 macOS 上关闭窗口后，录制、遥测和 Pad 连接继续运行。macOS 可点击 Dock 图标恢复窗口。也可从系统托盘或菜单栏恢复窗口，选择「退出程序」停止服务。使用同一配置再次启动图形界面会唤回已有窗口。没有托盘或创建托盘失败时，关闭窗口即可退出。
+
+每次启动原生窗口时后台检查一次更新，仅发现更高版本时展开提示。开发版没有可比较的版本号，自动检查保持静默。恢复窗口不会重复查询，后台不定时轮询。点击「检查更新」可查看结果或失败提示，若启动检查尚未完成则复用该请求。
+
+更新检查优先读取 https://scmainer.top/sc-hub/latest.json ，清单响应缓存设为 5 分钟。清单不可用时会查询 Gitee 和 GitHub 的稳定发行版。GitHub API 不可用时会尝试公开发行页。未确认 Windows x64 ZIP 的下载入口置灰，点击后打开对应发行页，程序不会自动安装。正式构建从编译时的 `RELEASE_TAG` 读取版本号，例如 `sc-hub-v0.4.1`，未设置时显示开发版。
+
+Windows Release 构建双击时不显示常驻控制台。通过 `cargo run` 调试时保留控制台日志，可按 Ctrl+C 退出。自动化验证时可设置 `SC_HUB_NO_UI=1` 跳过原生窗口。
 
 ## 服务器调试信息
 
@@ -86,6 +92,14 @@ git push origin sc-hub-v0.1.0
 ```
 
 工作流会运行 Rust 测试和锁定 Release 构建，把 `sc-hub.exe` 和本说明压缩为带版本号的 `sc-hub-v0.1.0-windows-x64.zip`，上传为 Actions artifact，并创建或更新对应 GitHub Release。发布说明只统计 `sc-hub/` 目录下的提交；再次运行同一 tag 会同步刷新 Release 说明。手动运行必须从 `main` 分支启动。
+
+### 同步到 Gitee 发行版
+
+GitHub 发布成功后，`sync-gitee-release` 会下载已发布的 Windows ZIP，核对文件大小及 GitHub 提供的 SHA-256，再同步对应 Git Tag、标题、更新说明、预发布标记和 ZIP 到 [Gitee 发行版](https://gitee.com/latsummer/sc_pad/releases)。分支镜像仍由独立工作流负责。
+
+- 复用 GitHub Actions 仓库密钥 `GITEE_TOKEN`。令牌需能推送 Tag、读写发行版及上传和删除发行版附件。若 Gitee 同名 Tag 指向不同对象，同步会停止，不强制覆盖。
+- 单独补发时，从 `main` 运行 **Actions → Release sc-hub → Run workflow**，填写已有版本（例如 `sc-hub-v0.4.1`），勾选 **Only sync an existing GitHub Release to Gitee**。这会跳过构建，保留 GitHub 上的发行版。也可以在失败的运行中只重试失败任务。
+- 相同内容的 ZIP 会跳过上传。若同名 ZIP 内容改变，工作流会先下载旧包，再替换，上传失败时尝试恢复旧包。其他附件保持不变。Gitee 同步失败会标红该任务，已发布的 GitHub 版本仍可下载。
 
 ## 录制、上传与回放
 

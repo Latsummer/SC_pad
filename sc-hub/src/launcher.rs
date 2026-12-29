@@ -1,3 +1,12 @@
+mod instance;
+#[cfg(any(windows, target_os = "macos"))]
+mod tray;
+mod update;
+mod view;
+
+pub(crate) use instance::Instance;
+use std::sync::mpsc;
+use std::time::Instant;
 use std::{
     fs,
     sync::{
@@ -39,127 +48,251 @@ impl ServiceState {
     }
 }
 
-pub fn run(state: Arc<ServiceState>, stop: oneshot::Sender<()>) -> eframe::Result<()> {
+const WIDTH: f32 = 480.;
+const HEIGHT: f32 = 262.;
+
+pub fn run(
+    state: Arc<ServiceState>,
+    stop: oneshot::Sender<()>,
+    instance: Instance,
+) -> eframe::Result<()> {
+    let icon = eframe::icon_data::from_png_bytes(include_bytes!("../icons/sc-hub.png"))
+        .expect("invalid SC Hub icon");
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_icon(
-                eframe::icon_data::from_png_bytes(include_bytes!("../icons/sc-hub.png"))
-                    .expect("invalid SC Hub icon"),
-            )
-            .with_inner_size([420.0, 180.0])
-            .with_resizable(false),
+            .with_icon(icon.clone())
+            .with_inner_size([WIDTH, HEIGHT])
+            .with_resizable(false)
+            .with_maximize_button(false),
         ..Default::default()
     };
     eframe::run_native(
         "SC Hub",
         options,
         Box::new(move |creation| {
-            let localized = install_cjk_font(&creation.egui_ctx);
+            let ctx = &creation.egui_ctx;
+            ctx.set_visuals(egui::Visuals::dark());
+            let localized = install_cjk_font(ctx);
+            let version = update::current()
+                .map(|v| format!("v{v}"))
+                .unwrap_or_else(|| if localized { "开发版" } else { "Dev" }.into());
+            let logo = ctx.load_texture(
+                "sc-hub",
+                egui::ColorImage::from_rgba_unmultiplied(
+                    [icon.width as usize, icon.height as usize],
+                    &icon.rgba,
+                ),
+                egui::TextureOptions::LINEAR,
+            );
+            #[cfg(any(windows, target_os = "macos"))]
+            let tray = tray::create(localized, &version, &icon)
+                .map_err(|e| eprintln!("托盘启动失败，保留窗口退出入口：{e}"))
+                .ok();
             Ok(Box::new(LauncherApp {
                 state,
                 stop: Some(stop),
                 localized,
+                version,
+                logo,
+                instance,
+                #[cfg(any(windows, target_os = "macos"))]
+                tray,
                 exit_requested: false,
+                hidden: false,
+                check: UpdateState::Checking {
+                    rx: update::start(ctx.clone()),
+                    manual: false,
+                },
+                next_wake: Instant::now(),
             }))
         }),
     )
+}
+
+enum Action {
+    Show,
+    Open,
+    Update,
+    Quit,
+    Dismiss,
+    Close,
+}
+enum UpdateState {
+    Idle,
+    Checking {
+        rx: mpsc::Receiver<Option<update::Check>>,
+        manual: bool,
+    },
+    Ready(update::Check),
+    Failed,
+}
+
+impl UpdateState {
+    fn finished(
+        result: Option<update::Check>,
+        manual: bool,
+        current: Option<semver::Version>,
+    ) -> Self {
+        match result {
+            Some(info) if manual || current.is_some_and(|v| v < info.release.version) => {
+                Self::Ready(info)
+            }
+            None if manual => Self::Failed,
+            _ => Self::Idle,
+        }
+    }
+}
+
+fn expand_updates(ctx: &egui::Context) {
+    ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(
+        WIDTH,
+        HEIGHT + 250.,
+    )));
 }
 
 struct LauncherApp {
     state: Arc<ServiceState>,
     stop: Option<oneshot::Sender<()>>,
     localized: bool,
+    version: String,
+    logo: egui::TextureHandle,
+    instance: Instance,
+    #[cfg(any(windows, target_os = "macos"))]
+    tray: Option<tray_icon::TrayIcon>,
+    hidden: bool,
     exit_requested: bool,
+    check: UpdateState,
+    next_wake: Instant,
+}
+
+#[cfg(target_os = "macos")]
+fn mac_app() -> objc2::rc::Retained<objc2_app_kit::NSApplication> {
+    let main = objc2::MainThreadMarker::new().expect("AppKit runs on the main thread");
+    objc2_app_kit::NSApplication::sharedApplication(main)
+}
+
+impl LauncherApp {
+    fn has_tray(&self) -> bool {
+        #[cfg(any(windows, target_os = "macos"))]
+        {
+            self.tray.is_some()
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
+        {
+            false
+        }
+    }
+
+    fn show(&mut self, ctx: &egui::Context) {
+        #[cfg(target_os = "macos")]
+        mac_app().unhide(None);
+        self.hidden = false;
+        ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+    }
+
+    fn handle(&mut self, action: Action, ctx: &egui::Context, url: Option<&str>) {
+        if self.exit_requested {
+            return;
+        }
+        match action {
+            Action::Show => self.show(ctx),
+            Action::Open => {
+                if let Some(url) = url {
+                    crate::service::open_control_page(url);
+                } else {
+                    self.show(ctx);
+                }
+            }
+            Action::Update => {
+                self.show(ctx);
+                if let UpdateState::Checking { manual, .. } = &mut self.check {
+                    // Reuse the startup request if the user asks before it finishes.
+                    *manual = true;
+                } else {
+                    self.check = UpdateState::Checking {
+                        rx: update::start(ctx.clone()),
+                        manual: true,
+                    };
+                }
+                expand_updates(ctx);
+            }
+            Action::Close => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            Action::Dismiss => {
+                self.check = UpdateState::Idle;
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(WIDTH, HEIGHT)));
+            }
+            Action::Quit => {
+                self.exit_requested = true;
+                if let Some(stop) = self.stop.take() {
+                    let _ = stop.send(());
+                }
+                ctx.request_repaint();
+            }
+        }
+    }
 }
 
 impl eframe::App for LauncherApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let done = self.state.done.load(Ordering::Acquire);
-        let control_url = self
-            .state
-            .control_url
-            .lock()
-            .ok()
-            .and_then(|current| current.clone());
-        let error = self
-            .state
-            .error
-            .lock()
-            .ok()
-            .and_then(|current| current.clone());
-        // Ctrl+C stops the service without going through the window's exit button.
+        let url = self.state.control_url.lock().ok().and_then(|v| v.clone());
+        let error = self.state.error.lock().ok().and_then(|v| v.clone());
+        // Backend shutdown (including Ctrl+C) must never be intercepted as hide.
         if done && (self.exit_requested || error.is_none()) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return;
         }
-        let text = if self.exit_requested {
-            if self.localized {
-                "正在退出…".to_string()
-            } else {
-                "Exiting...".to_string()
-            }
-        } else if let Some(error) = error {
-            if self.localized {
-                format!("启动失败：{error}")
-            } else {
-                format!("Failed to start: {error}")
-            }
-        } else if control_url.is_some() {
-            if self.localized {
-                "本地服务正在运行".into()
-            } else {
-                "Local service is running".into()
-            }
-        } else if self.localized {
-            "正在启动服务…".into()
-        } else {
-            "Starting service...".into()
-        };
-        let (open_label, exit_label) = if self.localized {
-            ("打开控制面板", "退出程序")
-        } else {
-            ("Open Control Panel", "Exit")
-        };
-        egui::CentralPanel::default().show(ctx, |ui| {
-            ui.add_space(20.0);
-            ui.vertical_centered(|ui| {
-                ui.heading("SC Hub");
-                ui.add_space(6.0);
-                ui.label(text);
-                ui.add_space(25.0);
-                let width = ui.available_width();
-                ui.horizontal(|ui| {
-                    ui.add_space((width - 316.0).max(0.0) / 2.0);
-                    let open_clicked = ui
-                        .add_enabled(
-                            control_url.is_some() && !self.exit_requested && !done,
-                            egui::Button::new(open_label).min_size(egui::vec2(180.0, 42.0)),
-                        )
-                        .clicked();
-                    let exit_clicked = ui
-                        .add_enabled(
-                            !self.exit_requested,
-                            egui::Button::new(exit_label).min_size(egui::vec2(124.0, 42.0)),
-                        )
-                        .clicked();
-                    if open_clicked {
-                        if let Some(url) = &control_url {
-                            crate::service::open_control_page(url);
-                        }
-                    }
-                    if exit_clicked {
-                        self.exit_requested = true;
-                        if let Some(stop) = self.stop.take() {
-                            let _ = stop.send(());
-                        }
-                        ctx.request_repaint();
-                    }
-                });
-            });
-        });
-        if !done || self.exit_requested {
-            ctx.request_repaint_after(Duration::from_millis(80));
+        // Dock activation unhides the app without sending a tray action.
+        #[cfg(target_os = "macos")]
+        if self.hidden && !mac_app().isHidden() {
+            self.hidden = false;
         }
+        if done && self.hidden {
+            self.show(ctx);
+        }
+        if self.has_tray() && !done && ctx.input(|i| i.viewport().close_requested()) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            // Keep the window in AppKit's window list so the Dock can restore it.
+            #[cfg(target_os = "macos")]
+            mac_app().hide(None);
+            #[cfg(not(target_os = "macos"))]
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            self.hidden = true;
+        }
+        if Instant::now() >= self.next_wake {
+            self.next_wake = Instant::now() + Duration::from_millis(500);
+            if self.instance.take_wake() {
+                self.handle(Action::Show, ctx, None);
+            }
+        }
+        #[cfg(any(windows, target_os = "macos"))]
+        while let Some(action) = tray::next_action() {
+            self.handle(action, ctx, url.as_deref());
+        }
+        if let UpdateState::Checking { rx, manual } = &self.check {
+            if let Ok(result) = rx.try_recv().or_else(|error| match error {
+                mpsc::TryRecvError::Disconnected => Ok(None),
+                other => Err(other),
+            }) {
+                let next = UpdateState::finished(result, *manual, update::current());
+                if !manual && matches!(next, UpdateState::Ready(_)) {
+                    expand_updates(ctx);
+                }
+                self.check = next;
+            }
+        }
+        if !self.hidden {
+            if let Some(action) = self.draw(ctx, url.as_deref(), error.as_deref()) {
+                self.handle(action, ctx, url.as_deref());
+            }
+        }
+        ctx.request_repaint_after(Duration::from_millis(if self.exit_requested {
+            60
+        } else {
+            250
+        }));
     }
 }
 
@@ -170,7 +303,6 @@ impl Drop for LauncherApp {
         }
     }
 }
-
 fn install_cjk_font(ctx: &egui::Context) -> bool {
     let candidates = [
         r"C:\Windows\Fonts\msyh.ttc",
@@ -192,13 +324,55 @@ fn install_cjk_font(ctx: &egui::Context) -> bool {
             "system_cjk".into(),
             Arc::new(egui::FontData::from_owned(bytes)),
         );
-        for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
-            if let Some(entries) = fonts.families.get_mut(&family) {
-                entries.push("system_cjk".into());
-            }
+        // Use the same metrics for Latin and Chinese text on mixed lines.
+        if let Some(entries) = fonts.families.get_mut(&egui::FontFamily::Proportional) {
+            entries.insert(0, "system_cjk".into());
         }
         ctx.set_fonts(fonts);
         return true;
     }
     false
+}
+
+#[cfg(test)]
+mod startup_tests {
+    use super::*;
+    use semver::Version;
+
+    #[test]
+    fn automatic_checks_only_show_known_upgrades() {
+        let result = || {
+            Some(update::Check {
+                release: update::Release {
+                    version: Version::new(1, 1, 0),
+                    notes: String::new(),
+                },
+                gitee: false,
+                github: true,
+            })
+        };
+        let current = Some(Version::new(1, 1, 0));
+        for installed in [None, current.clone(), Some(Version::new(1, 2, 0))] {
+            assert!(matches!(
+                UpdateState::finished(result(), false, installed),
+                UpdateState::Idle
+            ));
+        }
+        assert!(matches!(
+            UpdateState::finished(result(), false, Some(Version::new(1, 0, 0))),
+            UpdateState::Ready(_)
+        ));
+        assert!(matches!(
+            UpdateState::finished(None, false, current.clone()),
+            UpdateState::Idle
+        ));
+        assert!(matches!(
+            UpdateState::finished(result(), true, current),
+            UpdateState::Ready(_)
+        ));
+        assert!(matches!(
+            UpdateState::finished(None, true, None),
+            UpdateState::Failed
+        ));
+    }
 }

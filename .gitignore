@@ -63,3 +63,6 @@ scminer-local/.sync-cache/
 tools/__pycache__/
 .edgeone
 .gitee/
+
+# Generated at production deployment
+/scminer-local/dist/sc-hub/latest.json

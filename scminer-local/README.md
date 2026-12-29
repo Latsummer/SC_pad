@@ -233,3 +233,9 @@ make missions-build
 ## 共用显示版本
 
 各页面的页眉版本统一读取 `dist/site-config.js` 的 `gameVersion`，当前为 `4.10.3-LIVE`。更新显示版本只修改此处，再运行根目录 `make site-cache`。原始数据版本及归档来源独立保留，不随显示文案改变。
+
+## SC Hub 更新清单
+
+正式部署时用 Python 3.9+ 和已登录的 GitHub CLI 生成 `dist/sc-hub/latest.json`，无需手工维护。脚本从已发布且包含 Windows ZIP 的稳定版本中选最高版本，仅在 Gitee 同名附件大小匹配时启用镜像。清单只供原生启动器读取，不加入 PWA 离线资源。
+
+`Release sc-hub` 流程完成后，部署工作流使用 main 重新发布整站。即使镜像步骤失败，也可发布 GitHub 下载入口。可单独运行 `python3 ../sc-hub/scripts/update_manifest.py /tmp/latest.json` 预览。
