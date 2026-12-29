@@ -18,6 +18,12 @@ stages:
         rustVersion: "1.89"
         commands:
           - bash sc-hub/scripts/build_gitee.sh
+        caches:
+          - "~/.cache/sc-hub-rust"
+          - "~/.cache/sc-hub-apt"
+          - "~/.cargo/registry/cache"
+          - "~/.cargo/registry/index"
+          - "~/.cargo/git/db"
         artifacts:
           - name: SC_HUB_WINDOWS
             path:

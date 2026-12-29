@@ -5,24 +5,51 @@ set +x
 token=${SC_HUB_RELEASE_TOKEN:-}
 unset SC_HUB_RELEASE_TOKEN RELEASE_TAG
 
-if command -v apt-get >/dev/null; then
-    export DEBIAN_FRONTEND=noninteractive
-    apt-get update
-    apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 \
-        cmake nasm make protobuf-compiler python3 python3-requests git ca-certificates
-elif command -v dnf >/dev/null; then
-    dnf install -y mingw64-gcc mingw64-binutils cmake nasm make protobuf-compiler python3 python3-requests git
-else
-    echo "Expected a Debian or RPM Rust build image with MinGW support." >&2
-    exit 1
-fi
-
 target=x86_64-pc-windows-gnu
 export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc
 export WINDRES=x86_64-w64-mingw32-windres
 export CARGO_NET_GIT_FETCH_WITH_CLI=true
-rustup target add "$target"
 rustc --version
+# Gitee Go's Ubuntu Rust image provides rustc/cargo without rustup.
+# Use only the matching target library, pinned by the official manifest:
+# https://static.rust-lang.org/dist/channel-rust-1.89.0.toml
+install_std() {
+    local version package file sha origin url
+    version=$(rustc --version | awk '{print $2}')
+    [[ "$version" == 1.89.0 ]] || { echo "Unexpected Rust version: $version"; return 1; }
+    package="rust-std-$version-$target"
+    mkdir -p "$HOME/.cache/sc-hub-rust"
+    file="$HOME/.cache/sc-hub-rust/$package.tar.gz"
+    sha=a689e90454bffdf017c1a59702afcccd42b228a1aa4ff6cd63497c0f13f13ec3
+    for origin in https://rsproxy.cn https://static.rust-lang.org; do
+        if [[ -f "$file" ]] && echo "$sha  $file" | sha256sum -c --status; then break; fi
+        url="$origin/dist/2025-08-07/$package.tar.gz"
+        if command -v curl >/dev/null; then
+            curl -fsSL --connect-timeout 15 --max-time 300 "$url" -o "$file" || continue
+        else
+            wget -q --timeout=60 --tries=2 -O "$file" "$url" || continue
+        fi
+    done
+    echo "$sha  $file" | sha256sum -c -
+    tar -xzf "$file" -C "$(rustc --print sysroot)" --strip-components=2 \
+        "$package/rust-std-$target/lib/rustlib/$target"
+}
+install_std
+
+# Detect blocked SDK access before the slower system package installation.
+cargo fetch --locked --target "$target" --manifest-path sc-hub/Cargo.toml
+
+# The Gitee Go 1.89 image is Ubuntu. Cache packages outside Docker's
+# auto-cleaned /var/cache/apt, and let apt revalidate the signed indexes.
+cache="$HOME/.cache/sc-hub-apt"
+mkdir -p "$cache"/{archives,lists}/partial
+apt_opts=(-o "Dir::Cache::archives=$cache/archives" -o "Dir::State::lists=$cache/lists"
+          -o Acquire::Languages=none -o Acquire::Retries=2)
+export DEBIAN_FRONTEND=noninteractive
+apt-get "${apt_opts[@]}" update
+# The generic metapackage pulls both POSIX and Win32 compilers (~42 MB extra).
+apt-get "${apt_opts[@]}" install -y --no-upgrade --no-install-recommends gcc-mingw-w64-x86-64-win32 \
+    cmake nasm make protobuf-compiler python3 python3-requests git ca-certificates
 protoc --version
 
 # Shallow checkouts may not have the triggering tag. Fetch history for release notes.
