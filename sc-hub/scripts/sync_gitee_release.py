@@ -126,9 +126,11 @@ def post_zip(path, name, content):
         status, sent, speed, elapsed = (value.decode("ascii") for value in metrics)
         print(f"Gitee ZIP: curl={result.returncode} HTTP={status} sent={sent} bytes "
               f"speed={speed} B/s elapsed={elapsed}s", flush=True)
-        if status != "000":
+        # 大文件上传超时时 curl 可能只收到 100 Continue，它不是最终响应。
+        # 保留传输错误，让上层先核验远端再决定是否重试。
+        if int(status) >= 200:
             check_status("POST", path, int(status))
-        if result.returncode or status == "000":
+        if result.returncode or int(status) < 200:
             raise TransientError(f"curl upload failed (exit={result.returncode}).")
         try:
             return json.loads(reply.read_bytes())

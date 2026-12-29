@@ -108,6 +108,12 @@ class CurlTests(unittest.TestCase):
         self.assertNotIn(FAKE_TOKEN, log.getvalue())
         self.assertIn("curl=28 HTTP=000 sent=1234", log.getvalue())
 
+    def test_timeout_after_continue_is_retryable(self):
+        result = Mock(returncode=28, stdout=b"100 4981045 20754 240.000532")
+        with patch.object(sync.subprocess, "run", return_value=result):
+            with self.assertRaisesRegex(sync.TransientError, "exit=28"):
+                sync.post_zip(PATH, ITEM["name"], ZIP)
+
     def test_real_curl_multipart_on_loopback(self):
         payload = b"PK" + bytes(12463085)
 
