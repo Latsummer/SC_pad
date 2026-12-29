@@ -28,6 +28,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             .build()?;
         return runtime.block_on(service::run_service(cli, None, None));
     }
+    let Some(instance) = launcher::Instance::acquire()? else {
+        return Ok(());
+    };
     let state = launcher::ServiceState::new();
     let (stop_tx, stop_rx) = tokio::sync::oneshot::channel();
     let service_state = Arc::clone(&state);
@@ -53,7 +56,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
         }
     });
-    let ui_result = launcher::run(Arc::clone(&state), stop_tx);
+    let ui_result = launcher::run(Arc::clone(&state), stop_tx, instance);
     let _ = service_thread.join();
     ui_result.map_err(|error| Box::new(error) as Box<dyn Error>)
 }

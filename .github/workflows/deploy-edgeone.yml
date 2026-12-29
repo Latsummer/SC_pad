@@ -8,6 +8,10 @@ on:
       - 'scminer-local/Makefile'
       - '.github/workflows/deploy-edgeone.yml'
       - 'tools/check_scminer_site.py'
+      - 'sc-hub/scripts/update_manifest.py'
+  workflow_run:
+    workflows: ['Release sc-hub']
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -19,7 +23,12 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
+    # A failed mirror can still leave a valid GitHub release. Always rebuild
+    # from trusted main and public releases, never from workflow artifacts.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       contains(fromJSON('["success","failure"]'), github.event.workflow_run.conclusion))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -43,6 +52,10 @@ jobs:
           node-version: '22'
       - name: Validate site data before deployment
         run: python3 tools/check_scminer_site.py
+      - name: Generate SC Hub update manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 sc-hub/scripts/update_manifest.py scminer-local/dist/sc-hub/latest.json
       - name: Install EdgeOne CLI
         run: npm install --global edgeone@1.6.40
       - name: Deploy production site
