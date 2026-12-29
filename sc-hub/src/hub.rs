@@ -44,6 +44,10 @@ pub enum ControlCommand {
         enabled: bool,
         reply: oneshot::Sender<Result<(), String>>,
     },
+    SetServerDebug {
+        enabled: bool,
+        reply: oneshot::Sender<Result<(), String>>,
+    },
 }
 
 #[derive(Clone)]

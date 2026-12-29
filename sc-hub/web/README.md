@@ -24,8 +24,9 @@ python3 -m http.server 8080 -d sc-hub/web
 
 ## 页面主题
 
-飞船页根据遥测中的厂商名称或载具类名前缀识别 RSI、Aegis、Gatac、Origin、Drake 和 Argo；其他无法识别的飞船会从 RSI Mk II、Aegis、Gatac、Origin、Drake、Argo 六套主题中随机回落，同一载具在本次页面会话中保持稳定。步行页沿用当前飞船主题的界面风格：RSI 使用 Mk II 仪表面板，Aegis 使用银灰装甲面板，Gatac 使用深紫仪盘面板，Origin 使用珍珠玻璃面板，Drake 使用琥珀色工业面板，Argo 使用深灰橙线仪表，六套外观共用遥测、控制动作和护盾模型。
+飞船页根据遥测中的厂商名称或载具类名前缀识别 RSI、Aegis、Anvil、Argo、Crusader、Drake、Gatac、Kruger、Mirai、MISC 和 Origin。未识别载具在当前会话中使用稳定的随机主题。步行页沿用当前厂商的视觉风格。
 
+- `/?theme=kruger&demo=1&boot=1` 预览克鲁格 S-65 刺鳐与鹰翼线稿开机动画。
 - `/?theme=anvil&demo=1&boot=1` 预览铁砧大黄蜂与凌日开机动画。
 - `/?theme=crusader&demo=1&boot=1` 预览十字军无畏号与航迹线开机动画。
 - `/?theme=argo&demo=1&boot=1` 预览南船座鼹鼠与单轨检修动画。
@@ -51,6 +52,7 @@ python3 -m http.server 8080 -d sc-hub/web
 - Drake：约 8 秒的绿屏终端启动，逐行打印橙色标志，仪表扫屏、按键分组落位。自检为过场视觉效果，不代表实际设备连接状态。
 - RSI：约 8 秒的制图台过场，辅助线与 RSI 标志同步起笔，辅助线先完成并退场，随后进入飞船界面。
 - Origin：约 8 秒的液态玻璃过场，光源先在黑暗中建立，Logo 的轨道、字母等独立部件依次以折射玻璃形态生长，随后凝成黑色静态标志并过渡到毛玻璃飞船界面。
+- Kruger 的开机动画由细线勾勒鹰翼，收拢成三角厂徽。动画本体 8 秒，随后用 0.95 秒进入仪表。
 - Aegis：磁力护盾收拢成圣盾徽标，随后显示品牌字标。战术拦截已收入[动画备选稿](../archive/README.md)。
 - Gatac：四层三角框分段旋转，36 枚碎片悬浮后归位。字标拼合时，三角框逐层错开 5°，淡出后只保留标志。
 

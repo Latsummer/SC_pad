@@ -309,6 +309,13 @@ impl Service {
                             let _ = reply.send(result);
                             self.sync_runtime().await;
                         }
+                        ControlCommand::SetServerDebug { enabled, reply } => {
+                            let mut settings = self.settings.clone();
+                            settings.show_server_debug = enabled;
+                            let result = self.apply_settings(settings).await;
+                            let _ = reply.send(result);
+                            self.sync_runtime().await;
+                        }
                         command @ (ControlCommand::StartRecording { .. }
                             | ControlCommand::StopRecording) => {
                             self.handle_recording_command(command).await;

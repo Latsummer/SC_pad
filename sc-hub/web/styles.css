@@ -3537,3 +3537,21 @@ html[data-view="ship"][data-theme] .ship-dashboard .controls-content #quantum-co
   }
 }
 @keyframes quantum-route-in { from { opacity: 0; } }
+
+/* Keep the fullscreen target beside both rows of telemetry. */
+.topbar .top-status:has(#server-debug:not([hidden])) {
+  display: grid;
+  grid-template-columns: auto auto auto auto;
+  row-gap: 2px;
+  justify-items: end;
+}
+
+.top-status .screen-toggle { grid-row: 1 / 3; }
+
+#server-debug {
+  grid-column: 2 / -1;
+  color: var(--text-soft);
+  font-size: clamp(11px, 1.15vw, 14px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+}

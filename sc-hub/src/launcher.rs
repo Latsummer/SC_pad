@@ -75,9 +75,6 @@ struct LauncherApp {
 impl eframe::App for LauncherApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let done = self.state.done.load(Ordering::Acquire);
-        if self.exit_requested && done {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-        }
         let control_url = self
             .state
             .control_url
@@ -90,23 +87,22 @@ impl eframe::App for LauncherApp {
             .lock()
             .ok()
             .and_then(|current| current.clone());
+        // Ctrl+C stops the service without going through the window's exit button.
+        if done && (self.exit_requested || error.is_none()) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            return;
+        }
         let text = if self.exit_requested {
             if self.localized {
                 "正在退出…".to_string()
             } else {
                 "Exiting...".to_string()
             }
-        } else if done {
-            if let Some(error) = error {
-                if self.localized {
-                    format!("启动失败：{error}")
-                } else {
-                    format!("Failed to start: {error}")
-                }
-            } else if self.localized {
-                "服务已停止".into()
+        } else if let Some(error) = error {
+            if self.localized {
+                format!("启动失败：{error}")
             } else {
-                "Service stopped".into()
+                format!("Failed to start: {error}")
             }
         } else if control_url.is_some() {
             if self.localized {

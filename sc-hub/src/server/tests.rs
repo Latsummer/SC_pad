@@ -250,6 +250,20 @@ async fn control_and_display_surfaces_expose_separate_routes() {
         );
     }
     for vehicle in [
+        json!({"manufacturer":"Kruger Intergalactic"}),
+        json!({"manufacturer":"克鲁格星际"}),
+        json!({"class_name":"KRIG_L21_Wolf"}),
+        json!({"class_name":"KRUGER_S65_Stingray"}),
+    ] {
+        assert_eq!(
+            initial_theme("", &json!({"vehicle":vehicle})),
+            ("kruger", false)
+        );
+    }
+    let (_, body) = request(display_addr, "GET", "/?theme=kruger&demo=1", "").await;
+    assert!(body.contains(r#"data-theme="kruger" data-view="ship""#));
+    assert!(body.contains("S-65 刺鳐"));
+    for vehicle in [
         json!({"manufacturer":"Anvil Aerospace"}),
         json!({"manufacturer":"铁砧航空"}),
         json!({"class_name":"ANVL_Hornet_F7C_Mk2"}),
@@ -323,7 +337,7 @@ async fn control_and_display_surfaces_expose_separate_routes() {
     }
     for theme in [
         "rsi-mk2", "aegis", "gatac", "origin", "drake", "argo", "misc", "mirai", "crusader",
-        "anvil",
+        "anvil", "kruger",
     ] {
         assert!(DISPLAY_THEMES.contains(&theme));
     }
@@ -341,6 +355,9 @@ async fn control_and_display_surfaces_expose_separate_routes() {
     assert!(body.contains("鼹鼠 MOLE"));
     for path in [
         "/misc-emblem.js",
+        "/kruger-reveal.js",
+        "/themes/kruger.css",
+        "/assets/kruger.svg",
         "/anvil-reveal.js",
         "/themes/anvil.css",
         "/assets/anvil.svg",
@@ -412,6 +429,8 @@ async fn control_and_display_surfaces_expose_separate_routes() {
     let (status, _) = request(display_addr, "POST", "/api/settings", "{}").await;
     assert_eq!(status, 404);
     let (status, _) = request(display_addr, "POST", "/api/settings/sdr-wide-gamut", "{}").await;
+    assert_eq!(status, 404);
+    let (status, _) = request(display_addr, "POST", "/api/settings/server-debug", "{}").await;
     assert_eq!(status, 404);
     let (status, _) = request(display_addr, "POST", "/api/replay", "{}").await;
     assert_eq!(status, 404);
@@ -523,6 +542,27 @@ async fn control_applies_settings_and_display_cannot_access_serial_ports() {
             reply.send(Ok(())).expect("reply");
         }
         _ => panic!("expected SetWideGamut"),
+    }
+    let (status, body) = client.await.expect("client");
+    assert_eq!(status, 200);
+    assert!(body.contains(r#""ok":true"#));
+
+    let client = tokio::spawn(async move {
+        request(
+            control_addr,
+            "POST",
+            "/api/settings/server-debug",
+            r#"{"enabled":true}"#,
+        )
+        .await
+    });
+    let command = commands.recv().await.expect("debug command");
+    match command {
+        ControlCommand::SetServerDebug { enabled, reply } => {
+            assert!(enabled);
+            reply.send(Ok(())).expect("reply");
+        }
+        _ => panic!("expected SetServerDebug"),
     }
     let (status, body) = client.await.expect("client");
     assert_eq!(status, 200);

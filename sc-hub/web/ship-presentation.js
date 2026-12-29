@@ -1,3 +1,4 @@
+import * as krugerReveal from './kruger-reveal.js';
 import * as anvilReveal from './anvil-reveal.js';
 import * as crusaderReveal from './crusader-reveal.js';
 import * as miraiReveal from './mirai-reveal.js';
@@ -16,6 +17,13 @@ const themes = {
     tape: { major: '#acc8eb', minor: '#526e92', track: '#2b435f', fill: '#83bbff', pointer: '#ffb76b' },
     shield: [0.44, 0.72, 1], shieldBrightness: 1.18, shieldThickness: .58,
     projectionColor: 0xcdeaff, shieldCaption: '#96b7d9', hullSegments: 10, reveal: rsiReveal,
+  },
+  kruger: {
+    name: 'Kruger', manufacturer: 'KRUGER INTERGALACTIC',
+    demoShip: 'S-65 刺鳐', demoClass: 'KRIG_S65_Stingray',
+    tape: { major: '#ede6cb', minor: '#787971', track: '#353b38', fill: '#7ce2c5', pointer: '#ff7144' },
+    shield: [.39, .92, .78], shieldThickness: .52, shieldBrightness: 1.23,
+    inlineHullTitle: true, projectionColor: 0xffedd0, shieldCaption: '#d3c6ab', shieldText: '#f7f1dd', hullSegments: 16, reveal: krugerReveal,
   },
   anvil: {
     name: 'Anvil', manufacturer: 'ANVIL AEROSPACE',
@@ -154,6 +162,8 @@ function matchedTheme(vehicle) {
 function manufacturerTheme(vehicle) {
   const manufacturer = vehicle?.manufacturer?.trim();
   const className = vehicle?.class_name;
+  if (/^(?:kr(?:uger|ig)(?:$|[ _-]|intergalactic)|克鲁格|克魯格)/i.test(manufacturer) ||
+      /^(?:krig|kruger)_/i.test(className)) return 'kruger';
   if (/^(?:anv(?:il|l)(?:$|[ _-]|aerospace)|铁砧|鐵砧)/i.test(manufacturer) ||
       /^(?:anvl|anvil)_/i.test(className)) return 'anvil';
   if (/^(?:crus(?:ader)?(?:$|[ _-]|industries)|十字军|十字軍)/i.test(manufacturer) ||

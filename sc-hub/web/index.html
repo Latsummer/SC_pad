@@ -7,9 +7,9 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="SC Hub" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <script src="./theme-init.js?v=theme-7"></script>
+  <script src="./theme-init.js?v=theme-8"></script>
   <title>SC Pad · RSI 飞船控制台</title>
-  <link rel="stylesheet" href="./styles.css?v=quantum-4" />
+  <link rel="stylesheet" href="./styles.css?v=quantum-5" />
   <link rel="stylesheet" href="./themes/rsi-mk2.css?v=ship-mk2-15" />
   <link rel="stylesheet" href="./themes/walk-holo.css?v=holo-walk-30" />
   <link rel="stylesheet" href="./rsi-reveal.css" />
@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="./drake-reveal.css" />
   <link rel="stylesheet" href="./themes/aegis.css?v=2" />
   <link rel="stylesheet" href="./themes/gatac.css?v=6" />
+  <link rel="stylesheet" href="./themes/kruger.css?v=3" />
   <link rel="stylesheet" href="./themes/anvil.css?v=3" />
   <link rel="stylesheet" href="./themes/crusader.css?v=3" />
   <link rel="stylesheet" href="./themes/mirai.css?v=3" />
@@ -68,6 +69,7 @@
     <header class="topbar">
       <div class="brand">
         <button class="brand-mark" type="button" aria-label="切换飞船主题" aria-expanded="false" aria-controls="theme-picker">
+          <img class="kruger-mark" src="./assets/kruger.svg" alt="Kruger Intergalactic" />
           <img class="anvil-mark" src="./assets/anvil.svg#compact" alt="Anvil Aerospace" />
           <img class="crusader-mark" src="./assets/crusader.svg" alt="Crusader Industries" />
           <img class="mirai-mark" src="./assets/mirai.svg" alt="MIRAI" />
@@ -86,6 +88,7 @@
           <button type="button" data-ship-theme="crusader"><img src="./assets/crusader.svg" alt="">Crusader</button>
           <button type="button" data-ship-theme="drake"><img src="./assets/drake-mark.svg" alt="">Drake</button>
           <button type="button" data-ship-theme="gatac"><img src="./assets/sc-logo-gatac.svg#compact" alt="">Gatac</button>
+          <button type="button" data-ship-theme="kruger"><img src="./assets/kruger.svg" alt="">Kruger</button>
           <button type="button" data-ship-theme="mirai"><img src="./assets/mirai.svg" alt="">MIRAI</button>
           <button type="button" data-ship-theme="misc"><img src="./assets/misc-white.svg" alt="">MISC</button>
           <button type="button" data-ship-theme="origin"><img src="./assets/origin-logo.svg" alt="">Origin</button>
@@ -121,6 +124,7 @@
         <span class="live-dot" id="connection-dot"></span>
         <span id="connection-label">模拟数据</span>
         <b id="clock">--:--:--</b>
+        <span id="server-debug" aria-label="服务器调试信息" hidden></span>
       </div>
     </header>
 
@@ -199,6 +203,20 @@
                         <path d="M-140 0H-67 M67 0H140 M0 -142V-114 M-130 -10V10 M130 -10V10" stroke-width="2"/>
                         <use href="#drake-quadrant"/><use href="#drake-quadrant" transform="rotate(90)"/>
                         <use href="#drake-quadrant" transform="rotate(180)"/><use href="#drake-quadrant" transform="rotate(270)"/>
+                      </g>
+                      <g class="kruger-dial">
+                        <circle r="144" stroke-dasharray="1 4.02655" stroke-width="7"/>
+                        <circle r="143" stroke-dasharray="2 22.958" stroke-width="13"/>
+                        <circle r="131" stroke-width=".8"/>
+                        <g id="kruger-index" stroke="#cfbc90">
+                          <path d="M85 -198 H104 A94 94 0 0 1 198 -104 V-85" opacity=".72"/>
+                          <path d="M103 -191 A88 88 0 0 1 191 -103" pathLength="40" stroke-dasharray=".45 1.55" stroke-width="6"/>
+                          <path d="M103 -192 A89 89 0 0 1 192 -103" pathLength="40" stroke-dasharray=".7 9.3" stroke-width="12"/>
+                          <path d="M157 -157 L170 -170" stroke-width="2"/>
+                        </g>
+                        <use href="#kruger-index" transform="rotate(90)"/>
+                        <use href="#kruger-index" transform="rotate(180)"/>
+                        <use href="#kruger-index" transform="rotate(270)"/>
                       </g>
                       <g class="anvil-director">
                         <g id="anvil-sector">
@@ -388,6 +406,26 @@
           <div class="quantum-control is-off" id="quantum-control">
             <span class="quantum-ready-glow" aria-hidden="true"></span>
             <span class="quantum-heat" aria-hidden="true"></span>
+            <svg class="kruger-drive quantum-art" display="none" viewBox="-158 -68 316 136" aria-hidden="true" fill="none">
+              <g class="k-instrument">
+                <path d="M-123 34 A146 146 0 0 1 123 34" stroke="#635d50" stroke-width="4"/>
+                <path class="k-heat" d="M-123 34 A146 146 0 0 1 123 34" pathLength="1" stroke="var(--cyan)" stroke-width="5"/>
+                <path d="M-114 40 A135 135 0 0 1 114 40" stroke="#c5b791" stroke-width="7" pathLength="200" stroke-dasharray=".65 3.35"/>
+                <path d="M-111 42 A131 131 0 0 1 111 42" stroke="#ecd7aa" stroke-width="14" pathLength="200" stroke-dasharray="1.5 18.5"/>
+                <path d="M-90 28H-16 M16 28H90 M0 -12V8 M0 48V57" stroke="#a19579" stroke-width="1.5"/>
+                <path class="k-target" d="M0 15L11 28L0 41L-11 28Z" stroke="var(--cyan)" stroke-width="2"/>
+                <circle cy="28" r="3" fill="var(--cyan)"/>
+                <g class="k-lock" stroke="#fbe4b5" stroke-width="3">
+                  <path d="M-27 12H-19V44H-27"/><path d="M27 12H19V44H27"/>
+                </g>
+              </g>
+              <g class="k-passage" stroke="var(--cyan)" stroke-width="1.4">
+                <path id="k-gate" d="M-6 -28L-43 0L-6 28 M6 -28L43 0L6 28" vector-effect="non-scaling-stroke"/>
+                <use href="#k-gate" stroke="#ffe8b2"/>
+                <use href="#k-gate"/>
+                <use href="#k-gate" stroke="#ffe8b2"/>
+              </g>
+            </svg>
             <canvas class="crusader-drive quantum-art" aria-hidden="true"></canvas>
             <canvas class="quantum-flight" aria-hidden="true"></canvas>
             <svg class="orbit-art" aria-hidden="true" viewBox="0 0 320 160" fill="none">
@@ -1052,6 +1090,6 @@
     </footer>
   </main>
 
-  <script type="module" src="./app.js?v=flight-22"></script>
+  <script type="module" src="./app.js?v=flight-25"></script>
 </body>
 </html>

@@ -166,6 +166,7 @@ impl Service {
             "replay": &replay_summary,
             "presentation": {
                 "sdr_wide_gamut": self.settings.sdr_wide_gamut,
+                "show_server_debug": self.settings.show_server_debug,
             },
             "defaults": {
                 "record_directory": &self.settings.record_directory,

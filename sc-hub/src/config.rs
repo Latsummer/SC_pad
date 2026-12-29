@@ -19,6 +19,7 @@ pub struct Settings {
     pub record_directory: String,
     pub record_segment_mb: u64,
     pub sdr_wide_gamut: bool,
+    pub show_server_debug: bool,
 }
 
 impl Default for Settings {
@@ -36,6 +37,7 @@ impl Default for Settings {
             record_directory: "recordings".into(),
             record_segment_mb: crate::capture::DEFAULT_SEGMENT_MB,
             sdr_wide_gamut: false,
+            show_server_debug: false,
         }
     }
 }
@@ -91,6 +93,7 @@ impl Settings {
             record_directory: string("record_directory", &defaults.record_directory)?,
             record_segment_mb: number("record_segment_mb", defaults.record_segment_mb)?,
             sdr_wide_gamut: boolean("sdr_wide_gamut", defaults.sdr_wide_gamut)?,
+            show_server_debug: boolean("show_server_debug", defaults.show_server_debug)?,
         };
         settings.validate()?;
         Ok(settings)
@@ -133,6 +136,7 @@ impl Settings {
             "record_directory": self.record_directory,
             "record_segment_mb": self.record_segment_mb,
             "sdr_wide_gamut": self.sdr_wide_gamut,
+            "show_server_debug": self.show_server_debug,
         })
     }
 }
@@ -248,6 +252,7 @@ mod tests {
         settings.record_directory = "captures".into();
         settings.record_segment_mb = 72;
         settings.sdr_wide_gamut = true;
+        settings.show_server_debug = true;
         save_settings(&path, &settings)?;
         assert_eq!(load_settings(&path)?, settings);
         assert!(load(&path)?.is_some());
@@ -255,6 +260,7 @@ mod tests {
         assert!(Settings::from_json(&json!({"display_port": 0})).is_err());
         assert!(Settings::from_json(&json!({"pad_tcp_enabled": true, "pad_port": 21919})).is_err());
         assert!(Settings::from_json(&json!({"sdr_wide_gamut": "yes"})).is_err());
+        assert!(Settings::from_json(&json!({"show_server_debug": "yes"})).is_err());
         Ok(())
     }
 }

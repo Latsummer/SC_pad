@@ -126,7 +126,7 @@ pub(super) async fn try_handle(
             )
             .await?;
         }
-        "/api/settings/sdr-wide-gamut" if method == "POST" => {
+        "/api/settings/sdr-wide-gamut" | "/api/settings/server-debug" if method == "POST" => {
             if !request.json_content {
                 send_json(
                     stream,
@@ -150,7 +150,11 @@ pub(super) async fn try_handle(
             finish_settings_update(
                 stream,
                 hub,
-                ControlCommand::SetWideGamut { enabled, reply },
+                if request.path == "/api/settings/server-debug" {
+                    ControlCommand::SetServerDebug { enabled, reply }
+                } else {
+                    ControlCommand::SetWideGamut { enabled, reply }
+                },
                 result,
             )
             .await?;
