@@ -256,12 +256,38 @@ function renderSettings() {
   $('#settings-status').textContent = settingsDirty ? '有未保存修改' : '已同步';
 }
 
-function renderSdrGamut() {
-  const button = $('#sdr-toggle');
+function bindDisplaySwitch(id, path, onMessage, offMessage) {
+  const button = $(`#${id}-toggle`);
+  button.addEventListener('click', async () => {
+    const next = button.getAttribute('aria-checked') !== 'true';
+    button.disabled = true;
+    try {
+      await postJson(`/api/settings/${path}`, { enabled: next });
+      const response = await fetch('/api/session');
+      const session = await response.json();
+      runtime = isObject(session.runtime) ? session.runtime : runtime;
+      renderDisplaySwitches();
+      showFeedback(next ? onMessage : offMessage);
+    } catch (error) {
+      showFeedback(error.message || String(error));
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+function renderDisplaySwitches() {
+  renderSwitch('sdr', Boolean(runtime.settings?.sdr_wide_gamut));
+  const debug = Boolean(runtime.settings?.show_server_debug);
+  renderSwitch('debug', debug);
+  $('#debug-hint').hidden = !debug;
+}
+
+function renderSwitch(id, enabled) {
+  const button = $(`#${id}-toggle`);
   if (!button) return;
-  const enabled = Boolean(runtime.settings?.sdr_wide_gamut);
   button.setAttribute('aria-checked', String(enabled));
-  const state = $('#sdr-state');
+  const state = $(`#${id}-state`);
   if (state) {
     state.textContent = enabled ? '开启' : '关闭';
     state.classList.toggle('is-on', enabled);
@@ -301,7 +327,7 @@ function render() {
   renderRecording();
   renderReplayTransport();
   renderDisplayLink();
-  renderSdrGamut();
+  renderDisplaySwitches();
   renderSettings();
 }
 
@@ -399,23 +425,8 @@ function bindControls() {
     });
   });
   $('#refresh-serial-ports').addEventListener('click', refreshSerialPorts);
-  $('#sdr-toggle').addEventListener('click', async () => {
-    const button = $('#sdr-toggle');
-    const next = button.getAttribute('aria-checked') !== 'true';
-    button.disabled = true;
-    try {
-      await postJson('/api/settings/sdr-wide-gamut', { enabled: next });
-      const response = await fetch('/api/session');
-      const session = await response.json();
-      runtime = isObject(session.runtime) ? session.runtime : runtime;
-      renderSdrGamut();
-      showFeedback(next ? 'SDR 广色域已开启，刷新展示页后生效' : 'SDR 广色域已关闭，刷新展示页后生效');
-    } catch (error) {
-      showFeedback(error.message || String(error));
-    } finally {
-      button.disabled = false;
-    }
-  });
+  bindDisplaySwitch('sdr', 'sdr-wide-gamut', 'SDR 广色域已开启，刷新展示页后生效', 'SDR 广色域已关闭，刷新展示页后生效');
+  bindDisplaySwitch('debug', 'server-debug', '调试信息已开启', '调试信息已关闭');
   $('#save-settings').addEventListener('click', async () => {
     const button = $('#save-settings');
     const payload = {
@@ -430,6 +441,7 @@ function bindControls() {
       pad_baud: Number($('#setting-pad-baud').value),
       record_directory: runtime.settings?.record_directory || runtime.defaults?.record_directory || 'recordings',
       record_segment_mb: Number(runtime.settings?.record_segment_mb || runtime.defaults?.segment_mb || 64),
+      show_server_debug: $('#debug-toggle').getAttribute('aria-checked') === 'true',
       sdr_wide_gamut: $('#sdr-toggle').getAttribute('aria-checked') === 'true',
     };
     button.disabled = true;

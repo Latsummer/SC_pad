@@ -413,6 +413,8 @@ async fn control_and_display_surfaces_expose_separate_routes() {
     assert_eq!(status, 404);
     let (status, _) = request(display_addr, "POST", "/api/settings/sdr-wide-gamut", "{}").await;
     assert_eq!(status, 404);
+    let (status, _) = request(display_addr, "POST", "/api/settings/server-debug", "{}").await;
+    assert_eq!(status, 404);
     let (status, _) = request(display_addr, "POST", "/api/replay", "{}").await;
     assert_eq!(status, 404);
     let (status, _) = request(display_addr, "POST", "/api/recordings", "{}").await;
@@ -523,6 +525,27 @@ async fn control_applies_settings_and_display_cannot_access_serial_ports() {
             reply.send(Ok(())).expect("reply");
         }
         _ => panic!("expected SetWideGamut"),
+    }
+    let (status, body) = client.await.expect("client");
+    assert_eq!(status, 200);
+    assert!(body.contains(r#""ok":true"#));
+
+    let client = tokio::spawn(async move {
+        request(
+            control_addr,
+            "POST",
+            "/api/settings/server-debug",
+            r#"{"enabled":true}"#,
+        )
+        .await
+    });
+    let command = commands.recv().await.expect("debug command");
+    match command {
+        ControlCommand::SetServerDebug { enabled, reply } => {
+            assert!(enabled);
+            reply.send(Ok(())).expect("reply");
+        }
+        _ => panic!("expected SetServerDebug"),
     }
     let (status, body) = client.await.expect("client");
     assert_eq!(status, 200);

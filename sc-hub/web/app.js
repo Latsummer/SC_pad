@@ -3436,7 +3436,32 @@ function scheduleTelemetryRender() {
   });
 }
 
+function serverRegion(shard) {
+  const region = shard?.split('_')[1] || '';
+  if (/^us/.test(region)) return '美服';
+  if (/^eu/.test(region)) return '欧服';
+  if (/^apse2/.test(region)) return '澳服';
+  if (/^ap/.test(region)) return '亚服';
+  return '未知区服';
+}
+
+const serverDebug = document.querySelector('#server-debug');
+
+function renderServerDebug() {
+  const enabled = telemetryRuntime.presentation?.show_server_debug;
+  const active = telemetryRuntime.source?.mode === 'replay' || telemetrySourceCommandable();
+  const debug = enabled && active ? transportState.game?.debug : null;
+  const server = debug?.server;
+  const visible = Boolean(debug && debug.shard_id !== 'local_shard' && (debug.shard_id || server));
+  if (serverDebug.hidden === visible) serverDebug.hidden = !visible;
+  if (!visible) return;
+  const fps = Number.isFinite(server?.fps) ? server.fps.toFixed(1) : '—';
+  const text = `${serverRegion(debug.shard_id)} · FPS ${fps} · 卡顿 ${server?.hitch_count ?? '—'}`;
+  if (serverDebug.textContent !== text) serverDebug.textContent = text;
+}
+
 function applyTelemetryState() {
+  renderServerDebug();
   confirmFlightMode();
   if (!liveTelemetry) return;
   const mode = telemetryRuntime.source?.mode;
@@ -3561,6 +3586,7 @@ function syncDisplayMode() {
 
 function renderTelemetryRuntime() {
   telemetryRuntime = isObject(telemetryRuntime) ? telemetryRuntime : {};
+  renderServerDebug();
   const source = telemetryRuntime.source || {};
   const label = document.querySelector('#connection-label');
   const dot = document.querySelector('#connection-dot');

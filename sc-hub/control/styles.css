@@ -715,3 +715,10 @@ button:disabled {
     grid-column: 1 / -1;
   }
 }
+
+#debug-hint {
+  margin: 0 2px 12px;
+  color: #ffd58a;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}

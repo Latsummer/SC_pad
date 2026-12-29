@@ -25,9 +25,19 @@
             </button>
           </div>
         </div>
+        <div class="access-item is-sdr" title="在飞船和步行页显示服务器地区、服务器 FPS 和卡顿次数">
+          <span>显示调试信息</span>
+          <div class="sdr-control">
+            <span id="debug-state" class="sdr-state">关闭</span>
+            <button id="debug-toggle" class="sdr-switch" type="button" role="switch" aria-checked="false" aria-label="显示调试信息">
+              <i aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
       </div>
     </header>
 
+    <p class="panel-note" id="debug-hint" hidden>请在游戏设置中开启遥测调试数据（Game Telemetry Debug Info），或在游戏控制台输入 <code>server.game.telemetry.debug.displayinfo 1</code>。</p>
     <div class="control-statusbar">
       <span class="status-dot" id="status-dot"></span>
       <strong id="status-label">未连接</strong>
