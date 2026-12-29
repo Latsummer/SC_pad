@@ -107,25 +107,25 @@ platformio.ini                PlatformIO 构建配置
 
 ESP32-S3 的 GPIO19/20 在该开发板上由 USB 和 CAN 共用。当前程序通过 IO 扩展器选择 USB，因此运行本示例时不能同时使用板载 CAN。
 
-## GitHub → Gitee 分支同步
+## GitHub → CNB 分支同步
 
-GitHub 的 `main` 是开发主线，所有 GitHub 分支都会单向镜像到 Gitee 同名分支。
-工作流 `.github/workflows/sync-gitee.yml` 在任意分支有新提交时自动运行，也可在
-Actions 的 **Sync branches to Gitee** 中手动运行，一次同步全部分支。
+GitHub 的 `main` 是开发主线，所有 GitHub 分支都会单向镜像到
+[CNB 仓库](https://cnb.cool/latsummer/SC_pad)的同名分支。
+工作流 `.github/workflows/sync-cnb.yml` 在任意分支有新提交时自动运行，也可在
+Actions 的 **Sync branches to CNB** 中手动运行，一次同步全部分支。
 
 首次启用：
 
-1. 在 Gitee 创建属于 `latsummer`、具备目标仓库 Git 推送权限的个人访问 Token。
+1. 在 CNB 创建访问令牌，授予目标仓库所需的 `repo-code:rw` 权限。
 2. 在 GitHub 仓库 **Settings → Secrets and variables → Actions** 新增
-   Repository secret，名称为 `GITEE_TOKEN`，值为该 Token。不要写入仓库或日志。
-3. 任意分支推送或手动运行工作流后，确认 Gitee 已生成对应分支。
-4. 在 Gitee 仓库设置中将默认分支由 `master` 改为 `main`。不再需要的旧
-   `master` 可随后手动删除；如 `main` 有保护规则，需允许同步凭据推送。
+   Repository secret，名称为 `CNB_TOKEN`，值为该令牌。不要写入仓库或日志。
+3. 任意分支推送或手动运行工作流后，确认 CNB 已生成对应分支。
+4. 确认 CNB 仓库的默认分支为 `main`；如 `main` 有保护规则，需允许同步凭据推送。
 
-目标地址固定为 `https://gitee.com/latsummer/sc_pad.git`，无需修改两边仓库名。
-同步会强制覆盖 Gitee 上同名的所有分支，请始终在 GitHub 开发。Gitee 独有提交不会保留，
-Gitee 上存在但 GitHub 已删除的分支也会被清理。
-当前同步所有分支的 Git 历史，不同步标签、Issue、PR、Wiki 或仓库设置。
+目标地址固定为 `https://cnb.cool/latsummer/SC_pad.git`。
+同步会强制覆盖 CNB 上同名的所有分支，请始终在 GitHub 开发。CNB 独有的分支提交不会保留，
+GitHub 已删除的分支也会从 CNB 清理。分支同步不包括标签、Issue、PR、Wiki 或仓库设置。
+正式发布的标签和 Windows 安装包由 SC Hub 发布工作流单独同步。
 
 ## PR 检查与矿物站部署
 

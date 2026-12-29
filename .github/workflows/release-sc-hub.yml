@@ -11,8 +11,8 @@ on:
         required: true
         default: 'sc-hub-v0.1.0'
         type: string
-      gitee_only:
-        description: 'Only sync an existing GitHub Release to Gitee (no rebuild)'
+      cnb_only:
+        description: 'Only sync an existing GitHub Release to CNB (no rebuild)'
         type: boolean
         default: false
 
@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   build-windows:
-    if: ${{ !inputs.gitee_only }}
+    if: ${{ !inputs.cnb_only }}
     runs-on: windows-latest
     timeout-minutes: 30
     env:
@@ -105,11 +105,11 @@ jobs:
               --notes-file release-notes.md
           }
 
-  sync-gitee-release:
+  sync-cnb-release:
     needs: build-windows
     if: >-
       !cancelled() && (needs.build-windows.result == 'success' ||
-      (github.event_name == 'workflow_dispatch' && inputs.gitee_only))
+      (github.event_name == 'workflow_dispatch' && inputs.cnb_only))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -130,11 +130,13 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install requests==2.32.5
-      - name: Test Gitee upload recovery
-        run: python -m unittest discover -s sc-hub/scripts -p 'test_sync_gitee_release.py'
-      - name: Mirror published tag, notes and Windows ZIP to Gitee
+      - name: Test CNB release sync
+        run: >-
+          python -m unittest discover -s sc-hub/scripts
+          -p 'test_*cnb*.py'
+      - name: Mirror published tag, notes and Windows ZIP to CNB
         env:
           GH_TOKEN: ${{ github.token }}
-          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
           GIT_TERMINAL_PROMPT: '0'
-        run: python sc-hub/scripts/sync_gitee_release.py
+        run: python sc-hub/scripts/sync_cnb_release.py

@@ -291,12 +291,12 @@ impl LauncherApp {
                         });
                 },
             );
-            for (available, gitee, x, title) in [
+            for (available, cnb, x, title) in [
                 (
-                    info.gitee,
+                    info.cnb,
                     true,
                     26.,
-                    self.t("Gitee 下载（国内推荐）", "Gitee · China"),
+                    self.t("CNB 下载（国内推荐）", "CNB · China"),
                 ),
                 (
                     info.github,
@@ -306,8 +306,8 @@ impl LauncherApp {
                 ),
             ] {
                 let rect = Rect::from_min_size(pos2(x, 448.), vec2(208., 42.));
-                if button(ui, rect, title, gitee, available) {
-                    crate::service::open_control_page(&info.release.page(gitee));
+                if button(ui, rect, title, cnb, available) {
+                    crate::service::open_control_page(&info.release.page(cnb));
                 }
             }
         }
