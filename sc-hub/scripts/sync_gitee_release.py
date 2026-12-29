@@ -56,19 +56,36 @@ class TransientError(RuntimeError):
     """Sanitized error for requests that may have reached Gitee."""
 
 
+def error_types(exc):
+    # requests wraps socket write timeouts in ConnectionError(ProtocolError(...)).
+    # Log only class names, never exception messages, URLs or request bodies.
+    names = []
+    while exc is not None and len(names) < 6:
+        names.append(type(exc).__name__)
+        nested = next((arg for arg in exc.args if isinstance(arg, BaseException)), None)
+        exc = nested or exc.__cause__ or exc.__context__
+    return " -> ".join(names)
+
+
 def api(method, path, *, data=None, files=None, missing_ok=False):
     auth = {"access_token": os.environ["GITEE_TOKEN"]}
     query = method in ("GET", "DELETE")
     download = path.endswith("/download")
+    # urllib3 switches to the read timeout only after sending the request body.
+    timeout = (120, 120) if files else (10, 120)
+    started = time.monotonic()
     try:
         response = requests.request(
             method, API + path, params=auth if query else None,
             data=None if query else {**auth, **(data or {})}, files=files,
-            timeout=(10, 120), allow_redirects=download,
+            timeout=timeout, allow_redirects=download,
         )
     except requests.RequestException as exc:
         # The URL in requests exceptions can contain the token.
-        raise TransientError(f"Gitee {method} {path} failed: {type(exc).__name__}") from None
+        elapsed = time.monotonic() - started
+        raise TransientError(
+            f"Gitee {method} {path} failed after {elapsed:.1f}s: {error_types(exc)}"
+        ) from None
     if missing_ok and response.status_code == 404:
         return None
     if not 200 <= response.status_code < 300:

@@ -4,6 +4,8 @@ import secrets
 import unittest
 from unittest.mock import Mock, call, patch
 
+from urllib3.exceptions import ProtocolError
+
 import sync_gitee_release as sync
 
 PATH = "/123/attach_files"
@@ -16,8 +18,6 @@ def response(data=None, status=200):
     result = Mock(status_code=status, content=data if isinstance(data, bytes) else b"json")
     result.json.return_value = data
     return result
-
-
 
 
 @patch.dict(sync.os.environ, {"GITEE_TOKEN": FAKE_TOKEN})
@@ -33,6 +33,19 @@ class UploadTests(unittest.TestCase):
 
     def methods(self):
         return [args[0] for args, _ in self.request.call_args_list]
+
+    def test_upload_has_longer_write_timeout_than_metadata_requests(self):
+        self.run_upload(response([]), response(ITEM))
+        lookup, upload = self.request.call_args_list
+        self.assertEqual(lookup.kwargs["timeout"], (10, 120))
+        self.assertEqual(upload.kwargs["timeout"], (120, 120))
+
+    def test_wrapped_socket_timeout_is_visible_without_secrets(self):
+        error = sync.requests.ConnectionError(ProtocolError(FAKE_TOKEN, TimeoutError(FAKE_TOKEN)))
+        self.run_upload(response([]), error, response([]), response(ITEM))
+        log = self.log.getvalue()
+        self.assertIn("ConnectionError -> ProtocolError -> TimeoutError", log)
+        self.assertNotIn(FAKE_TOKEN, log)
 
     def test_disconnect_after_success(self):
         self.run_upload(response([]), sync.requests.ConnectionError(f"token={FAKE_TOKEN}"),
