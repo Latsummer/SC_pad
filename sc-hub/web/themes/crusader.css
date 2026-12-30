@@ -19,10 +19,6 @@
   }
 }
 
-#theme-picker { max-height: calc(100dvh - 98px); overflow-y: auto; }
-#theme-picker [data-ship-theme="crusader"] {
-  font-size: 17px;
-}
 /* Lift dark lettering only on the two small, navy-backed marks. */
 #theme-picker [data-ship-theme="crusader"] img,
 html[data-theme="crusader"] .brand-mark .crusader-mark {
@@ -45,6 +41,8 @@ html[data-theme="crusader"] {
   --quantum: var(--cyan);
   .brand-mark { width: clamp(42px,7.4vh,74px); }
   .brand-mark img { display: none; }
+  #theme-picker { background: linear-gradient(155deg,#153555,#071527); border-radius: 20px; }
+  #theme-picker button { border-radius: 13px; }
   .brand-mark .crusader-mark { display: block; }
   .brand-copy .eyebrow { color: var(--cyan); letter-spacing: .18em; }
   .view-switch button.is-active {

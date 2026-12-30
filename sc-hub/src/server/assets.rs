@@ -192,6 +192,7 @@ pub(super) async fn try_serve(
         | "/themes/walk-holo.css"
         | "/themes/sdr-wide-gamut.css"
         | "/themes/compact-ship.css"
+        | "/themes/theme-picker.css"
         | "/rsi-reveal.css"
         | "/drake-reveal.css"
         | "/origin-reveal.css"
@@ -219,6 +220,7 @@ pub(super) async fn try_serve(
                     "/origin-reveal.css" => include_str!("../../web/origin-reveal.css"),
                     "/themes/sdr-wide-gamut.css" => SDR_GAMUT_CSS,
                     "/themes/compact-ship.css" => COMPACT_SHIP_CSS,
+                    "/themes/theme-picker.css" => include_str!("../../web/themes/theme-picker.css"),
                     _ => RSI_THEME_CSS,
                 }
                 .as_bytes(),

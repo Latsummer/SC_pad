@@ -34,7 +34,9 @@ html[data-theme="mirai"] {
   .brand-mark img { display: none; }
   .brand-mark .mirai-mark { display: block; filter: none; }
   .brand-copy .eyebrow { color: #ff7089; font-style: italic; letter-spacing: .25em; }
-  #theme-picker { background: var(--panel); border: 1px solid var(--line-strong); }
+  #theme-picker { border-radius: 4px 18px; background: linear-gradient(135deg,#181a3b,var(--panel)); }
+  #theme-picker button { border-radius: 3px 12px; }
+  #theme-picker button[aria-pressed=true] { border-bottom-color: #ff5878; }
   .view-switch button.is-active { background: #242655; color: var(--cyan); }
   .view-switch button.is-active::after {
     background: linear-gradient(90deg,var(--cyan) 0 72%,#ff5878 72%);
