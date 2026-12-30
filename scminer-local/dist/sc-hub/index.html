@@ -2,6 +2,16 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
+    <!-- 两种入口及本地文件预览都从同级的 sc-hub 目录预加载资源。 -->
+    <base href="../sc-hub/" />
+    <script>
+      // EdgeOne 在无尾斜杠时也直接返回此页。
+      if (location.pathname === "/sc-hub") {
+        history.replaceState(history.state, "", "/sc-hub/" + location.search + location.hash);
+      }
+      // 地址已规范化，移除临时基准，确保页内跳转保留查询参数。
+      document.querySelector("base").remove();
+    </script>
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#040911" />
     <title>SC-Hub · 星际公民遥测与触控面板</title>

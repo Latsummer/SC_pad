@@ -35,11 +35,9 @@ const MIME = {
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
-  if (url.pathname === "/sc-hub") {
-    res.writeHead(308, { Location: "/sc-hub/" + url.search }).end();
-    return;
-  }
   let pathname = decodeURIComponent(url.pathname);
+  // 与线上一致，目录地址缺少尾斜杠时直接返回页面。
+  if (pathname === "/sc-hub") pathname += "/";
   if (pathname.endsWith("/")) pathname += "index.html";
 
   const filePath = normalize(join(root, pathname));
