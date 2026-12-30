@@ -1,4 +1,4 @@
-const CACHE_NAME = "scminer-atlas-data-b1386f4125e2";
+const CACHE_NAME = "xinghang-assistant-c2700034a106394e";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -7,6 +7,7 @@ const APP_SHELL = [
   "./freight.html",
   "./manifest.webmanifest",
   "./icons/icon.svg?v=xinghang-2",
+  "./icons/sc-hub.svg",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/apple-touch-icon.png?v=xinghang-2",
@@ -17,9 +18,9 @@ const APP_SHELL = [
   "./missions.js?v=a37e7f40fc97",
   "./missions.css?v=602f9e8af833",
   "./theme.js?v=7c30c0eee6dd",
-  "./styles.css?v=f187db5470cf",
+  "./styles.css?v=326c7cda1286",
   "./app.js?v=3df3430ff4a1",
-  "./app-data.js?v=9cd903e439e1",
+  "./app-data.js?v=b1386f4125e2",
   "./blueprint-index.js?v=1aae87624953",
   "./blueprints-data.js?v=9bf4d58dd1a2",
   "./blueprint-locale.js?v=cec57180b189",

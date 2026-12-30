@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#040911" />
+    <title>SC-Hub · 星际公民遥测与触控面板</title>
+    <meta
+      name="description"
+      content="把平板变成《星际公民》的第二块仪表屏。在局域网连接游戏遥测，查看护盾、控制飞船、追踪合约。"
+    />
+    <link rel="icon" href="../icons/sc-hub.svg" />
+    <link rel="stylesheet" href="home.css" />
+    <script defer src="home.js"></script>
+  </head>
+  <body>
+    <main>
+      <section class="cover" id="home" aria-label="产品概览">
+        <div class="frame">
+          <header>
+            <a class="brand" href="#home"><img src="../icons/sc-hub.svg" alt="" />SC-Hub</a>
+            <button class="icon" id="menu" aria-label="页面导航" aria-expanded="false" aria-controls="navigation">
+              <svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
+            </button>
+            <nav id="navigation">
+              <a href="#home">产品概览</a><a href="#preview">界面预览</a><a href="#guide">连接指南</a>
+            </nav>
+            <a class="link assistant-link" href="../">
+              <img src="../icons/icon.svg?v=xinghang-2" width="24" height="24" alt="" />
+              <span>星航助手<small>推荐手机使用</small></span>
+            </a>
+            <a
+              class="link github-link"
+              rel="noopener"
+              href="https://github.com/Latsummer/SC_pad/tree/main/sc-hub"
+              target="_blank"
+            >
+              <svg class="github" viewBox="0 0 24 24">
+                <path
+                  d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.82-.26.82-.58v-2.25c-3.34.72-4.04-1.42-4.04-1.42-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.09 1.85 1.24 1.85 1.24 1.07 1.84 2.81 1.31 3.5 1 .1-.78.41-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.13-.3-.54-1.52.11-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0C17.3 5.14 18.3 5.46 18.3 5.46c.66 1.66.25 2.88.12 3.18.77.84 1.23 1.91 1.23 3.22 0 4.62-2.81 5.62-5.49 5.92.43.38.82 1.11.82 2.24v3.31c0 .32.22.69.83.58A12 12 0 0 0 12 .5Z"
+                />
+              </svg>
+              GitHub <svg viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12" /></svg
+            ></a>
+          </header>
+          <div class="show">
+            <div class="lead">
+              <div class="kicker">Star Citizen companion</div>
+              <h1>SC-Hub</h1>
+              <p class="tag">你的平板，何必只是平板？</p>
+              <p class="intro">
+                连接《星际公民》实时遥测，用平板查看护盾、<br />操控飞船，步行时也能追踪合约进度。
+              </p>
+              <div class="ctas">
+                <button class="btn primary" id="get">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M1 1h10v10H1zm12 0h10v10H13zM1 13h10v10H1zm12 0h10v10H13z" /></svg
+                  >下载 Windows 版
+                </button>
+                <a class="btn" href="#guide"
+                  ><svg viewBox="0 0 24 24">
+                    <path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14" /></svg
+                  >连接指南</a
+                >
+              </div>
+              <p class="device-note">推荐使用平板。手机屏幕较小，部分界面显示和操作受限。</p>
+            </div>
+            <div class="framed">
+              <div class="slot">
+                <div class="tablet">
+                  <i class="volume"></i><i class="sleep"></i><i class="camera"></i
+                  ><button class="display zoomable" aria-haspopup="dialog">
+                    <img
+                      id="hero"
+                      src="screens/origin-ship.webp"
+                      fetchpriority="high"
+                      width="2560"
+                      height="1920"
+                      alt="Origin 飞船控制台"
+                    />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="rule"><span>现已支持 <span id="count"></span> 套厂商主题</span></div>
+            <div class="logos" aria-label="切换首屏厂商主题"></div>
+          </div>
+        </div>
+      </section>
+      <div class="content">
+        <section id="preview" class="section">
+          <div class="bar">
+            <div>
+              <div class="kicker">Interface</div>
+              <h2>从驾驶舱到舱外</h2>
+            </div>
+            <div class="modes" aria-label="界面类型">
+              <button data-mode="ship" aria-pressed="true">飞船</button
+              ><button data-mode="walk" aria-pressed="false">步行</button>
+            </div>
+          </div>
+          <div class="gallery">
+            <div>
+              <div aria-live="polite">
+                <h3 id="title"></h3>
+                <p id="description"></p>
+              </div>
+              <div class="options" aria-label="选择厂商主题"></div>
+            </div>
+            <button class="zoomable" aria-haspopup="dialog">
+              <img id="detail" class="screen" alt="" width="2560" height="1920" />
+              <span class="inspect"
+                ><svg viewBox="0 0 24 24">
+                  <circle cx="10" cy="10" r="7" />
+                  <path d="m15 15 6 6M7 10h6m-3-3v6" /></svg
+                >放大查看</span
+              >
+            </button>
+          </div>
+        </section>
+        <section id="guide" class="section">
+          <div class="kicker">Get started</div>
+          <h2>连接你的第二块屏幕</h2>
+          <ol class="steps">
+            <li>
+              <b>01</b>
+              <h3>打开控制面板</h3>
+              <p>在运行游戏的 Windows 电脑上解压发行包，启动 sc-hub.exe，点击「打开控制面板」。</p>
+            </li>
+            <li>
+              <b>02</b>
+              <h3>连接实时遥测</h3>
+              <p>在游戏内开启遥测并设置口令。回到控制面板，在「游戏遥测」中输入同一口令，点击「连接实时」。</p>
+            </li>
+            <li>
+              <b>03</b>
+              <h3>扫码打开仪表</h3>
+              <p>让平板与电脑接入同一局域网，扫描控制面板上的二维码，或在浏览器中输入面板显示的地址。</p>
+            </li>
+          </ol>
+          <div class="source">
+            <a href="https://cnb.cool/latsummer/SC_pad/-/releases" target="_blank" rel="noopener">CNB 国内下载 ↗</a
+            ><a href="https://github.com/Latsummer/SC_pad/releases" target="_blank" rel="noopener"
+              >GitHub 发行版 ↗</a
+            >
+          </div>
+        </section>
+        <footer>
+          <span>SC-Hub 是玩家制作的《星际公民》辅助工具，与 Cloud Imperium Games 无隶属关系。</span
+          ><a href="#home">返回顶部 ↑</a>
+        </footer>
+      </div>
+    </main>
+    <dialog id="downloads" aria-labelledby="download">
+      <button aria-label="关闭">×</button>
+      <h3 id="download">下载 SC-Hub</h3>
+      <p>在发行页选择最新的 SC-Hub Windows x64 压缩包，解压后运行 sc-hub.exe。</p>
+      <a href="https://cnb.cool/latsummer/SC_pad/-/releases" target="_blank" rel="noopener"
+        >CNB 发行版 <small>国内推荐 ↗</small></a
+      >
+      <a href="https://github.com/Latsummer/SC_pad/releases" target="_blank" rel="noopener"
+        >GitHub 发行版 <small>GitHub ↗</small></a
+      >
+    </dialog>
+    <dialog id="viewer" aria-labelledby="caption">
+      <div class="tools">
+        <h3 id="caption"></h3>
+        <button class="icon" id="smaller" aria-label="缩小">
+          <svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+        </button>
+        <button class="icon" id="larger" aria-label="放大">
+          <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></svg>
+        </button>
+        <button class="icon" id="close" aria-label="关闭预览" autofocus>
+          <svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5" /></svg>
+        </button>
+      </div>
+      <div id="pan" tabindex="0" aria-label="滑动查看图片"><img alt="" draggable="false" /></div>
+    </dialog>
+  </body>
+</html>
