@@ -43,7 +43,7 @@ html[data-theme="misc"] {
   .brand-mark img { display: none; }
   .brand-mark .misc-mark { display: block; filter: none; }
   .brand-copy .eyebrow { color: var(--amber); letter-spacing: .06em; }
-  #theme-picker { background: #111819; border: 1px solid var(--line-strong); border-radius: 9px; }
+  #theme-picker { --picker-accent: var(--amber); background: #111819; border-radius: 9px; }
   .view-switch button.is-active { color: var(--amber); }
   .view-switch button.is-active::after { background: var(--cyan); border-radius: 5px; transform: none; }
 }

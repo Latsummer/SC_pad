@@ -1,5 +1,4 @@
 #theme-picker [data-ship-theme="drake"] img {
-  object-fit: cover;
   filter: invert(72%) sepia(80%) saturate(880%) hue-rotate(332deg) brightness(1.05);
 }
 .drake-mark { display: none; }
@@ -51,7 +50,6 @@ html[data-theme="drake"] {
   .view-switch button.is-active::after { background: var(--cyan); box-shadow: none; }
   #theme-picker { background: #22231f; border-radius: 3px; border-color: var(--line-strong); }
   #theme-picker button { border-radius: 2px; }
-  #theme-picker button[aria-pressed=true] { background: #f8ad4521; }
   .status-panel, .walk-dashboard .walk-card {
     border: 1px solid #555547; border-radius: 3px;
     background: var(--panel); box-shadow: inset 0 0 18px #0008;
@@ -558,19 +556,9 @@ html[data-theme="drake"] {
     transform: translateY(1.5px); filter: brightness(.9);
     transition-duration: .05s; transition-timing-function: ease-out;
   }
-  #theme-picker button {
-    border: 1px solid transparent; border-radius: 2px;
-    transition: background .14s, border-color .14s, box-shadow .14s, transform .22s cubic-bezier(.18,1.65,.38,1);
-    -webkit-tap-highlight-color: transparent; user-select: none;
-  }
   #theme-picker button[aria-pressed=true] {
-    border-color: #65553d; border-top-color: #9d7c51;
     background: linear-gradient(170deg, #4d402f, #2b2821);
     box-shadow: inset 0 1px #ffe4b62e, inset 0 -2px 3px #0007, 0 2px 3px #0008;
-  }
-  #theme-picker button:active {
-    transform: translateY(1.5px); filter: brightness(.9);
-    transition-duration: .05s; transition-timing-function: ease-out;
   }
   .status-footer::before { content: ""; width: 46px; height: 9px; background: var(--hazard); }
   @media (max-height: 740px), (max-width: 1000px) {

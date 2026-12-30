@@ -29,6 +29,7 @@ html[data-theme="anvil"] {
   .brand-mark img { display: none; }
   .brand-mark .anvil-mark { display: block; height: auto; }
   .brand-copy .eyebrow { color: var(--cyan); letter-spacing: .16em; }
+  #theme-picker { border-radius: 4px; border-top-color: var(--cyan); }
   .view-switch button.is-active { background: var(--cyan); color: #04241e; }
   .view-switch button.is-active::after { display: none; }
 }

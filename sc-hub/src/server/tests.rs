@@ -399,6 +399,7 @@ async fn control_and_display_surfaces_expose_separate_routes() {
         "/themes/gatac.css",
         "/themes/sdr-wide-gamut.css",
         "/themes/compact-ship.css",
+        "/themes/theme-picker.css",
         "/assets/sc-logo-aegis.svg",
         "/assets/sc-logo-gatac.svg",
         "/drake-reveal.js",

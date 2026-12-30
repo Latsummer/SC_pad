@@ -1,5 +1,4 @@
 .brand-mark .kruger-mark, .kruger-starting .console { display: none; }
-#theme-picker { max-height: 80dvh; overflow-y: auto; }
 #theme-picker [data-ship-theme="kruger"] img,
 html[data-theme="kruger"] .brand-mark .kruger-mark, .kruger-boot img { filter: invert(91%) sepia(20%) saturate(420%); }
 .kruger-boot {
@@ -16,6 +15,11 @@ html[data-theme="kruger"] {
   --k-edge:inset 0 1px #fff5cd12,0 2px #030606;
   --k-rim: inset 0 0 0 2px #050707, inset 0 0 0 3px #5b5a4c, inset 0 0 24px #0009, 0 2px 0 #303634;
   --k-glass: radial-gradient(ellipse at 50% 0%,#20302c70,transparent 70%),#080c0d;
+  #theme-picker {
+    border-color:#847b62; border-radius:28px 14px 14px;
+    background:var(--k-glass); box-shadow:var(--k-rim),0 18px 44px #0009;
+  }
+  #theme-picker button { border-radius:18px 8px 8px; }
   body { background: radial-gradient(ellipse at 50% 110%,#1b2b2a,transparent 64%),#090d0f; }
   .brand-mark { width: clamp(54px,6vw,78px); height:clamp(40px,7vh,64px); }
   .brand-mark img { display:none; }
@@ -30,12 +34,17 @@ html[data-theme="kruger"] {
   .screen-toggle { border-radius:50%; }
 }
 html[data-theme="kruger"][data-view="ship"] {
+  --k-key-radius:10px;
+  --k-key-arc:clamp(18px,4vmin,42px);
   .status-panel, .controls-panel {
-    padding:clamp(6px,1vw,15px); background:var(--k-glass);
+    --k-panel-padding:clamp(6px,1vw,15px);
+    --k-panel-arc:clamp(32px,6vw,96px);
+    padding:var(--k-panel-padding); background:var(--k-glass);
     border:1px solid #847b62; box-shadow:var(--k-rim);
-    border-radius:clamp(32px,6vw,96px) 20px 28px 20px;
+    border-radius:28px;
   }
-  .controls-panel { border-radius:20px clamp(32px,6vw,96px) 20px 28px; }
+  .status-panel { border-top-left-radius:var(--k-panel-arc); }
+  .controls-panel { border-top-right-radius:var(--k-panel-arc); }
   .module-head h2 { color:var(--text-soft); letter-spacing:.12em; }
   .shield-engraving > .kruger-dial { display:inline; color:#caba927f; }
   .flight-grid .flight-tape { display:block; width:100%; max-height:2.5vh; }
@@ -87,9 +96,11 @@ html[data-theme="kruger"][data-view="ship"] {
     &:is(.minor,.major) span { color:color-mix(in srgb,#180f09 calc(100% * var(--lit)),var(--lamp)); }
   }
   .control-grid .control-card, .power-primary .power-toggle {
-    background:var(--k-key); border:1px solid #655f50; border-radius:14px;
+    background:var(--k-key); border:1px solid #655f50; border-radius:var(--k-key-radius);
     color:var(--text-soft); box-shadow:var(--k-edge);
   }
+  .power-primary .power-toggle { border-top-left-radius:var(--k-key-arc); }
+  .control-grid .control-card { border-top-right-radius:var(--k-key-arc); }
   /* Light spills from the glyph, independently of the adjacent accessory. */
   .control-grid .control-card::after, .power-primary .power-toggle::after { display:none; }
   .control-grid .control-card::before, .power-primary .power-toggle::before {
@@ -97,7 +108,7 @@ html[data-theme="kruger"][data-view="ship"] {
     background:radial-gradient(ellipse 55% 68% at 50% 36%,#65efc839,transparent 92%);
     transition:opacity .3s ease-out;
   }
-  .control-grid .control-card:has(.control-accessory)::before { right:max(35%,50px); }
+  .control-grid .control-card:has(.control-accessory)::before { right:max(35%,50px); border-radius:0; }
   .power-primary .power-toggle::before {
     background:radial-gradient(ellipse 50% 79% at 35% 50%,#65efc838,transparent 95%);
   }
@@ -117,7 +128,10 @@ html[data-theme="kruger"][data-view="ship"] {
   .control-grid div.control-card:active, .controls-content #quantum-control:active { transform:none; filter:none; }
   .controls-content #quantum-control {
     background:radial-gradient(ellipse,#162822,#070b0b 72%); border:1px solid #746d59;
-    border-radius:16px 42px 16px 16px; box-shadow:var(--k-rim);
+    /* Keep the top-right arcs concentric across the panel padding and 1px border. */
+    border-radius:var(--k-key-radius);
+    border-top-right-radius:calc(var(--k-panel-arc) - var(--k-panel-padding) - 1px);
+    box-shadow:var(--k-rim);
     .kruger-drive { display:block; z-index:1; }
     .k-instrument { transform-origin:0 28px; }
     .k-passage { opacity:0; }

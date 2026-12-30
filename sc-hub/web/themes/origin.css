@@ -27,6 +27,11 @@ html[data-theme="origin"] {
     background: linear-gradient(#07183194, #08193520 34%, #04173347 68%, #07172bba);
   }
   .topbar { border: none; }
+  #theme-picker {
+    background: linear-gradient(145deg,#214872,#0b1e3a);
+    border-radius: 26px; box-shadow: var(--edge), 0 16px 40px #0006;
+  }
+  #theme-picker button { border-radius: 18px; }
   .brand { gap: var(--pad); }
   .brand-mark img:not(.origin-mark) { display: none; }
   .brand-mark { width: clamp(78px,8vw,115px); color: white; }

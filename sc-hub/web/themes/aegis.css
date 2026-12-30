@@ -1,6 +1,4 @@
 #theme-picker [data-ship-theme="aegis"] img {
-  width: 72px;
-  height: 60px;
   filter: invert(1) hue-rotate(180deg) saturate(4);
 }
 .brand-mark .aegis-mark { display: none; }
