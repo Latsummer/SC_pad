@@ -28,7 +28,11 @@ function request(path,mode='cors'){
  assert.equal(await (await request('/missions/details-01-abcdef123456.json')).text(),'detail');
  assert.equal(network.length,0,'warm navigation and versioned data must not contact or wait for the network');
  fetchMode='online';assert.equal(await (await request('/missions/index.json?v=abcdef123456')).text(),'new','new data hash cannot hit the old cache');
+ await request('/sc-hub?from=video','navigate');
+ assert.ok(store.has(scope+'sc-hub/'),'SC-Hub must cache the normalized page URL');
  fetchMode='offline';store.set(scope+'theme.js',new Response('offline fallback'));
+ assert.equal(await (await request('/sc-hub/','navigate')).text(),'new');
+ assert.equal((await request('/sc-hub/latest.json')).type,'error','the launcher manifest cannot use the homepage fallback');
  assert.equal(await (await request('/theme.js')).text(),'offline fallback');
  store.delete(scope+'missions.html');assert.equal((await request('/missions.html','navigate')).type,'error','missing task shell cannot fall back to a different page');
  let intercepted=false;listeners.fetch({request:{url:'https://example.org/data',method:'GET'},respondWith(){intercepted=true;}});assert.equal(intercepted,false);

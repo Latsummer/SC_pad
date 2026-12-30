@@ -1,4 +1,4 @@
-const CACHE_NAME = "xinghang-assistant-c2700034a106394e";
+const CACHE_NAME = "xinghang-assistant-743a24d940171e88";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -61,7 +61,9 @@ self.addEventListener("fetch", (event) => {
   const relative=url.pathname.slice(scope.pathname.length);
   const page=request.mode==='navigate' && ['', 'index.html','blueprints.html','missions.html','freight.html'].includes(relative);
   const immutable=/^[a-f0-9]{12}$/.test(url.searchParams.get('v') || '') || /details-[a-f0-9]+-[a-f0-9]+\.json$/.test(relative);
-  const key=page?new URL(relative || 'index.html',scope).href:request;
+  // SC-Hub 两种入口共用离线副本，在线访问仍优先请求网络。
+  const hubHome=request.mode==='navigate' && (relative==='sc-hub' || relative==='sc-hub/');
+  const key=hubHome ? new URL('sc-hub/',scope).href : page ? new URL(relative || 'index.html',scope).href : request;
   event.respondWith((async()=>{
     const cache=await caches.open(CACHE_NAME);
     const cached=await cache.match(key);
