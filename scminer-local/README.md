@@ -234,6 +234,12 @@ make missions-build
 
 各页面的页眉版本统一读取 `dist/site-config.js` 的 `gameVersion`，当前为 `4.10.3-LIVE`。更新显示版本只修改此处，再运行根目录 `make site-cache`。原始数据版本及归档来源独立保留，不随显示文案改变。
 
+## SC-Hub 主页
+
+`dist/sc-hub/index.html` 对应 `/sc-hub/`。矿站工具页的「SC-Hub」和产品页的「星航助手」可相互跳转。根路径和 PWA 启动页仍为找矿工具。
+
+主页直接使用静态文件，无需录屏台或额外构建。厂商列表在 `sc-hub/home.js`，标志在 `sc-hub/logos/`，预览图在 `sc-hub/screens/`，按 `<厂商标识>-ship.webp` 和 `<厂商标识>-walk.webp` 命名。使用不含玩家 ID 的演示截图。矿站离线安装只预缓存入口图标，预览图随主题选择加载。
+
 ## SC Hub 更新清单
 
 正式部署时用 Python 3.9+ 和已登录的 GitHub CLI 生成 `dist/sc-hub/latest.json`，无需手工维护。脚本从已发布且包含 Windows ZIP 的稳定版本中选最高版本，再对 CNB 公开下载地址发送 HEAD 请求，仅在同名 ZIP 返回 200 且大小匹配时启用 CNB 镜像。清单同时保留 `gitee: false` 供旧启动器识别，新启动器改用 `cnb` 字段。清单只供原生启动器读取，不加入 PWA 离线资源。

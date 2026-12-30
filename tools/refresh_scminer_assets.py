@@ -28,7 +28,7 @@ def refresh(dist):
     match=re.search(r'const APP_SHELL = (\[[\s\S]*?\]);',text)
     if not match:raise ValueError('Cannot find APP_SHELL')
     # Keep one canonical URL per asset, including the exact HTML script versions.
-    shell=['./','./index.html','./blueprints.html','./missions.html','./freight.html','./manifest.webmanifest','./icons/icon.svg?v=xinghang-2','./icons/icon-192.png','./icons/icon-512.png','./icons/apple-touch-icon.png?v=xinghang-2']
+    shell=['./','./index.html','./blueprints.html','./missions.html','./freight.html','./manifest.webmanifest','./icons/icon.svg?v=xinghang-2','./icons/sc-hub.svg','./icons/icon-192.png','./icons/icon-512.png','./icons/apple-touch-icon.png?v=xinghang-2']
     shell+=['./'+name+'?v='+digest for name,digest in versions.items()]
     text=text[:match.start(1)]+json.dumps(shell,ensure_ascii=False,indent=2)+text[match.end(1):]
     worker=re.sub(r'const CACHE_NAME = \"[^\"]+\";', 'const CACHE_NAME = \"release\";',text)
