@@ -95,6 +95,37 @@ pub(super) async fn try_handle(
         "/api/source/disconnect" if method == "POST" => {
             send_control(stream, hub, ControlCommand::Disconnect).await?;
         }
+        "/api/notifications" | "/api/notifications/test" if method == "POST" => {
+            let input = request_json(request);
+            if !request.json_content || !input.is_object() {
+                send_json(
+                    stream,
+                    "415 Unsupported Media Type",
+                    &json!({"ok":false,"error":"需要 JSON 请求"}),
+                )
+                .await?;
+                return Ok(true);
+            }
+            let (reply, result) = tokio::sync::oneshot::channel();
+            let command = if request.path == "/api/notifications/test" {
+                let Some(address) = input["address"].as_str() else {
+                    send_json(
+                        stream,
+                        "400 Bad Request",
+                        &json!({"ok":false,"error":"请提供 Bark 地址或留空复用"}),
+                    )
+                    .await?;
+                    return Ok(true);
+                };
+                ControlCommand::TestNotification {
+                    address: address.into(),
+                    reply,
+                }
+            } else {
+                ControlCommand::SaveNotifications { input, reply }
+            };
+            finish_settings_update(stream, hub, command, result).await?;
+        }
         "/api/settings" if method == "POST" => {
             if !request.json_content {
                 send_json(
@@ -266,6 +297,8 @@ async fn finish_settings_update(
     command: ControlCommand,
     result: tokio::sync::oneshot::Receiver<Result<(), String>>,
 ) -> io::Result<()> {
+    let testing = matches!(command, ControlCommand::TestNotification { .. });
+    let seconds = if testing { 7 } else { 3 };
     if let Err(error) = hub.send_control(command) {
         send_json(
             stream,
@@ -275,9 +308,10 @@ async fn finish_settings_update(
         .await?;
         return Ok(());
     }
-    let response = match timeout(Duration::from_secs(3), result).await {
+    let response = match timeout(Duration::from_secs(seconds), result).await {
         Ok(Ok(Ok(()))) => json!({"ok": true}),
         Ok(Ok(Err(error))) => json!({"ok": false, "error": error}),
+        _ if testing => json!({"ok": false, "error": "测试通知发送超时"}),
         _ => json!({"ok": false, "error": "配置应用超时"}),
     };
     let status = if response["ok"] == true {

@@ -18,6 +18,7 @@ let feedbackTimer = null;
 let replayStageSignature = '';
 let scrubTimer = null;
 let settingsDirty = false;
+let notificationsDirty = false;
 let settingsFeedbackTimer = null;
 
 function isObject(value) {
@@ -322,6 +323,83 @@ async function refreshSerialPorts() {
   }
 }
 
+function renderNotifications() {
+  const saved = runtime.notifications;
+  if (!saved) return;
+  if (!notificationsDirty) {
+    $('#bark-enabled').checked = saved.enabled;
+    $('#arrival-enabled').checked = saved.arrival;
+    $('#arrival-lead').value = saved.lead_seconds;
+    $('#arrival-ignore').value = saved.ignore_seconds;
+  }
+  $('#clear-bark-row').hidden = !saved.address_saved;
+  $('#bark-address').placeholder = saved.address_saved
+    ? '已保存，留空复用或粘贴新地址' : 'https://api.day.app/设备密钥';
+  $('#notification-status').textContent = notificationsDirty ? '有未保存修改'
+    : saved.enabled && saved.arrival ? '量子抵达提醒已开启' : '自动提醒已关闭';
+}
+
+function bindNotifications() {
+  const form = $('#notifications');
+  const address = $('#bark-address');
+  const clear = $('#clear-bark');
+  const feedback = $('#notification-feedback');
+  const test = $('#test-bark');
+  const enabled = $('#bark-enabled');
+  form.addEventListener('input', () => {
+    notificationsDirty = true;
+    feedback.textContent = '';
+    renderNotifications();
+  });
+  clear.addEventListener('change', () => {
+    if (clear.checked) {
+      address.value = '';
+      enabled.checked = false;
+    }
+    address.disabled = enabled.disabled = test.disabled = clear.checked;
+  });
+
+  async function submit(testing) {
+    const payload = {
+      enabled: enabled.checked,
+      arrival: $('#arrival-enabled').checked,
+      lead_seconds: Number($('#arrival-lead').value),
+      ignore_seconds: Number($('#arrival-ignore').value),
+    };
+    if (clear.checked || address.value.trim()) payload.address = address.value.trim();
+    feedback.classList.remove('is-error');
+    feedback.textContent = testing ? '正在发送…' : '正在保存…';
+    const controls = [...form.querySelectorAll('fieldset, button[type="submit"]')];
+    controls.forEach(el => { el.disabled = true; });
+    try {
+      if (testing) {
+        await postJson('/api/notifications/test', { address: address.value.trim() });
+        feedback.textContent = 'Bark 已接受测试通知，请在手机上查看';
+      } else {
+        await postJson('/api/notifications', payload);
+        const session = await (await fetch('/api/session')).json();
+        runtime = session.runtime;
+        notificationsDirty = false;
+        address.value = '';
+        clear.checked = address.disabled = enabled.disabled = test.disabled = false;
+        renderNotifications();
+        feedback.textContent = '通知设置已保存并应用';
+      }
+    } catch (error) {
+      feedback.classList.add('is-error');
+      feedback.textContent = error.message;
+    } finally {
+      controls.forEach(el => { el.disabled = false; });
+    }
+  }
+
+  test.addEventListener('click', () => submit(true));
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    submit(false);
+  });
+}
+
 function render() {
   renderConnection();
   renderRecording();
@@ -329,6 +407,7 @@ function render() {
   renderDisplayLink();
   renderDisplaySwitches();
   renderSettings();
+  renderNotifications();
 }
 
 async function refreshRecordings(preferredPath = '') {
@@ -408,6 +487,7 @@ function stepStage(direction) {
 }
 
 function bindControls() {
+  bindNotifications();
   const settingInputs = [
     '#setting-display-port', '#setting-display-host',
     '#setting-telemetry-host', '#setting-telemetry-port',

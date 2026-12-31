@@ -507,6 +507,7 @@ button:disabled {
   font-size: 12px;
 }
 
+.check-field[hidden],
 .transport-empty[hidden],
 .transport-body[hidden] {
   display: none;
@@ -644,11 +645,19 @@ button:disabled {
   align-items: center;
 }
 
+.notification-times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+#notification-feedback,
 #settings-feedback {
   color: #c9b784;
   font-size: 11px;
 }
 
+#notification-feedback.is-error,
 #settings-feedback.is-error {
   color: #ff8e82;
 }

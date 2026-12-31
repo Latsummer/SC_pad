@@ -258,6 +258,59 @@
         </div>
         <p class="panel-note">设置保存在当前用户的 sc-hub 配置目录 JSON 中。控制面自身端口通过启动参数 <code>--control-port</code> 指定。</p>
       </section>
+
+      <form class="control-panel settings-panel" id="notifications" autocomplete="off">
+        <header class="panel-head">
+          <div>
+            <span class="panel-index">06</span>
+            <h2>消息通知</h2>
+          </div>
+          <span class="panel-meta" id="notification-status">读取中…</span>
+        </header>
+        <div class="settings-grid">
+          <fieldset class="settings-group">
+            <legend>推送渠道</legend>
+            <label class="check-field">
+              <input id="bark-enabled" type="checkbox">
+              <span>启用 Bark 手机通知</span>
+            </label>
+            <div class="field-row serial-row">
+              <label class="field">
+                <span>推送地址</span>
+                <input id="bark-address" type="password" autocomplete="off" spellcheck="false" maxlength="2048" placeholder="https://api.day.app/设备密钥">
+              </label>
+              <button id="test-bark" class="scan-button" type="button">发送测试通知</button>
+            </div>
+            <label class="check-field" id="clear-bark-row" hidden>
+              <input id="clear-bark" type="checkbox">
+              <span>保存时清除已存地址并关闭通知</span>
+            </label>
+            <p class="panel-note">从 Bark 复制推送链接。地址含设备密钥，会以明文保存在本机配置文件中。</p>
+          </fieldset>
+          <fieldset class="settings-group">
+            <legend>飞船提醒</legend>
+            <label class="check-field">
+              <input id="arrival-enabled" type="checkbox" checked>
+              <span>量子航行即将抵达</span>
+            </label>
+            <div class="notification-times">
+              <label class="field">
+                <span>提前提醒（秒）</span>
+                <input id="arrival-lead" type="number" min="1" max="3600" required value="20">
+              </label>
+              <label class="field">
+                <span>忽略短途（秒以内）</span>
+                <input id="arrival-ignore" type="number" min="0" max="3600" required value="30">
+              </label>
+            </div>
+            <p class="panel-note">仅实时遥测触发，每段航程提醒一次。短途设为 0 时，所有航程都提醒。</p>
+          </fieldset>
+        </div>
+        <div class="button-row settings-actions">
+          <button class="primary-button" type="submit" id="save-notifications">保存并应用</button>
+          <span id="notification-feedback" role="status"></span>
+        </div>
+      </form>
     </div>
 
     <footer class="control-footer">
