@@ -84,7 +84,7 @@ let telemetryRuntime = {
 };
 let transportRevision = -1;
 let renderedSourceMode = '';
-let allowedActionNames = [];
+let actionSource = null;
 let telemetryEventSource = null;
 let telemetryFeedback = '';
 let telemetryFeedbackTimer = null;
@@ -1812,11 +1812,13 @@ function renderControls() {
 
   const cruiseToggle = document.querySelector('[data-cruise-toggle]');
   if (cruiseToggle) {
-    const coupled = Boolean(dashboardState.controls.coupled);
-    const enabled = coupled && Boolean(dashboardState.controls.cruise);
+    const enabled = dashboardState.controls.cruise;
+    const pending = dashboardState.controlPending.has('cruise');
     cruiseToggle.classList.toggle('is-on', enabled);
-    cruiseToggle.disabled = liveTelemetry;
-    cruiseToggle.title = liveTelemetry ? '定速巡航（仅显示状态）' : '定速巡航';
+    cruiseToggle.disabled = liveTelemetry && (pending || !cruiseAction());
+    cruiseToggle.title = pending ? '等待定速巡航遥测确认'
+      : cruiseToggle.disabled ? '定速巡航（仅显示状态）' : '定速巡航';
+    cruiseToggle.setAttribute('aria-busy', String(pending));
     cruiseToggle.setAttribute('aria-checked', String(enabled));
     cruiseToggle.setAttribute('aria-disabled', String(cruiseToggle.disabled));
   }
@@ -2238,9 +2240,7 @@ function renderTopbar() {
 
   const theme = presentation.current();
   eyebrow.textContent = theme.manufacturer;
-  const cruiseMode =
-    dashboardState.quantumThermalPhase !== 'off' ||
-    (!liveTelemetry && dashboardState.controls.coupled && dashboardState.controls.cruise);
+  const cruiseMode = dashboardState.quantumThermalPhase !== 'off' || dashboardState.controls.cruise;
   const operatorMode = cruiseMode ? '巡航' : '战斗';
   const modeElement = document.querySelector('#operator-mode');
   modeElement.textContent = operatorMode;
@@ -3012,7 +3012,10 @@ function initializeDashboard() {
     renderControls();
   });
   document.querySelector('[data-cruise-toggle]').addEventListener('click', () => {
-    if (liveTelemetry) return;
+    if (liveTelemetry) {
+      void switchCruise();
+      return;
+    }
     dashboardState.controls.coupled = true;
     dashboardState.controls.cruise = !dashboardState.controls.cruise;
     renderControls();
@@ -3194,30 +3197,80 @@ async function switchFlightMode(key) {
   confirmFlightMode();
 }
 
-async function loadAllowedActions() {
-  if (!liveTelemetry) return allowedActionNames;
+function cruiseAction() {
+  if (!actionSource || walkState.occupancy !== 'ship') return null;
+  const settings = transportState.vehicle?.flight?.settings;
+  // Live recordings report enabled=false even when cruise can be turned on.
+  const active = settings?.ifcs_cruise_mode?.active;
+  if (typeof active !== 'boolean' || active !== dashboardState.controls.cruise) return null;
+  if (!active && settings.ifcs_coupled?.active !== true) return null;
+  const action = active ? 'v_ifcs_throttle_set_normal' : 'v_ifcs_throttle_set_sticky';
+  if (actionSource.names.has(action)) return action;
+  return actionSource.names.has('v_ifcs_throttle_swap_mode') ? 'v_ifcs_throttle_swap_mode' : null;
+}
+
+async function switchCruise() {
+  const action = cruiseAction();
+  if (!action || dashboardState.controlPending.has('cruise')) return;
+  dashboardState.controlPending.set('cruise', !dashboardState.controls.cruise);
+  const timer = setTimeout(() => {
+    clearTelemetryPending('cruise');
+    showTelemetryFeedback('遥测未确认定速巡航切换');
+    scheduleTelemetryRender();
+  }, 2500);
+  dashboardState.controlTimers.set('cruise', timer);
+  scheduleTelemetryRender();
+  const accepted = await triggerTelemetryAction(action);
+  if (!accepted && dashboardState.controlTimers.get('cruise') === timer) {
+    clearTelemetryPending('cruise');
+    scheduleTelemetryRender();
+  }
+}
+
+// The SDK can publish its actions after the connection event. Retry an empty
+// list on heartbeat and keep late responses scoped to their original source.
+function syncAllowedActions(retry = false) {
+  const mode = telemetrySourceCommandable() && telemetryRuntime.source.connected
+    ? telemetryRuntime.source.mode : null;
+  if (mode !== (actionSource?.mode ?? null)) {
+    clearTelemetryPending('cruise');
+    actionSource = mode ? { mode, names: new Set() } : null;
+    scheduleTelemetryRender();
+  } else if (!retry) {
+    return;
+  }
+  if (actionSource && !actionSource.names.size && !actionSource.loading) {
+    actionSource.loading = loadAllowedActions(actionSource);
+  }
+}
+
+async function loadAllowedActions(source) {
   try {
     const response = await fetch('/api/actions');
     if (response.ok) {
       const actions = await response.json();
-      if (Array.isArray(actions)) {
-        allowedActionNames = actions.map((action) => action.action_name).filter(Boolean);
+      if (source === actionSource && Array.isArray(actions)) {
+        source.names = new Set(actions.map((action) => action.action_name).filter(Boolean));
+        scheduleTelemetryRender();
       }
     }
   } catch {
     // The connection status rendered above already exposes telemetry failures.
+  } finally {
+    source.loading = null;
   }
-  return allowedActionNames;
 }
 
-let allowedActionsLoadedFor = '';
 async function triggerTelemetryActionFromCandidates(candidates) {
-  if (!telemetrySourceCommandable()) {
+  syncAllowedActions(true);
+  const source = actionSource;
+  if (!source) {
     showTelemetryFeedback('当前数据源不能下发控制指令');
     return false;
   }
-  if (!allowedActionNames.length) await loadAllowedActions();
-  const actionName = candidates.find((candidate) => allowedActionNames.includes(candidate));
+  if (source.loading) await source.loading;
+  if (source !== actionSource) return false;
+  const actionName = candidates.find((candidate) => source.names.has(candidate));
   if (!actionName) {
     showTelemetryFeedback('当前游戏未提供这项指令');
     return false;
@@ -3375,7 +3428,7 @@ function mapTelemetryVehicle(vehicle) {
   const settings = vehicle.flight?.settings;
   const active = entry => (entry?.active ?? entry?.enabled) === true;
   dashboardState.controls.coupled = active(settings?.ifcs_coupled);
-  dashboardState.controls.cruise = active(settings?.ifcs_cruise_mode);
+  dashboardState.controls.cruise = settings?.ifcs_cruise_mode?.active === true;
   dashboardState.controls['light-amp'] = settings?.flight_light_amplification === true;
   dashboardState.controls.lights = vehicle.lights_enabled === true;
   dashboardState.telemetryAnnunciators = vehicle.annunciators ?? null;
@@ -3642,6 +3695,8 @@ function applyTelemetryState() {
     dashboardState.atcState = 'idle';
   }
   if (actor) mapTelemetryActor(actor);
+  const cruise = cruiseAction();
+  reconcileTelemetryTransition('cruise', dashboardState.controls.cruise, !cruise || sourceChanged);
   if (vehicle && vehicleHasIdentity(vehicle)) {
     shipIdentityKnown = true;
   } else if (walkState.occupancy === 'ship' && previous !== 'ship') {
@@ -3674,7 +3729,7 @@ function applyTelemetryState() {
   }
   const ship = dashboardState;
   renderChanged(renderTopbar, ship.telemetryVehicle?.name,
-    ship.telemetryVehicle?.master_mode?.mode, ship.quantumThermalPhase);
+    ship.telemetryVehicle?.master_mode?.mode, ship.quantumThermalPhase, ship.controls.cruise);
   renderChanged(render, state);
   renderChanged(renderAlerts, annunciators() || {});
   renderChanged(renderFlight, ship.flight);
@@ -3682,7 +3737,7 @@ function applyTelemetryState() {
   renderChanged(renderQuantum, ship.quantumCooling, ship.quantumThermalPhase, ship.quantumThermalProgress,
     ship.quantumCalibrationActive, ship.quantumCalibrationProgress, ship.quantumRoute,
     telemetrySourceCommandable());
-  renderChanged(renderControls, ship.controls, ship.operatorMode, ship.atcState,
+  renderChanged(renderControls, ship.controls, ship.operatorMode, ship.atcState, cruise,
     [...ship.controlPending], [...ship.telemetryIntermediate]);
   renderChanged(renderFuels, ship.hydrogenFuel, ship.quantumFuel);
 }
@@ -3727,7 +3782,6 @@ function syncDisplayMode() {
   if (pendingMode) clearTimeout(pendingMode.timer);
   pendingMode = null;
   telemetryFeedback = '';
-  allowedActionsLoadedFor = '';
   document.querySelector('.footer-actions').hidden = !demo;
   resetDemo();
   renderWalk();
@@ -3771,11 +3825,7 @@ function renderTelemetryRuntime() {
   }
 
   updateFooterCaption();
-  if (source.connected && allowedActionsLoadedFor !== `${source.mode}:${source.status?.code}`) {
-    allowedActionsLoadedFor = `${source.mode}:${source.status?.code}`;
-    loadAllowedActions();
-  }
-  if (source.mode !== 'live' && source.mode !== 'mock') allowedActionsLoadedFor = '';
+  syncAllowedActions();
 }
 
 function connectTelemetryEvents() {
@@ -3791,6 +3841,7 @@ function connectTelemetryEvents() {
       transportState = isObject(payload.state) ? payload.state : {};
       transportMeta = isObject(payload.meta) ? payload.meta : {};
       transportStatus = isObject(payload.status) ? payload.status : transportStatus;
+      syncAllowedActions();
       scheduleTelemetryRender();
     } catch (error) {
       console.warn('Invalid telemetry snapshot', error);
@@ -3818,6 +3869,7 @@ function connectTelemetryEvents() {
       }
       if (isObject(payload.meta)) Object.assign(transportMeta, payload.meta);
       renderTelemetryRuntime();
+      if (event.type === 'heartbeat') syncAllowedActions(true);
     } catch (error) {
       console.warn('Invalid telemetry status', error);
     }
@@ -3839,6 +3891,7 @@ function connectTelemetryEvents() {
   telemetryEventSource.onerror = () => {
     transportState = {};
     transportStatus = { code: 'disconnected' };
+    syncAllowedActions();
     scheduleTelemetryRender();
     document.querySelector('#connection-label').textContent = '页面已断开';
     document.querySelector('#connection-dot').className = 'live-dot is-error';
