@@ -113,19 +113,19 @@ function renderRecording() {
   const recording = runtime.recording || {};
   const name = $('#record-name');
   if (recording.active) {
-    name.readOnly = true;
+    name.disabled = true;
     name.value = recording.base_path.split(/[\\/]/).pop();
-  } else if (name.readOnly) {
-    name.readOnly = false;
-    name.value = '';
-  }
-  if (recording.active) {
     const megabytes = (Number(recording.current_bytes || 0) / 1024 / 1024).toFixed(1);
     $('#recording-status').textContent = `录制中 · ${megabytes} MB · 第 ${recording.segment_index || 1} 段`;
-  } else if (recording.stopped) {
-    $('#recording-status').textContent = `已停止 · ${recording.frames || 0} 帧`;
   } else {
-    $('#recording-status').textContent = '未录制';
+    // Only suggest a name on first load or when a recording ends.
+    if (name.disabled || !name.defaultValue) {
+      name.disabled = false;
+      name.defaultValue = defaultRecordingName();
+      name.value = name.defaultValue;
+    }
+    $('#recording-status').textContent = recording.stopped
+      ? `已停止 · ${recording.frames || 0} 帧` : '未录制';
   }
   const mode = runtime.source?.mode;
   $('#recording-start').disabled = !['live', 'mock'].includes(mode) || Boolean(recording.active);
@@ -553,10 +553,12 @@ function bindControls() {
       .catch((error) => showFeedback(error.message));
   });
   $('#recording-start').addEventListener('click', async () => {
+    const name = $('#record-name');
+    const customName = name.value.trim();
     try {
       await postJson('/api/recordings/start', {
         directory: $('#record-directory').value.trim(),
-        name: $('#record-name').value.trim() || defaultRecordingName(),
+        name: customName && customName !== name.defaultValue ? customName : defaultRecordingName(),
         segment_mb: Number($('#record-segment').value),
       });
       showFeedback('录制已开始');

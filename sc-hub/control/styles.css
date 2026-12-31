@@ -421,6 +421,12 @@ input[type="range"] {
   font: 500 12px "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
 }
 
+.recording-panel input:disabled {
+  color: #999da1;
+  background: #202326;
+  cursor: not-allowed;
+}
+
 .control-panel input:focus,
 .control-panel select:focus {
   border-color: rgba(244, 189, 53, 0.72);
