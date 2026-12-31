@@ -28,6 +28,7 @@ impl Service {
                 stop_recording(&mut self.recorder, &mut self.recording_status);
                 match RecordingWriter::create(&path, segment_mb) {
                     Ok(writer) => {
+                        eprintln!("Recording telemetry to {}.", writer.base_path().display());
                         self.recording_status = writer.status();
                         self.recorder = Some(writer);
                         self.last_error = None;
@@ -46,7 +47,6 @@ impl Service {
                                 self.config_error = Some(format!("录制设置保存失败：{error}"));
                             }
                         }
-                        eprintln!("Recording telemetry to {}.", path.display());
                     }
                     Err(error) => {
                         self.recorder = None;

@@ -114,7 +114,9 @@ GitHub 发布成功后，`sync-cnb-release` 会下载已发布的 Windows ZIP，
 
 ## 录制、上传与回放
 
-控制面的“录制”区可以直接指定保存目录、文件名和单片大小。单片大小限制为 50–80 MB，默认 64 MB；写入下一条会超过上限时自动切分，例如 `flight.jsonl`、`flight.part0002.jsonl`。录制文件写在指定目录，每行是原始遥测 JSONL，包含 `protobuf_base64` 和 `received_at_unix_ms`。动作 allowlist 变化也会写入同一个 JSONL，记录类型为 `triggerable_actions`。
+每次点击“开始录制”都会新建文件。文件名留空时，按点击时的本地时间以“年-月日-时分秒”命名，例如 `2026-1231-123045.jsonl`。手填的文件名仅用于本次录制。同一秒内再次录制或文件重名时，自动追加 `-2`、`-3` 等序号，不覆盖已有文件。
+
+控制面的“录制”区可以指定保存目录和单片大小。单片大小限制为 50–80 MB，默认 64 MB。写入下一条会超过上限时自动切分，例如 `flight.jsonl`、`flight.part0002.jsonl`。录制文件写在指定目录，每行是原始遥测 JSONL，包含 `protobuf_base64` 和 `received_at_unix_ms`。动作 allowlist 变化也会写入同一个 JSONL，记录类型为 `triggerable_actions`。
 
 开始录制成功后，保存目录和单片大小会写回配置文件，作为下次启动的默认值。
 

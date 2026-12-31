@@ -37,7 +37,9 @@ function formatClock(milliseconds) {
 function defaultRecordingName() {
   const date = new Date();
   const pad = (value) => String(value).padStart(2, '0');
-  return `flight-${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+  const day = `${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
+  const time = `${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+  return `${date.getFullYear()}-${day}-${time}`;
 }
 
 function showFeedback(message) {
@@ -109,6 +111,14 @@ function renderConnection() {
 
 function renderRecording() {
   const recording = runtime.recording || {};
+  const name = $('#record-name');
+  if (recording.active) {
+    name.readOnly = true;
+    name.value = recording.base_path.split(/[\\/]/).pop();
+  } else if (name.readOnly) {
+    name.readOnly = false;
+    name.value = '';
+  }
   if (recording.active) {
     const megabytes = (Number(recording.current_bytes || 0) / 1024 / 1024).toFixed(1);
     $('#recording-status').textContent = `录制中 · ${megabytes} MB · 第 ${recording.segment_index || 1} 段`;
@@ -546,7 +556,7 @@ function bindControls() {
     try {
       await postJson('/api/recordings/start', {
         directory: $('#record-directory').value.trim(),
-        name: $('#record-name').value.trim(),
+        name: $('#record-name').value.trim() || defaultRecordingName(),
         segment_mb: Number($('#record-segment').value),
       });
       showFeedback('录制已开始');
@@ -682,7 +692,6 @@ async function initialize() {
     runtime = isObject(session.runtime) ? session.runtime : runtime;
     const defaults = runtime.defaults || {};
     $('#record-directory').value = defaults.record_directory || 'recordings';
-    $('#record-name').value = defaultRecordingName();
     $('#record-segment').value = String(defaults.segment_mb || 64);
     render();
     connectEvents();

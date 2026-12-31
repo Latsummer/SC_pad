@@ -47,18 +47,22 @@ impl RecordingWriter {
         {
             fs::create_dir_all(parent)?;
         }
-        let file = File::create(path)?;
+        let (base_path, file) = create_recording_file(path)?;
         Ok(Self {
-            base_path: path.to_path_buf(),
+            current_path: base_path.clone(),
+            base_path,
             segment_mb,
             max_bytes: max_bytes.max(1),
             file: BufWriter::new(file),
-            current_path: path.to_path_buf(),
             current_bytes: 0,
             segment_index: 1,
             frames: 0,
             lines: 0,
         })
+    }
+
+    pub fn base_path(&self) -> &Path {
+        &self.base_path
     }
 
     pub fn write_value(&mut self, value: &Value) -> io::Result<WriteOutcome> {
@@ -86,9 +90,10 @@ impl RecordingWriter {
 
     fn rotate(&mut self) -> io::Result<()> {
         self.file.flush()?;
-        self.segment_index = self.segment_index.saturating_add(1);
-        let next_path = segmented_path(&self.base_path, self.segment_index);
-        let file = File::create(&next_path)?;
+        let next_index = self.segment_index.saturating_add(1);
+        let next_path = segmented_path(&self.base_path, next_index);
+        let file = File::create_new(&next_path)?;
+        self.segment_index = next_index;
         self.file = BufWriter::new(file);
         self.current_path = next_path;
         self.current_bytes = 0;
@@ -106,6 +111,29 @@ impl RecordingWriter {
             "frames": self.frames,
             "lines": self.lines,
         })
+    }
+}
+
+fn create_recording_file(path: &Path) -> io::Result<(PathBuf, File)> {
+    let mut candidate = path.to_path_buf();
+    let mut suffix = 2;
+    loop {
+        // A leftover second part would be joined to the new recording on replay.
+        if !segmented_path(&candidate, 2).try_exists()? {
+            match File::create_new(&candidate) {
+                Ok(file) => return Ok((candidate, file)),
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+                Err(error) => return Err(error),
+            }
+        }
+        let mut name = path.file_stem().unwrap_or_default().to_owned();
+        name.push(format!("-{suffix}"));
+        if let Some(extension) = path.extension() {
+            name.push(".");
+            name.push(extension);
+        }
+        candidate = path.with_file_name(name);
+        suffix += 1;
     }
 }
 
@@ -199,6 +227,47 @@ mod tests {
             segmented_path(&base, 2),
             PathBuf::from("/tmp/flight.part0002.jsonl")
         );
+    }
+
+    #[test]
+    fn repeated_starts_keep_previous_recordings_and_use_distinct_segments() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("2026-1231-123045.jsonl");
+        fs::write(&path, b"first").unwrap();
+        fs::write(segmented_path(&path, 2), b"first part 2").unwrap();
+        let mut second = RecordingWriter::create_with_limit(&path, 1).unwrap();
+        let second_path = dir.path().join("2026-1231-123045-2.jsonl");
+        assert_eq!(second.status()["base_path"], json!(second_path));
+        second.write_value(&json!(1)).unwrap();
+        second.write_value(&json!(2)).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"first");
+        assert_eq!(fs::read(segmented_path(&path, 2)).unwrap(), b"first part 2");
+        assert_eq!(fs::read(segmented_path(&second_path, 2)).unwrap(), b"2\n");
+        let third = RecordingWriter::create(&path, 64).unwrap();
+        assert_eq!(
+            third.base_path(),
+            dir.path().join("2026-1231-123045-3.jsonl")
+        );
+        assert_eq!(
+            crate::replay::recording_groups(dir.path()).unwrap().len(),
+            3
+        );
+    }
+
+    #[test]
+    fn skips_orphaned_segments_and_never_overwrites_a_late_conflict() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("试飞.v1.jsonl");
+        fs::write(segmented_path(&path, 2), b"old").unwrap();
+        let mut writer = RecordingWriter::create_with_limit(&path, 1).unwrap();
+        assert_eq!(writer.base_path(), dir.path().join("试飞.v1-2.jsonl"));
+        writer.write_value(&json!(1)).unwrap();
+        let conflict = segmented_path(writer.base_path(), 2);
+        fs::write(&conflict, b"existing").unwrap();
+        let error = writer.write_value(&json!(2)).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read(conflict).unwrap(), b"existing");
+        assert_eq!(writer.status()["segment_index"], 1);
     }
 
     #[test]
