@@ -1,13 +1,12 @@
 use std::{
     fs,
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 use serde_json::json;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
-    time::timeout,
 };
 
 use super::{
@@ -39,28 +38,6 @@ async fn lagged_display_skips_stale_deltas_and_recovers_public_runtime() {
     hub.publish_patch(json!({"speed":42}), json!({"speed":42}), json!({}))
         .await;
     assert!(receiver.try_recv().unwrap().starts_with("event: patch"));
-}
-
-#[tokio::test]
-async fn terminal_subscribers_wake_for_fast_snapshots() {
-    let hub = UiHub::new();
-    let mut updates = hub.subscribe_terminal_updates();
-
-    hub.update_terminal_snapshot(
-        json!({ "vehicle": { "health": 0.5 } }),
-        json!({ "source": "live" }),
-        json!({ "code": "connected" }),
-    )
-    .await;
-
-    timeout(Duration::from_millis(100), updates.changed())
-        .await
-        .expect("terminal update should wake subscribers")
-        .expect("terminal update channel should stay open");
-    let (state, meta, status) = hub.terminal_snapshot().await;
-    assert_eq!(state["vehicle"]["health"], 0.5);
-    assert_eq!(meta["source"], "live");
-    assert_eq!(status["code"], "connected");
 }
 
 #[tokio::test]
@@ -494,7 +471,7 @@ async fn control_and_display_surfaces_expose_separate_routes() {
 }
 
 #[tokio::test]
-async fn control_applies_settings_and_display_cannot_access_serial_ports() {
+async fn control_applies_settings_without_device_endpoints() {
     let hub = UiHub::new();
     let mut commands = hub.take_control_receiver().expect("control receiver");
     let display_listener = TcpListener::bind("127.0.0.1:0")
@@ -508,9 +485,17 @@ async fn control_applies_settings_and_display_cannot_access_serial_ports() {
     let control_addr = control_listener.local_addr().expect("control addr");
     let control_task = tokio::spawn(serve_control(control_listener, hub.clone()));
 
-    let (status, _) = request(display_addr, "GET", "/api/serial/ports", "").await;
-    assert_eq!(status, 404);
-    let body = r#"{"display_port":23919,"telemetry_host":"localhost","telemetry_port":2943,"pad_tcp_enabled":true,"pad_port":4050,"pad_serial_enabled":true,"pad_serial_port":"COM7","pad_baud":115200,"record_directory":"captures","record_segment_mb":72,"sdr_wide_gamut":true}"#;
+    for addr in [display_addr, control_addr] {
+        assert_eq!(request(addr, "GET", "/api/serial/ports", "").await.0, 404);
+        assert_eq!(
+            request(addr, "POST", "/api/hotkeys", r#"{"name":"missile"}"#)
+                .await
+                .0,
+            404
+        );
+        assert_eq!(request(addr, "GET", "/api/actions", "").await.0, 200);
+    }
+    let body = r#"{"display_port":23919,"telemetry_host":"localhost","telemetry_port":2943,"record_directory":"captures","record_segment_mb":72,"sdr_wide_gamut":true}"#;
     let client =
         tokio::spawn(async move { request(control_addr, "POST", "/api/settings", body).await });
     let command = commands.recv().await.expect("settings command");
@@ -519,10 +504,6 @@ async fn control_applies_settings_and_display_cannot_access_serial_ports() {
             assert_eq!(settings.display_port, 23919);
             assert_eq!(settings.telemetry_host, "localhost");
             assert_eq!(settings.telemetry_port, 2943);
-            assert!(settings.pad_tcp_enabled);
-            assert_eq!(settings.pad_port, 4050);
-            assert!(settings.pad_serial_enabled);
-            assert_eq!(settings.pad_serial_port, "COM7");
             assert_eq!(settings.record_segment_mb, 72);
             assert!(settings.sdr_wide_gamut);
             reply.send(Ok(())).expect("reply");

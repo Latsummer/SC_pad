@@ -3,7 +3,6 @@ use std::io;
 use std::process::Command;
 
 use tokio::net::TcpListener;
-use tokio::sync::watch;
 
 use crate::cli::Cli;
 use crate::hub::UiHub;
@@ -40,34 +39,6 @@ pub(super) async fn start_display_listener(
     Ok(tokio::spawn(async move {
         crate::server::serve_display(listener, display_hub).await;
     }))
-}
-
-pub(super) async fn start_pad_listener(
-    hub: &UiHub,
-    port: u16,
-) -> Result<tokio::task::JoinHandle<()>, String> {
-    let listener = TcpListener::bind(("127.0.0.1", port))
-        .await
-        .map_err(|error| format!("Pad 端口 {port} 不可用：{error}"))?;
-    let terminal_hub = hub.clone();
-    Ok(tokio::spawn(async move {
-        crate::terminal::serve(listener, terminal_hub).await;
-    }))
-}
-
-pub(super) fn start_serial_task(
-    hub: &UiHub,
-    port: String,
-    baud: u32,
-) -> (watch::Sender<bool>, tokio::task::JoinHandle<()>) {
-    let (shutdown_tx, shutdown_rx) = watch::channel(false);
-    let task = tokio::spawn(crate::terminal::serve_serial(
-        hub.clone(),
-        port,
-        baud,
-        shutdown_rx,
-    ));
-    (shutdown_tx, task)
 }
 
 pub(super) fn open_control_page(url: &str) {

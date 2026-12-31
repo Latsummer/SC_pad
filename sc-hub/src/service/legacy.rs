@@ -11,7 +11,6 @@ use sc_telemetry_client::{connect, service_client, ConnectionStatus, Dial, Passp
 use sc_telemetry_proto::v1::{TelemetryStreamRequest, TelemetryStreamResponse};
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
-use tokio::sync::watch;
 use tokio::time::MissedTickBehavior;
 
 use super::publish::{flush_pending, FLUSH_TICK_INTERVAL, HEARTBEAT_INTERVAL, RECENT_EVENT_LIMIT};
@@ -120,25 +119,6 @@ pub(super) async fn run_ui_legacy(
         });
         println!("Telemetry UI: http://{local_addr}");
     }
-    if cli.terminal {
-        let listener = TcpListener::bind(("127.0.0.1", cli.terminal_port)).await?;
-        let local_addr = listener.local_addr()?;
-        let terminal_hub = hub.clone();
-        tokio::spawn(async move {
-            crate::terminal::serve(listener, terminal_hub).await;
-        });
-        println!("SC Pad terminal: tcp://{local_addr}");
-    }
-    if let Some(port_name) = &cli.terminal_serial {
-        let serial_hub = hub.clone();
-        let port_name = port_name.clone();
-        let baud_rate = cli.terminal_baud;
-        let (_unused_shutdown, shutdown) = watch::channel(false);
-        tokio::spawn(async move {
-            crate::terminal::serve_serial(serial_hub, port_name, baud_rate, shutdown).await;
-        });
-    }
-
     let initial_status = status_json(&ConnectionStatus::Connecting);
     hub.update_status(initial_status.clone(), json!({})).await;
     eprintln!("Streaming {source} telemetry from {addr}. Press Ctrl+C to stop.");
@@ -188,12 +168,8 @@ pub(super) async fn run_ui_legacy(
     let mut ui_updates = 0_u64;
     let mut last_frame_at = None;
     let mut published_snapshot = None;
-    // Keep separate pending snapshots so fast terminal flushes never consume
-    // the last patch still waiting for the slower browser broadcast.
     let mut pending_snapshot = None;
-    let mut terminal_pending_snapshot = None;
     let mut last_publish_at = None;
-    let mut last_terminal_update_at = None;
 
     let mut flush_tick = tokio::time::interval(FLUSH_TICK_INTERVAL);
     flush_tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
@@ -240,8 +216,7 @@ pub(super) async fn run_ui_legacy(
 
                 let contract = receivers.contract.borrow().clone();
                 let snapshot = snapshot_json(&frame, contract.current(), &recent_events);
-                pending_snapshot = Some(snapshot.clone());
-                terminal_pending_snapshot = Some(snapshot);
+                pending_snapshot = Some(snapshot);
                 current_meta = meta_json(Some(&frame), source, Some(received_at));
 
                 let runtime_meta = meta_with_runtime(
@@ -254,10 +229,8 @@ pub(super) async fn run_ui_legacy(
                 flush_pending(
                     &hub,
                     &mut pending_snapshot,
-                    &mut terminal_pending_snapshot,
                     &mut published_snapshot,
                     &mut last_publish_at,
-                    &mut last_terminal_update_at,
                     &runtime_meta,
                     &current_status,
                     &mut ui_updates,
@@ -313,10 +286,8 @@ pub(super) async fn run_ui_legacy(
                 flush_pending(
                     &hub,
                     &mut pending_snapshot,
-                    &mut terminal_pending_snapshot,
                     &mut published_snapshot,
                     &mut last_publish_at,
-                    &mut last_terminal_update_at,
                     &runtime_meta,
                     &current_status,
                     &mut ui_updates,

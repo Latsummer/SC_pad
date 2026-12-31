@@ -11,11 +11,6 @@ pub struct Settings {
     pub display_host: String,
     pub telemetry_host: String,
     pub telemetry_port: u16,
-    pub pad_tcp_enabled: bool,
-    pub pad_port: u16,
-    pub pad_serial_enabled: bool,
-    pub pad_serial_port: String,
-    pub pad_baud: u32,
     pub record_directory: String,
     pub record_segment_mb: u64,
     pub sdr_wide_gamut: bool,
@@ -29,11 +24,6 @@ impl Default for Settings {
             display_host: String::new(),
             telemetry_host: "127.0.0.1".into(),
             telemetry_port: 2942,
-            pad_tcp_enabled: false,
-            pad_port: 3950,
-            pad_serial_enabled: false,
-            pad_serial_port: String::new(),
-            pad_baud: 921_600,
             record_directory: "recordings".into(),
             record_segment_mb: crate::capture::DEFAULT_SEGMENT_MB,
             sdr_wide_gamut: false,
@@ -83,13 +73,6 @@ impl Settings {
             display_host: string("display_host", &defaults.display_host)?,
             telemetry_host: string("telemetry_host", &defaults.telemetry_host)?,
             telemetry_port: port("telemetry_port", defaults.telemetry_port)?,
-            pad_tcp_enabled: boolean("pad_tcp_enabled", defaults.pad_tcp_enabled)?,
-            pad_port: port("pad_port", defaults.pad_port)?,
-            pad_serial_enabled: boolean("pad_serial_enabled", defaults.pad_serial_enabled)?,
-            pad_serial_port: string("pad_serial_port", &defaults.pad_serial_port)?,
-            pad_baud: number("pad_baud", defaults.pad_baud as u64).and_then(|value| {
-                u32::try_from(value).map_err(|_| "pad_baud 超出范围".to_string())
-            })?,
             record_directory: string("record_directory", &defaults.record_directory)?,
             record_segment_mb: number("record_segment_mb", defaults.record_segment_mb)?,
             sdr_wide_gamut: boolean("sdr_wide_gamut", defaults.sdr_wide_gamut)?,
@@ -100,20 +83,11 @@ impl Settings {
     }
 
     pub fn validate(&self) -> Result<(), String> {
-        if self.display_port == 0 || self.telemetry_port == 0 || self.pad_port == 0 {
+        if self.display_port == 0 || self.telemetry_port == 0 {
             return Err("端口号必须大于 0".into());
-        }
-        if self.pad_tcp_enabled && self.pad_port == self.display_port {
-            return Err("Pad 端口不能与展示页端口相同".into());
         }
         if self.telemetry_host.trim().is_empty() {
             return Err("遥测地址不能为空".into());
-        }
-        if self.pad_baud == 0 {
-            return Err("Pad 波特率必须大于 0".into());
-        }
-        if self.pad_serial_enabled && self.pad_serial_port.trim().is_empty() {
-            return Err("启用串口 Pad 时必须选择串口".into());
         }
         if self.record_directory.trim().is_empty() {
             return Err("录制目录不能为空".into());
@@ -128,11 +102,6 @@ impl Settings {
             "display_host": self.display_host,
             "telemetry_host": self.telemetry_host,
             "telemetry_port": self.telemetry_port,
-            "pad_tcp_enabled": self.pad_tcp_enabled,
-            "pad_port": self.pad_port,
-            "pad_serial_enabled": self.pad_serial_enabled,
-            "pad_serial_port": self.pad_serial_port,
-            "pad_baud": self.pad_baud,
             "record_directory": self.record_directory,
             "record_segment_mb": self.record_segment_mb,
             "sdr_wide_gamut": self.sdr_wide_gamut,
@@ -247,6 +216,22 @@ mod tests {
     }
 
     #[test]
+    fn obsolete_device_settings_are_ignored() {
+        let settings = Settings::from_json(&json!({
+            "display_port": 22919, "pad_tcp_enabled": true, "pad_port": 22919,
+            "pad_serial_enabled": true, "pad_baud": 0
+        }))
+        .unwrap();
+        assert_eq!(settings.display_port, 22919);
+        assert!(!settings
+            .to_json()
+            .as_object()
+            .unwrap()
+            .keys()
+            .any(|k| k.starts_with("pad_")));
+    }
+
+    #[test]
     fn persists_runtime_settings_without_dropping_passphrase() -> io::Result<()> {
         let dir = tempfile::tempdir()?;
         let path = dir.path().join("config.json");
@@ -254,11 +239,6 @@ mod tests {
         let mut settings = Settings::default();
         settings.display_port = 22919;
         settings.telemetry_host = "localhost".into();
-        settings.pad_tcp_enabled = true;
-        settings.pad_port = 4050;
-        settings.pad_serial_enabled = true;
-        settings.pad_serial_port = "COM7".into();
-        settings.pad_baud = 115_200;
         settings.record_directory = "captures".into();
         settings.record_segment_mb = 72;
         settings.sdr_wide_gamut = true;
@@ -268,7 +248,6 @@ mod tests {
         assert!(load(&path)?.is_some());
         assert_eq!(Settings::from_json(&json!({})), Ok(Settings::default()));
         assert!(Settings::from_json(&json!({"display_port": 0})).is_err());
-        assert!(Settings::from_json(&json!({"pad_tcp_enabled": true, "pad_port": 21919})).is_err());
         assert!(Settings::from_json(&json!({"sdr_wide_gamut": "yes"})).is_err());
         assert!(Settings::from_json(&json!({"show_server_debug": "yes"})).is_err());
         Ok(())

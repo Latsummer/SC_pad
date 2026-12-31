@@ -1782,6 +1782,11 @@ function renderControls() {
   document.querySelectorAll('[data-control]').forEach((card) => {
     const key = card.dataset.control;
     const visual = getControlVisual(key);
+    if (key === 'missile') {
+      card.disabled = liveTelemetry;
+      card.title = liveTelemetry ? '导弹模式（仅显示状态）' : '导弹模式';
+      card.setAttribute('aria-pressed', String(visual.active));
+    }
     card.classList.toggle('is-active', Boolean(visual.active));
     card.classList.toggle('is-busy', Boolean(visual.busy));
     if (visual.busy) {
@@ -1810,7 +1815,8 @@ function renderControls() {
     const coupled = Boolean(dashboardState.controls.coupled);
     const enabled = coupled && Boolean(dashboardState.controls.cruise);
     cruiseToggle.classList.toggle('is-on', enabled);
-    cruiseToggle.disabled = liveTelemetry && !coupled;
+    cruiseToggle.disabled = liveTelemetry;
+    cruiseToggle.title = liveTelemetry ? '定速巡航（仅显示状态）' : '定速巡航';
     cruiseToggle.setAttribute('aria-checked', String(enabled));
     cruiseToggle.setAttribute('aria-disabled', String(cruiseToggle.disabled));
   }
@@ -1857,12 +1863,8 @@ function handleControlAction(key) {
       triggerTelemetryAction(key === 'gear' ? 'v_toggle_landing_system' : 'v_toggle_all_doors');
       return;
     }
-    if (key === 'missile' || key === 'scan') {
+    if (key === 'scan') {
       switchFlightMode(key);
-      return;
-    }
-    if (key === 'cruise') {
-      triggerTelemetryHotkey(key);
       return;
     }
     if (key === 'coupled') {
@@ -2230,7 +2232,7 @@ function renderTopbar() {
     subtitle.textContent = walkState.playerName || '未知角色';
     metricLabel.textContent = '行动状态';
     masterMode.textContent = walkState.locomotion === 'EVA' ? 'EVA' : '步行';
-    document.title = 'SC Pad · 个人终端';
+    document.title = 'SC-Hub · 个人终端';
     return;
   }
 
@@ -2251,7 +2253,7 @@ function renderTopbar() {
   masterMode.textContent = liveTelemetry
     ? String(dashboardState.telemetryVehicle?.master_mode?.mode || '—')
     : 'SCM';
-  document.title = `SC Pad · ${theme.name} 飞船控制台`;
+  document.title = `SC-Hub · ${theme.name} 飞船控制台`;
 }
 
 function updateTopMetrics() {
@@ -3010,10 +3012,7 @@ function initializeDashboard() {
     renderControls();
   });
   document.querySelector('[data-cruise-toggle]').addEventListener('click', () => {
-    if (liveTelemetry) {
-      if (dashboardState.controls.coupled) triggerTelemetryHotkey('cruise');
-      return;
-    }
+    if (liveTelemetry) return;
     dashboardState.controls.coupled = true;
     dashboardState.controls.cruise = !dashboardState.controls.cruise;
     renderControls();
@@ -3170,26 +3169,19 @@ async function switchFlightMode(key) {
       action = nav ? 'v_set_quantum_mode' : 'v_master_mode_set_nav';
       target = 'QUANTUM_NAVIGATION';
     }
-  } else if ((key === 'scan' && operator === 'SCANNING') ||
-             (key === 'missile' && operator === 'MISSILE')) {
+  } else if (key === 'scan' && operator === 'SCANNING') {
     action = nav ? 'v_set_quantum_mode' : 'v_set_guns_mode';
     target = nav ? 'QUANTUM_NAVIGATION' : 'COMBAT';
   } else if (key === 'scan') {
     action = 'v_set_scan_mode';
     target = 'SCANNING';
   } else {
-    if (master !== 'SCM') {
-      showTelemetryFeedback('请先切回 SCM，再进入导弹模式');
-      return;
-    }
-    target = 'MISSILE';
+    return;
   }
 
   const request = { target };
   pendingMode = request;
-  const accepted = action
-    ? await triggerTelemetryAction(action)
-    : await triggerTelemetryHotkey('missile');
+  const accepted = await triggerTelemetryAction(action);
   if (pendingMode !== request) return;
   if (!accepted) {
     pendingMode = null;
@@ -3197,25 +3189,9 @@ async function switchFlightMode(key) {
   }
   request.timer = setTimeout(() => {
     pendingMode = null;
-    showTelemetryFeedback(target === 'MISSILE'
-      ? '未检测到导弹模式，请检查游戏焦点和 Ctrl+G 绑定'
-      : '遥测未确认模式切换');
+    showTelemetryFeedback('遥测未确认模式切换');
   }, 2500);
   confirmFlightMode();
-}
-
-async function triggerTelemetryHotkey(name) {
-  if (!telemetrySourceCommandable()) {
-    showTelemetryFeedback('当前数据源不能下发控制指令');
-    return false;
-  }
-  try {
-    await postJson('/api/hotkeys', { name });
-    return true;
-  } catch (error) {
-    showTelemetryFeedback(error.message || String(error));
-    return false;
-  }
 }
 
 async function loadAllowedActions() {

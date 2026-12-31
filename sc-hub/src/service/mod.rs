@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 use sc_telemetry_client::{ConnectionStatus, Passphrase};
 use sc_telemetry_mock::{sample_frames, MockServer};
 use serde_json::{json, Value};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::mpsc;
 use tokio::time::MissedTickBehavior;
 
 use crate::capture::RecordingWriter;
@@ -32,9 +32,7 @@ use recording::stop_recording;
 use replay::{ReplayRuntime, REPLAY_TICK_INTERVAL};
 use source::{spawn_stream_source, telemetry_address, ActiveStream, MockEndpoint, SourceEvent};
 use status::{idle_status_json, measured_fps, meta_with_runtime, status_json};
-use transport::{
-    bind_control_listener, start_display_listener, start_pad_listener, start_serial_task,
-};
+use transport::{bind_control_listener, start_display_listener};
 
 pub struct Service {
     hub: UiHub,
@@ -51,10 +49,6 @@ pub struct Service {
     discovery: mdns::Discovery,
     display_error: Option<String>,
     display_task: Option<tokio::task::JoinHandle<()>>,
-    pad_error: Option<String>,
-    pad_task: Option<tokio::task::JoinHandle<()>>,
-    serial_shutdown: Option<watch::Sender<bool>>,
-    serial_task: Option<tokio::task::JoinHandle<()>>,
     source_tx: mpsc::UnboundedSender<SourceEvent>,
     source_rx: mpsc::UnboundedReceiver<SourceEvent>,
     active: Option<ActiveStream>,
@@ -74,9 +68,7 @@ pub struct Service {
     last_frame_at: Option<Instant>,
     published_snapshot: Option<Value>,
     pending_snapshot: Option<Value>,
-    terminal_pending_snapshot: Option<Value>,
     last_publish_at: Option<Instant>,
-    last_terminal_update_at: Option<Instant>,
     last_runtime_broadcast: Instant,
 }
 
@@ -103,7 +95,7 @@ impl Service {
         });
         let control_url = format!("http://{control_addr}/");
         println!("SC Hub control: {control_url}");
-        println!("SC Pad observer: http://{control_addr}/observer/");
+        println!("SC-Hub observer: http://{control_addr}/observer/");
         if let Some(state) = &state {
             state.set_control_url(control_url.clone());
         }
@@ -159,31 +151,6 @@ impl Service {
                 None
             }
         };
-        let mut pad_error: Option<String> = None;
-        let pad_task = if settings.pad_tcp_enabled {
-            match start_pad_listener(&hub, settings.pad_port).await {
-                Ok(task) => {
-                    println!("SC Pad terminal: tcp://127.0.0.1:{}", settings.pad_port);
-                    Some(task)
-                }
-                Err(error) => {
-                    pad_error = Some(error.clone());
-                    eprintln!("{error}");
-                    None
-                }
-            }
-        } else {
-            None
-        };
-        let mut serial_shutdown: Option<watch::Sender<bool>> = None;
-        let mut serial_task: Option<tokio::task::JoinHandle<()>> = None;
-        if settings.pad_serial_enabled {
-            let (shutdown, task) =
-                start_serial_task(&hub, settings.pad_serial_port.clone(), settings.pad_baud);
-            serial_shutdown = Some(shutdown);
-            serial_task = Some(task);
-        }
-
         let (source_tx, source_rx) = mpsc::unbounded_channel::<SourceEvent>();
         let mut active: Option<ActiveStream> = None;
         let mut mode = "idle".to_string();
@@ -223,10 +190,6 @@ impl Service {
             discovery: mdns::Discovery::default(),
             display_error,
             display_task,
-            pad_error,
-            pad_task,
-            serial_shutdown,
-            serial_task,
             source_tx,
             source_rx,
             active,
@@ -246,9 +209,7 @@ impl Service {
             last_frame_at: None,
             published_snapshot: None,
             pending_snapshot: None,
-            terminal_pending_snapshot: None,
             last_publish_at: None,
-            last_terminal_update_at: None,
             last_runtime_broadcast: Instant::now() - Duration::from_secs(1),
         })
     }
@@ -386,9 +347,6 @@ impl Service {
         stop_recording(&mut self.recorder, &mut self.recording_status);
         if let Some(stream) = self.active.take() {
             stream.abort();
-        }
-        if let Some(shutdown) = self.serial_shutdown.take() {
-            let _ = shutdown.send(true);
         }
         Ok(())
     }

@@ -96,9 +96,7 @@ impl Service {
                 stop_recording(&mut self.recorder, &mut self.recording_status);
                 self.generation = self.generation.wrapping_add(1);
                 self.pending_snapshot = None;
-                self.terminal_pending_snapshot = None;
                 self.last_publish_at = None;
-                self.last_terminal_update_at = None;
                 self.recent_events.clear();
                 self.frame_times.clear();
                 self.frames_received = 0;
@@ -142,7 +140,6 @@ impl Service {
                             .await;
                         self.published_snapshot = Some(snapshot);
                         self.last_publish_at = Some(Instant::now());
-                        self.last_terminal_update_at = Some(Instant::now());
                         eprintln!(
                             "Replay loaded: {} ({frame_count} frames, {stage_count} stages)",
                             path.display()
@@ -174,7 +171,6 @@ impl Service {
                         player.recent_events.clear();
                         let (snapshot, meta) = player.snapshot_at_position();
                         self.pending_snapshot = Some(snapshot);
-                        self.terminal_pending_snapshot = self.pending_snapshot.clone();
                         self.current_meta = meta;
                         self.last_publish_at = None;
                     }
@@ -205,7 +201,6 @@ impl Service {
                         player.recent_events.clear();
                         let (snapshot, meta) = player.snapshot_at_position();
                         self.pending_snapshot = Some(snapshot);
-                        self.terminal_pending_snapshot = self.pending_snapshot.clone();
                         self.current_meta = meta;
                         self.last_publish_at = None;
                     }
@@ -225,7 +220,6 @@ impl Service {
                         player.recent_events.clear();
                         let (snapshot, meta) = player.snapshot_at_position();
                         self.pending_snapshot = Some(snapshot);
-                        self.terminal_pending_snapshot = self.pending_snapshot.clone();
                         self.current_meta = meta;
                         player.ended = false;
                         self.last_publish_at = None;
@@ -243,9 +237,7 @@ impl Service {
                 self.current_meta = meta_json(None, "idle", None);
                 self.published_snapshot = Some(json!({}));
                 self.pending_snapshot = None;
-                self.terminal_pending_snapshot = None;
                 self.last_publish_at = None;
-                self.last_terminal_update_at = None;
                 self.hub
                     .publish_snapshot(
                         json!({}),
@@ -284,8 +276,7 @@ impl Service {
             let (snapshot, meta) = player.snapshot_at_position();
             let delay = player.delay_after_current();
             player.next_due = Some(due + delay);
-            self.pending_snapshot = Some(snapshot.clone());
-            self.terminal_pending_snapshot = Some(snapshot);
+            self.pending_snapshot = Some(snapshot);
             self.current_meta = meta;
             self.last_frame_at = Some(now);
             steps += 1;
@@ -302,10 +293,8 @@ impl Service {
             flush_pending(
                 &self.hub,
                 &mut self.pending_snapshot,
-                &mut self.terminal_pending_snapshot,
                 &mut self.published_snapshot,
                 &mut self.last_publish_at,
-                &mut self.last_terminal_update_at,
                 &runtime_meta,
                 &self.current_status,
                 &mut self.ui_updates,

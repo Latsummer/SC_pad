@@ -3,7 +3,7 @@ use serde_json::json;
 
 use super::source::{spawn_stream_source, telemetry_address};
 use super::status::{idle_status_json, status_json};
-use super::transport::{start_display_listener, start_pad_listener, start_serial_task};
+use super::transport::start_display_listener;
 use super::Service;
 use crate::telemetry::meta_json;
 
@@ -16,97 +16,13 @@ impl Service {
         if next.display_port == self.control_port {
             return Err("展示页端口不能与控制端口相同".into());
         }
-        if next.pad_tcp_enabled && next.pad_port == self.control_port {
-            return Err("Pad 端口不能与控制端口相同".into());
-        }
         next.validate()?;
-
-        let listeners_changed = next.display_port != old.display_port
-            || next.pad_tcp_enabled != old.pad_tcp_enabled
-            || next.pad_port != old.pad_port
-            || self.display_task.is_none()
-            || (next.pad_tcp_enabled && self.pad_task.is_none());
-        if listeners_changed {
-            let restore_display = self.display_task.is_some();
-            let restore_pad = self.pad_task.is_some();
-            if let Some(task) = self.display_task.take() {
-                task.abort();
+        if next.display_port != old.display_port || self.display_task.is_none() {
+            let task = start_display_listener(&self.hub, next.display_port).await?;
+            if let Some(old_task) = self.display_task.replace(task) {
+                old_task.abort();
             }
-            if let Some(task) = self.pad_task.take() {
-                task.abort();
-            }
-            match start_display_listener(&self.hub, next.display_port).await {
-                Ok(task) => {
-                    self.display_task = Some(task);
-                    self.display_error = None;
-                }
-                Err(error) => {
-                    self.display_error = Some(error.clone());
-                    if restore_display {
-                        if let Ok(task) = start_display_listener(&self.hub, old.display_port).await
-                        {
-                            self.display_task = Some(task);
-                            self.display_error = None;
-                        }
-                    }
-                    if restore_pad {
-                        if let Ok(task) = start_pad_listener(&self.hub, old.pad_port).await {
-                            self.pad_task = Some(task);
-                            self.pad_error = None;
-                        }
-                    }
-                    return Err(error);
-                }
-            }
-            if next.pad_tcp_enabled {
-                match start_pad_listener(&self.hub, next.pad_port).await {
-                    Ok(task) => {
-                        self.pad_task = Some(task);
-                        self.pad_error = None;
-                    }
-                    Err(error) => {
-                        if let Some(task) = self.display_task.take() {
-                            task.abort();
-                        }
-                        if restore_display {
-                            if let Ok(task) =
-                                start_display_listener(&self.hub, old.display_port).await
-                            {
-                                self.display_task = Some(task);
-                                self.display_error = None;
-                            }
-                        }
-                        if restore_pad {
-                            if let Ok(task) = start_pad_listener(&self.hub, old.pad_port).await {
-                                self.pad_task = Some(task);
-                                self.pad_error = None;
-                            }
-                        }
-                        if !restore_pad || self.pad_task.is_none() {
-                            self.pad_error = Some(error.clone());
-                        }
-                        return Err(error);
-                    }
-                }
-            } else {
-                self.pad_error = None;
-            }
-        }
-
-        let serial_changed = next.pad_serial_enabled != old.pad_serial_enabled
-            || next.pad_serial_port != old.pad_serial_port
-            || next.pad_baud != old.pad_baud;
-        if serial_changed {
-            if let Some(shutdown) = self.serial_shutdown.take() {
-                let _ = shutdown.send(true);
-            }
-            self.serial_task = None;
-            if next.pad_serial_enabled {
-                let (shutdown, task) =
-                    start_serial_task(&self.hub, next.pad_serial_port.clone(), next.pad_baud);
-                self.serial_shutdown = Some(shutdown);
-                self.serial_task = Some(task);
-            }
+            self.display_error = None;
         }
 
         self.settings = next.clone();
