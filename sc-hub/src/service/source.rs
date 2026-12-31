@@ -174,9 +174,7 @@ impl Service {
         self.journey = Default::default();
         self.published_snapshot = None;
         self.pending_snapshot = None;
-        self.terminal_pending_snapshot = None;
         self.last_publish_at = None;
-        self.last_terminal_update_at = None;
         self.recent_events.clear();
         self.frame_times.clear();
         self.frames_received = 0;
@@ -380,8 +378,7 @@ impl Service {
                 append_recent_events(&mut self.recent_events, frame.as_ref(), received_at_unix_ms);
                 let snapshot =
                     snapshot_json(frame.as_ref(), contract.as_ref(), &self.recent_events);
-                self.pending_snapshot = Some(snapshot.clone());
-                self.terminal_pending_snapshot = Some(snapshot);
+                self.pending_snapshot = Some(snapshot);
                 self.current_meta =
                     meta_json(Some(frame.as_ref()), &self.mode, Some(received_at_unix_ms));
                 let runtime_meta = meta_with_runtime(
@@ -394,10 +391,8 @@ impl Service {
                 flush_pending(
                     &self.hub,
                     &mut self.pending_snapshot,
-                    &mut self.terminal_pending_snapshot,
                     &mut self.published_snapshot,
                     &mut self.last_publish_at,
-                    &mut self.last_terminal_update_at,
                     &runtime_meta,
                     &self.current_status,
                     &mut self.ui_updates,

@@ -9,7 +9,6 @@ use crate::hub::UiHub;
 use crate::telemetry::{frame_events, merge_patch};
 
 pub(super) const MIN_PUBLISH_INTERVAL: Duration = Duration::from_millis(40);
-pub(super) const TERMINAL_STATE_INTERVAL: Duration = Duration::from_millis(50);
 pub(super) const FLUSH_TICK_INTERVAL: Duration = Duration::from_millis(20);
 pub(super) const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(5);
 pub(super) const RECENT_EVENT_LIMIT: usize = 30;
@@ -26,75 +25,44 @@ pub(super) fn append_recent_events(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(super) async fn flush_pending(
     hub: &UiHub,
     pending: &mut Option<Value>,
-    terminal_pending: &mut Option<Value>,
     published: &mut Option<Value>,
     last_publish_at: &mut Option<Instant>,
-    last_terminal_update_at: &mut Option<Instant>,
     meta: &Value,
     status: &Value,
     ui_updates: &mut u64,
 ) -> Result<(), Box<dyn Error>> {
     let now = Instant::now();
-    let broadcast_due = pending.is_some()
-        && last_publish_at.is_none_or(|at| now.duration_since(at) >= MIN_PUBLISH_INTERVAL);
-    let terminal_due = terminal_pending.is_some()
-        && last_terminal_update_at
-            .is_none_or(|at| now.duration_since(at) >= TERMINAL_STATE_INTERVAL);
-    if !broadcast_due && !terminal_due {
+    if last_publish_at.is_some_and(|at| now.duration_since(at) < MIN_PUBLISH_INTERVAL) {
         return Ok(());
     }
+    let Some(snapshot) = pending.take() else {
+        return Ok(());
+    };
+    let patch = match published.as_ref() {
+        Some(previous) => match merge_patch(previous, &snapshot) {
+            Some(patch) => Some(patch),
+            None => return Ok(()),
+        },
+        None => None,
+    };
 
-    let mut broadcasted = false;
-    if broadcast_due {
-        let snapshot = pending.take().expect("checked above");
-        let mut display_meta = meta.clone();
-        match published.as_ref() {
-            None => {
-                let next_updates = ui_updates.wrapping_add(1);
-                if let Some(map) = display_meta.as_object_mut() {
-                    map.insert("ui_updates".into(), json!(next_updates));
-                }
-                hub.publish_snapshot(snapshot.clone(), display_meta, status.clone())
-                    .await;
-                *published = Some(snapshot.clone());
-                *ui_updates = next_updates;
-                broadcasted = true;
-            }
-            Some(previous) => {
-                if let Some(patch) = merge_patch(previous, &snapshot) {
-                    let next_updates = ui_updates.wrapping_add(1);
-                    if let Some(map) = display_meta.as_object_mut() {
-                        map.insert("ui_updates".into(), json!(next_updates));
-                    }
-                    hub.publish_patch(snapshot.clone(), patch, display_meta)
-                        .await;
-                    *published = Some(snapshot.clone());
-                    *ui_updates = next_updates;
-                    broadcasted = true;
-                }
-            }
-        }
+    *ui_updates = ui_updates.wrapping_add(1);
+    let mut display_meta = meta.clone();
+    if let Some(map) = display_meta.as_object_mut() {
+        map.insert("ui_updates".into(), json!(*ui_updates));
     }
-
-    if broadcasted {
-        *last_publish_at = Some(now);
-        *last_terminal_update_at = Some(now);
-        *terminal_pending = None;
-    } else if terminal_due {
-        let snapshot = terminal_pending.take().expect("checked above");
-        let mut display_meta = meta.clone();
-        if let Some(map) = display_meta.as_object_mut() {
-            map.insert("ui_updates".into(), json!(*ui_updates));
-        }
-        hub.update_terminal_snapshot(snapshot, display_meta, status.clone())
+    if let Some(patch) = patch {
+        hub.publish_patch(snapshot.clone(), patch, display_meta)
             .await;
-        *last_terminal_update_at = Some(now);
+    } else {
+        hub.publish_snapshot(snapshot.clone(), display_meta, status.clone())
+            .await;
     }
-
+    *published = Some(snapshot);
+    *last_publish_at = Some(now);
     Ok(())
 }
 
@@ -116,14 +84,63 @@ impl Service {
         flush_pending(
             &self.hub,
             &mut self.pending_snapshot,
-            &mut self.terminal_pending_snapshot,
             &mut self.published_snapshot,
             &mut self.last_publish_at,
-            &mut self.last_terminal_update_at,
             &runtime_meta,
             &self.current_status,
             &mut self.ui_updates,
         )
         .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn display_coalesces_pending_changes_and_skips_identical_frames() {
+        let hub = UiHub::new();
+        let mut events = hub.subscribe_display_events();
+        let mut published = None;
+        let mut last = None;
+        let mut updates = 0;
+        for (speed, throttled, expected) in [
+            (1, false, Some("snapshot")),
+            (1, false, None),
+            (2, true, None),
+            (3, false, Some("patch")),
+        ] {
+            let mut pending = Some(json!({"speed": speed}));
+            if throttled {
+                last = Some(Instant::now());
+            }
+            flush_pending(
+                &hub,
+                &mut pending,
+                &mut published,
+                &mut last,
+                &json!({}),
+                &json!({"code":"connected"}),
+                &mut updates,
+            )
+            .await
+            .unwrap();
+            assert_eq!(pending.is_some(), throttled);
+            if let Some(kind) = expected {
+                assert!(events
+                    .try_recv()
+                    .unwrap()
+                    .starts_with(&format!("event: {kind}")));
+                assert_eq!(hub.snapshot().await.state["speed"], speed);
+                assert_eq!(hub.snapshot().await.meta["ui_updates"], updates);
+                assert!(last.is_some());
+            } else {
+                assert!(events.is_empty());
+                assert_eq!(last.is_some(), throttled);
+            }
+            last = None;
+        }
+        assert_eq!(updates, 2);
     }
 }

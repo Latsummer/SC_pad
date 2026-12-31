@@ -7,13 +7,11 @@ mod capture;
 mod cli;
 mod config;
 mod hub;
-mod keyboard;
 mod launcher;
 mod replay;
 mod server;
 mod service;
 mod telemetry;
-mod terminal;
 
 use std::error::Error;
 use std::sync::Arc;

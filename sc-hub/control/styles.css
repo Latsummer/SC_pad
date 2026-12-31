@@ -630,13 +630,13 @@ button:disabled {
   accent-color: var(--gold);
 }
 
-.serial-row {
+.bark-row {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   margin-top: 0;
 }
 
-.scan-button {
+.bark-test-button {
   height: 38px;
   white-space: nowrap;
 }

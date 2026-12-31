@@ -3,19 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SC Pad · 遥测控制面</title>
+  <title>SC-Hub · 遥测控制面</title>
   <link rel="stylesheet" href="/control.css">
 </head>
 <body>
   <main class="control-shell">
     <header class="control-header">
       <div>
-        <span class="eyebrow">SC PAD · LOCAL CONTROL</span>
+        <span class="eyebrow">SC-HUB · LOCAL CONTROL</span>
         <h1>遥测控制面</h1>
       </div>
       <div class="header-actions">
         <a id="display-quick-link" href="http://127.0.0.1:21919/" target="_blank" rel="noreferrer">打开展示页</a>
-        <a href="/observer/" target="_blank" rel="noreferrer">SC Pad 观察台</a>
+        <a href="/observer/" target="_blank" rel="noreferrer">遥测观察台</a>
         <div class="access-item is-sdr" title="SDR 广色域：使用 display-p3 增强色彩和高光层次，关闭后使用标准 sRGB">
           <span>SDR 广色域</span>
           <div class="sdr-control">
@@ -219,38 +219,6 @@
             </label>
             <p class="panel-note">修改后会重新连接当前实时遥测。</p>
           </fieldset>
-          <fieldset class="settings-group">
-            <legend>SC Pad · TCP</legend>
-            <label class="check-field">
-              <input id="setting-pad-tcp-enabled" type="checkbox">
-              <span>启用本机 Pad 终端端口</span>
-            </label>
-            <label class="field">
-              <span>Pad 端口</span>
-              <input id="setting-pad-port" type="number" min="1" max="65535" inputmode="numeric">
-            </label>
-            <p class="panel-note" id="pad-tcp-status"></p>
-          </fieldset>
-          <fieldset class="settings-group">
-            <legend>SC Pad · USB 串口</legend>
-            <label class="check-field">
-              <input id="setting-pad-serial-enabled" type="checkbox">
-              <span>启用串口 Pad</span>
-            </label>
-            <label class="field">
-              <span>串口</span>
-              <input id="setting-pad-serial-port" type="text" list="serial-port-list" spellcheck="false" placeholder="例如 COM3 或 /dev/cu.usbmodem…">
-              <datalist id="serial-port-list"></datalist>
-            </label>
-            <div class="field-row serial-row">
-              <label class="field">
-                <span>波特率</span>
-                <input id="setting-pad-baud" type="number" min="1" step="1">
-              </label>
-              <button id="refresh-serial-ports" class="scan-button" type="button">扫描串口</button>
-            </div>
-            <p class="panel-note" id="pad-serial-status"></p>
-          </fieldset>
         </div>
         <div class="button-row settings-actions">
           <button class="primary-button" id="save-settings" type="button">保存并应用</button>
@@ -274,12 +242,12 @@
               <input id="bark-enabled" type="checkbox">
               <span>启用 Bark 手机通知</span>
             </label>
-            <div class="field-row serial-row">
+            <div class="field-row bark-row">
               <label class="field">
                 <span>推送地址</span>
                 <input id="bark-address" type="password" autocomplete="off" spellcheck="false" maxlength="2048" placeholder="https://api.day.app/设备密钥">
               </label>
-              <button id="test-bark" class="scan-button" type="button">发送测试通知</button>
+              <button id="test-bark" class="bark-test-button" type="button">发送测试通知</button>
             </div>
             <label class="check-field" id="clear-bark-row" hidden>
               <input id="clear-bark" type="checkbox">

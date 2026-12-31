@@ -12,7 +12,8 @@
   - `recording.rs` 管理录制生命周期。
   - `settings.rs` 管理配置更新和相关服务重绑。
   - `publish.rs` 管理快照、补丁、节流和心跳。
-  - `transport.rs` 管理监听器、串口任务和浏览器启动。
+  - `transport.rs` 管理监听器和浏览器启动。
+  - `notifications.rs` 管理 Bark 配置、量子抵达提醒和推送。
 - `src/server/` 负责 HTTP 表面。
   - `http.rs` 处理请求解析和响应。
   - `assets.rs` 管理内嵌静态资源路由。
@@ -20,11 +21,6 @@
   - `control.rs` 管理本机控制接口。
   - `recordings.rs` 管理录制列表、上传和开始/停止。
   - `events.rs` 管理 SSE。
-- `src/terminal/` 负责 SC Pad 终端。
-  - `protocol.rs` 处理 CRC、帧头、动作解码和串口重同步。
-  - `state.rs` 只负责遥测快照到终端 TLV 的映射。
-  - `actions.rs` 负责游戏动作和快捷键分发。
-  - `tcp.rs` 与 `serial.rs` 只处理各自传输。
 - `src/telemetry/` 只负责 SDK 遥测到 JSON 的映射、事件和补丁。
 - `src/replay/` 分离录制加载、分片识别和阶段检测。
 - `src/service/legacy.rs` 是保留的旧实现。新功能不得继续接入，清理旧代码应单独进行。
@@ -35,7 +31,7 @@
 
 - 一个函数只完成一个明确职责。出现多个独立阶段、复杂借用或超过约一百行时，优先提取有业务含义的辅助函数或类型。
 - 类型和函数保持最小可见性。跨子模块使用 `pub(super)`，只有真正对上级公开的入口才用 `pub`。
-- 保持异步路径非阻塞。磁盘扫描、完整录制加载、串口读写等阻塞工作使用 `spawn_blocking` 或独立线程。
+- 保持异步路径非阻塞。磁盘扫描、完整录制加载等阻塞工作使用 `spawn_blocking` 或独立线程。
 - 共享可变状态放入明确的状态类型或 `UiHub`，不要在模块之间复制全局状态。
 - 用户可见错误保持现有中文文案风格。日志应说明动作和失败原因，不输出口令或敏感配置。
 - 不随意增加依赖。标准库、`tokio`、`serde_json` 和现有 SDK 能满足时优先复用。SDK 固定在 `sc-5.0.4`，升级需要单独评估。
@@ -44,12 +40,13 @@
 
 - 展示页与控制面的接口隔离必须保留。控制接口使用 `Surface::Control` 限制，展示端不能获得配置、录制路径、口令或本机错误信息。
 - 展示端运行状态必须经过 `UiHub::public_runtime` 过滤，不得把完整控制端 runtime 直接广播到展示端。
-- 实时遥测先生成完整快照，再发布差异补丁。保留最小推送间隔、终端更新节流、SSE 积压恢复和心跳语义。
-- 终端协议字段顺序、TLV 标签、动作编号和 CRC 属于跨端兼容内容。修改时必须同步检查固件与模拟器协议实现，并补协议测试。
+- 实时遥测先生成完整快照，再发布差异补丁。保留最小推送间隔、SSE 积压恢复和心跳语义。
 - 新增前端资源或主题文件时，同时更新 `server/assets.rs` 和 `include_str!` / `include_bytes!` 路由。发布包不能依赖运行时源码目录。
 - 录制格式保持 JSONL 和 `protobuf_base64` 原帧结构。上传文件名必须拒绝路径穿越，录制分片规则不能悄悄改变。
 
 ## 前端交互
+
+- 网页控制使用官方动作接口。导弹模式和定速巡航在官方支持前仅展示遥测状态，不模拟键盘输入。交互 Demo 可在本地切换。
 
 - 目标设备以触摸屏为主。按钮的主要反馈放在 `:active` 和松开后的回弹，不依赖鼠标 hover。
 - 厂商样式放在 `web/themes/`，用 `html[data-theme="…"][data-view="ship"]` 限定飞船页。共享 DOM 中的专属图标默认隐藏，切换厂商和步行页时检查有无残留。
@@ -75,10 +72,10 @@ python3 -m http.server 18765 --bind 127.0.0.1 --directory sc-hub/web >"$preview/
 static_pid=$!
 ```
 
-验证 Rust 首屏、资源嵌入或发布行为时，用独立构建目录、临时配置和两个不同的临时端口。只传 `--control-port` 仍会占用展示端口 21919。不要复制用户配置，避免自动连接游戏或串口。以下命令沿用上面的 `preview`，可在同一次调试中重复构建。
+验证 Rust 首屏、资源嵌入或发布行为时，用独立构建目录、临时配置和两个不同的临时端口。只传 `--control-port` 仍会占用展示端口 21919。不要复制用户配置，避免自动连接游戏。以下命令沿用上面的 `preview`，可在同一次调试中重复构建。
 
 ```sh
-printf '%s\n' '{"display_port":28892,"pad_tcp_enabled":false,"pad_serial_enabled":false}' >"$preview/config.json"
+printf '%s\n' '{"display_port":28892}' >"$preview/config.json"
 cargo build --locked --manifest-path sc-hub/Cargo.toml --target-dir "$preview/target" &&
 (
   cd "$preview" || exit 1
@@ -138,7 +135,7 @@ magick montage -set label '%t' "$preview"/*-shield.png -background '#101417' -fi
 ## 安全与配置
 
 - 口令只用于遥测连接和配置持久化，不得写入日志、URL、SSE 或展示端状态。
-- 控制面只绑定回环地址。局域网展示页不得暴露录制管理、串口扫描或配置写入接口。
+- 控制面只绑定回环地址。局域网展示页不得暴露录制管理或配置写入接口。
 - 自动化验证使用临时 `SC_HUB_CONFIG` 和临时端口，避免覆盖用户配置与录制目录。
 - 不提交 `target/`、录制文件、临时配置、截图产物或凭据。
 
@@ -153,7 +150,7 @@ git diff --check
 ```
 
 - 服务、录制、回放或设置改动，使用 `SC_HUB_NO_UI=1`、临时配置和显式端口做一次启动冒烟测试。
-- HTTP、SSE、主题首屏或终端编码改动，补充对应的针对性测试，不重复写只验证样式的测试。
+- HTTP、SSE 或主题首屏改动，补充对应的针对性测试，不重复写只验证样式的测试。
 - 前端资源修改后确认嵌入路由可访问，并重新构建二进制验证。
 
 ## 改动纪律

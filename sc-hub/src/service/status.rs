@@ -141,20 +141,6 @@ impl Service {
             "lan_url": display_host.filter(|_| bound).map(|host| display_url(host, self.settings.display_port)),
             "error": self.display_error,
         });
-        let pad_status = json!({
-            "tcp": {
-                "enabled": self.settings.pad_tcp_enabled,
-                "port": self.settings.pad_port,
-                "bound": self.pad_task.as_ref().is_some_and(|task| !task.is_finished()),
-                "error": self.pad_error,
-            },
-            "serial": {
-                "enabled": self.settings.pad_serial_enabled,
-                "port": self.settings.pad_serial_port,
-                "baud": self.settings.pad_baud,
-                "running": self.serial_task.as_ref().is_some_and(|task| !task.is_finished()),
-            },
-        });
         let mut runtime = json!({
             "source": {
                 "mode": &self.mode,
@@ -178,7 +164,6 @@ impl Service {
             "settings": self.settings.to_json(),
             "notifications": self.notifications.summary(),
             "display": &display_status,
-            "pad": &pad_status,
             "error": self.last_error.as_deref(),
         });
         runtime["passphrase_saved"] = json!(self.saved.is_some());

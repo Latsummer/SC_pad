@@ -1,47 +1,26 @@
 # SC Pad
 
-A Star Citizen touch control panel based on the Waveshare ESP32-S3-Touch-LCD-7B.
+[中文](README.md) · [SC-Hub](https://scmainer.top/sc-hub/) · [Mining and route planner](https://scmainer.top/)
 
-## Current milestone
+SC-Hub uses the official Star Citizen telemetry SDK to show ship controls, shields, flight data, on-foot vitals and contracts in a tablet browser. It supports recording, replay and optional Bark notifications before quantum travel ends.
 
-The current firmware exposes one native USB composite device:
+1. Download the Windows build from the [SC-Hub homepage](https://scmainer.top/sc-hub/), extract it and launch `sc-hub.exe`.
+2. Open the control panel and enter the telemetry passphrase configured in the game. Choose the interactive demo to try the interface without the game.
+3. Connect the tablet to the same trusted network as the PC and scan the QR code in the control panel.
 
-```text
-GT911 touch -> ESP32-S3 LVGL terminal <-> native USB CDC -> Windows controller
-                                      +-> same native USB HID -> game keyboard
+To run from source, install Rust 1.88 or later and `protoc`, then run `cargo run --locked --manifest-path sc-hub/Cargo.toml`. See the [SC-Hub guide](sc-hub/README.md) for configuration and release details.
+
+## Other tools
+
+- [Mining and route planner](scminer-local/README.md) with offline access to minerals, blueprints, missions and freight data
+- [SC Monitor](sc-monitor/README.md) for Windows performance logging
+- [Erkul userscript](erkul-calculator-zh.user.js) for Chinese interface translations
+
+## Legacy hardware
+
+Current builds no longer connect to the Waveshare board or desktop simulator. The matching firmware, simulator and controller are available in [the archive/waveshare-pad branch](https://github.com/Latsummer/SC_pad/tree/archive/waveshare-pad). Run these commands from the repository root to check out the archived version separately.
+
+```sh
+git fetch origin archive/waveshare-pad
+git worktree add --detach ../sc-pad-legacy FETCH_HEAD
 ```
-
-The LVGL terminal shares its UI with the desktop simulator and renders telemetry-driven ship and on-foot views. Status, alerts, vitals and environment values come from the Windows controller. Ordinary actions use the game's telemetry action channel; missile mode (`Ctrl+G`), cruise mode (left `Alt+C`) and quantum travel (hold `B` for 1.5 seconds) use the HID keyboard in the same native USB composite device.
-
-## Build and upload
-
-Connect a data-capable cable to the native `USB` Type-C port only. The firmware enumerates both a CDC serial port and a HID keyboard, so `USB TO UART` is not required. If the board is still running the older firmware or cannot enter download mode automatically, hold `BOOT`, connect native USB, release `BOOT`, upload, then press `RESET`:
-
-```powershell
-pio run
-pio run --target upload --upload-port COM实际端口
-```
-
-`COM8` in `platformio.ini` is only an example. After resetting, keep the same cable connected. Windows should show a composite device with one CDC serial port for the controller and one HID keyboard for game input. Run the controller with its existing `--terminal-serial COMx` option.
-
-## Desktop simulator
-
-The desktop simulator shares `src/sc_pad_terminal_ui.cpp`, LVGL 8.4, and the generated fonts with the ESP32 firmware. It connects to the controller over local TCP and never sends keyboard input to the host.
-
-On Windows, with CMake and MinGW available on `PATH`:
-
-```text
-simulator\run.cmd
-```
-
-On macOS:
-
-```bash
-xcode-select --install
-brew install cmake sdl2
-bash simulator/run.sh
-```
-
-Windows uses the dependency-free Win32 backend, while macOS uses SDL2. Final LCD color, touch calibration, performance, memory usage, and native USB behavior must still be verified on the board. See `simulator/README.md` for details.
-
-GPIO19/20 are shared between USB and CAN on this board. This firmware selects USB, so the onboard CAN interface cannot be used at the same time.

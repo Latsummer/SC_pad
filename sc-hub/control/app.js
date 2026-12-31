@@ -232,28 +232,11 @@ function renderSettings() {
     $('#setting-display-host').value = settings.display_host || '';
     $('#setting-telemetry-host').value = settings.telemetry_host || '127.0.0.1';
     $('#setting-telemetry-port').value = String(settings.telemetry_port ?? 2942);
-    $('#setting-pad-tcp-enabled').checked = Boolean(settings.pad_tcp_enabled);
-    $('#setting-pad-port').value = String(settings.pad_port ?? 3950);
-    $('#setting-pad-serial-enabled').checked = Boolean(settings.pad_serial_enabled);
-    $('#setting-pad-serial-port').value = settings.pad_serial_port || '';
-    $('#setting-pad-baud').value = String(settings.pad_baud ?? 921600);
   }
   const display = runtime.display || {};
   $('#display-bind-status').textContent = display.bound
     ? `正在监听 0.0.0.0:${display.port}`
     : (display.error || '展示页尚未监听');
-  const padTcp = runtime.pad?.tcp || {};
-  $('#pad-tcp-status').textContent = !padTcp.enabled
-    ? '未启用'
-    : padTcp.bound
-      ? `正在监听 127.0.0.1:${padTcp.port}`
-      : (padTcp.error || 'Pad 端口尚未监听');
-  const padSerial = runtime.pad?.serial || {};
-  $('#pad-serial-status').textContent = !padSerial.enabled
-    ? '未启用'
-    : padSerial.running
-      ? `正在连接 ${padSerial.port} @ ${padSerial.baud}，等待设备响应`
-      : '串口连接尚未启动';
   $('#settings-status').textContent = settingsDirty ? '有未保存修改' : '已同步';
 }
 
@@ -304,23 +287,6 @@ function showSettingsFeedback(message, error = false) {
     element.textContent = '';
     element.classList.remove('is-error');
   }, 4200);
-}
-
-async function refreshSerialPorts() {
-  try {
-    const response = await fetch('/api/serial/ports');
-    const data = await response.json();
-    if (!response.ok || data.ok === false) throw new Error(data.error || '扫描串口失败');
-    const list = $('#serial-port-list');
-    list.replaceChildren(...(data.ports || []).map((name) => {
-      const option = document.createElement('option');
-      option.value = name;
-      return option;
-    }));
-    showSettingsFeedback((data.ports || []).length ? `检测到 ${data.ports.length} 个串口` : '未检测到可用串口');
-  } catch (error) {
-    showSettingsFeedback(error.message || String(error), true);
-  }
 }
 
 function renderNotifications() {
@@ -491,8 +457,6 @@ function bindControls() {
   const settingInputs = [
     '#setting-display-port', '#setting-display-host',
     '#setting-telemetry-host', '#setting-telemetry-port',
-    '#setting-pad-tcp-enabled', '#setting-pad-port',
-    '#setting-pad-serial-enabled', '#setting-pad-serial-port', '#setting-pad-baud',
   ];
   settingInputs.forEach((selector) => {
     $(selector).addEventListener('input', () => {
@@ -504,7 +468,6 @@ function bindControls() {
       $('#settings-status').textContent = '有未保存修改';
     });
   });
-  $('#refresh-serial-ports').addEventListener('click', refreshSerialPorts);
   bindDisplaySwitch('sdr', 'sdr-wide-gamut', 'SDR 广色域已开启，刷新展示页后生效', 'SDR 广色域已关闭，刷新展示页后生效');
   bindDisplaySwitch('debug', 'server-debug', '调试信息已开启', '调试信息已关闭');
   $('#save-settings').addEventListener('click', async () => {
@@ -514,11 +477,6 @@ function bindControls() {
       display_host: $('#setting-display-host').value.trim(),
       telemetry_host: $('#setting-telemetry-host').value.trim(),
       telemetry_port: Number($('#setting-telemetry-port').value),
-      pad_tcp_enabled: $('#setting-pad-tcp-enabled').checked,
-      pad_port: Number($('#setting-pad-port').value),
-      pad_serial_enabled: $('#setting-pad-serial-enabled').checked,
-      pad_serial_port: $('#setting-pad-serial-port').value.trim(),
-      pad_baud: Number($('#setting-pad-baud').value),
       record_directory: runtime.settings?.record_directory || runtime.defaults?.record_directory || 'recordings',
       record_segment_mb: Number(runtime.settings?.record_segment_mb || runtime.defaults?.segment_mb || 64),
       show_server_debug: $('#debug-toggle').getAttribute('aria-checked') === 'true',
@@ -729,7 +687,6 @@ async function initialize() {
     render();
     connectEvents();
     await refreshRecordings();
-    await refreshSerialPorts();
   } catch (error) {
     showFeedback(error.message || String(error));
     render();

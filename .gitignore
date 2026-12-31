@@ -1,7 +1,11 @@
 # Prerequisites
 *.d
 
-# PlatformIO generated files
+# Local IDE and legacy build files
+/platformio.ini
+/include/README
+/lib/README
+/test/README
 .pio/
 .vscode/
 .idea/

@@ -190,27 +190,6 @@ pub(super) async fn try_handle(
             )
             .await?;
         }
-        "/api/serial/ports" if method == "GET" => match serialport::available_ports() {
-            Ok(ports) => {
-                send_json(
-                    stream,
-                    "200 OK",
-                    &json!({
-                        "ok": true,
-                        "ports": ports.into_iter().map(|port| port.port_name).collect::<Vec<_>>(),
-                    }),
-                )
-                .await?;
-            }
-            Err(error) => {
-                send_json(
-                    stream,
-                    "500 Internal Server Error",
-                    &json!({"ok": false, "error": error.to_string()}),
-                )
-                .await?;
-            }
-        },
         "/api/replay" if method == "POST" => {
             let input = request_json(request);
             let action = input.get("action").and_then(Value::as_str).unwrap_or("");

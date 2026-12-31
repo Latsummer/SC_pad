@@ -7,10 +7,6 @@ pub struct Cli {
     pub control_port: u16,
     pub control_port_explicit: bool,
     pub display_port: u16,
-    pub terminal: bool,
-    pub terminal_port: u16,
-    pub terminal_serial: Option<String>,
-    pub terminal_baud: u32,
     pub record: Option<PathBuf>,
     pub record_dir: PathBuf,
     pub record_segment_mb: u64,
@@ -36,7 +32,7 @@ pub fn parse_args() -> Result<Option<Cli>, Box<dyn Error>> {
                     "Usage:\n  sc-hub [--control-port PORT]\n\n\
                      Starts the local SC Hub control plane (default http://127.0.0.1:21818).\n\
                      If the default port is occupied, the next free port is selected.\n\
-                     Telemetry, display, recording and SC Pad connections are configured on the control page."
+                     Telemetry, display, recording and notifications are configured on the control page."
                 );
                 return Ok(None);
             }
@@ -54,10 +50,6 @@ pub fn parse_args() -> Result<Option<Cli>, Box<dyn Error>> {
         control_port,
         control_port_explicit,
         display_port: 21919,
-        terminal: false,
-        terminal_port: 3950,
-        terminal_serial: None,
-        terminal_baud: 921_600,
         record: None,
         record_dir: PathBuf::from("recordings"),
         record_segment_mb: crate::capture::DEFAULT_SEGMENT_MB,

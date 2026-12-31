@@ -91,21 +91,6 @@ pub(super) async fn try_handle(
             };
             send_json(stream, "200 OK", &result).await?;
         }
-        "/api/hotkeys" if method == "POST" => {
-            let input = request_json(request);
-            let name = input.get("name").and_then(Value::as_str).unwrap_or("");
-            match crate::terminal::send_web_hotkey(hub, name).await {
-                Ok(()) => send_json(stream, "200 OK", &json!({"ok": true})).await?,
-                Err(error) => {
-                    send_json(
-                        stream,
-                        "400 Bad Request",
-                        &json!({"ok": false, "error": error}),
-                    )
-                    .await?;
-                }
-            }
-        }
         _ => return Ok(false),
     }
     Ok(true)

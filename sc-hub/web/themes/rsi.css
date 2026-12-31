@@ -2045,14 +2045,14 @@ button.control-card:focus-visible {
     inset 0 -1px rgba(0, 0, 0, 0.78);
 }
 
-.cruise-toggle:disabled {
+.cruise-toggle:disabled:not(.is-on) {
   opacity: 0.46;
   cursor: not-allowed;
   filter: none;
 }
 
-.cruise-toggle:disabled::before,
-.cruise-toggle:disabled:hover::before {
+.cruise-toggle:disabled:not(.is-on)::before,
+.cruise-toggle:disabled:not(.is-on):hover::before {
   background:
     repeating-linear-gradient(
       0deg,
