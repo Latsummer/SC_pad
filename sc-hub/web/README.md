@@ -20,7 +20,8 @@ python3 -m http.server 8080 -d sc-hub/web
 
 - 量子按钮在 SCM 和 NAV 之间使用 `v_master_mode_set_nav` / `v_master_mode_set_scm` 切换。在 NAV 中从扫描返回量子使用 `v_set_quantum_mode`。启动和取消跃迁仍由独立按钮处理。
 - 扫描使用 `v_set_scan_mode`，再次点击根据主模式返回枪炮或量子。动作返回成功后 2.5 秒内未观察到目标模式会提示。
-- 导弹模式和定速巡航仅显示遥测状态，分别读取 `actor.state.operator_mode` 和 `vehicle.flight.settings.ifcs_cruise_mode`。只有交互 Demo 允许本地切换，两者均不发送按键。
+- 定速巡航按当前游戏提供的动作列表，优先使用 `v_ifcs_throttle_set_sticky` 开启、`v_ifcs_throttle_set_normal` 关闭。缺少对应动作时才使用列表中的 `v_ifcs_throttle_swap_mode`。开启需要耦合，关闭不受耦合限制。高亮以 `vehicle.flight.settings.ifcs_cruise_mode.active` 为准，2.5 秒内未确认会提示，不自动重试。回放或缺少对应动作时只显示状态。
+- 导弹模式读取 `actor.state.operator_mode`，仅交互 Demo 可切换。两项操作均不模拟按键。
 - 雷达高度有效时，3D 护盾根据升降速度、飞行速度和航向变化率估算倾斜。失去雷达高度时，航向显示 `---`，护盾改为加速后倾、减速前倾，高 G 时轻微震颤，加力时增强反馈。这些效果只提示速度和载荷变化，无法还原真实姿态。落地、量子跃迁中和离座后回正。
 
 ## 页面主题
