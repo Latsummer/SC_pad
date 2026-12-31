@@ -198,6 +198,16 @@ pub fn save_settings(path: &Path, settings: &Settings) -> io::Result<()> {
     write(path, &config)
 }
 
+pub(crate) fn load_notifications(path: &Path) -> io::Result<Option<Value>> {
+    Ok(read(path)?.remove("notifications"))
+}
+
+pub(crate) fn save_notifications(path: &Path, value: Value) -> io::Result<()> {
+    let mut config = read(path)?;
+    config.insert("notifications".into(), value);
+    write(path, &config)
+}
+
 fn write(path: &Path, config: &Map<String, Value>) -> io::Result<()> {
     let dir = path
         .parent()

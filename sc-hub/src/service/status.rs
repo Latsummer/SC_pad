@@ -176,6 +176,7 @@ impl Service {
                 "mock_available": true,
             },
             "settings": self.settings.to_json(),
+            "notifications": self.notifications.summary(),
             "display": &display_status,
             "pad": &pad_status,
             "error": self.last_error.as_deref(),

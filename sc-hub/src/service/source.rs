@@ -171,6 +171,7 @@ pub(super) fn telemetry_address(settings: &crate::config::Settings) -> String {
 
 impl Service {
     pub(super) fn reset_frame_state(&mut self) {
+        self.journey = Default::default();
         self.published_snapshot = None;
         self.pending_snapshot = None;
         self.terminal_pending_snapshot = None;
@@ -366,6 +367,14 @@ impl Service {
                 self.frame_times.push_back(now);
                 prune_frame_times(&mut self.frame_times, now);
 
+                if self.mode == "live" {
+                    let travel = frame
+                        .vehicle
+                        .as_ref()
+                        .and_then(|v| v.state.as_ref())
+                        .and_then(|s| s.quantum_travel.as_ref());
+                    self.journey.check(travel, &self.notifications);
+                }
                 self.record_frame(frame.as_ref()).await;
 
                 append_recent_events(&mut self.recent_events, frame.as_ref(), received_at_unix_ms);

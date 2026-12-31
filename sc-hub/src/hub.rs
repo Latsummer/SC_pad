@@ -40,6 +40,14 @@ pub enum ControlCommand {
         settings: crate::config::Settings,
         reply: oneshot::Sender<Result<(), String>>,
     },
+    SaveNotifications {
+        input: Value,
+        reply: oneshot::Sender<Result<(), String>>,
+    },
+    TestNotification {
+        address: String,
+        reply: oneshot::Sender<Result<(), String>>,
+    },
     SetWideGamut {
         enabled: bool,
         reply: oneshot::Sender<Result<(), String>>,

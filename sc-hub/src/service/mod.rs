@@ -1,5 +1,6 @@
 mod legacy;
 mod mdns;
+mod notifications;
 mod publish;
 mod recording;
 mod replay;
@@ -44,6 +45,8 @@ pub struct Service {
     config_error: Option<String>,
     saved: Option<Passphrase>,
     settings: config::Settings,
+    notifications: notifications::Settings,
+    journey: notifications::Journey,
     detected_host: Option<String>,
     discovery: mdns::Discovery,
     display_error: Option<String>,
@@ -134,6 +137,16 @@ impl Service {
             })
             .unwrap_or_default();
 
+        let notifications = config_path
+            .as_deref()
+            .map(notifications::Settings::load)
+            .transpose()
+            .unwrap_or_else(|error| {
+                config_error.get_or_insert(format!("消息通知已关闭：{error}"));
+                None
+            })
+            .unwrap_or_default();
+
         let mut display_error: Option<String> = None;
         let display_task = match start_display_listener(&hub, settings.display_port).await {
             Ok(task) => {
@@ -204,6 +217,8 @@ impl Service {
             config_error,
             saved,
             settings,
+            notifications,
+            journey: notifications::Journey::default(),
             detected_host: tokio::task::spawn_blocking(transport::local_display_host).await?,
             discovery: mdns::Discovery::default(),
             display_error,
@@ -301,6 +316,12 @@ impl Service {
                             let result = self.apply_settings(settings).await;
                             let _ = reply.send(result);
                             self.sync_runtime().await;
+                        }
+                        ControlCommand::SaveNotifications { input, reply } => {
+                            let _ = reply.send(self.save_notifications(input).await);
+                        }
+                        ControlCommand::TestNotification { address, reply } => {
+                            self.test_notification(&address, reply);
                         }
                         ControlCommand::SetWideGamut { enabled, reply } => {
                             let mut settings = self.settings.clone();

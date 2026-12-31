@@ -73,6 +73,7 @@ async fn display_runtime_hides_local_control_details() {
         "source": { "mode": "mock", "label": "模拟遥测", "connected": true },
         "recording": { "active": true, "current_file": "/private/recordings/flight.jsonl" },
         "replay": { "active": false },
+        "notifications": {"address_saved":true},
         "presentation": { "sdr_wide_gamut": true },
         "defaults": {
             "record_directory": "/private/recordings",
@@ -88,6 +89,7 @@ async fn display_runtime_hides_local_control_details() {
     assert!(display_message.contains("\"active\":false"));
     assert!(!display_message.contains("/private/recordings"));
     assert!(!display_message.contains("record_directory"));
+    assert!(!display_message.contains("notifications"));
     assert!(!display_message.contains("local-only error"));
 
     let control_message = control_events.recv().await.expect("control runtime event");
@@ -427,6 +429,10 @@ async fn control_and_display_surfaces_expose_separate_routes() {
     assert_eq!(status, 404);
     let (status, _) = request(display_addr, "POST", "/api/source/disconnect", "{}").await;
     assert_eq!(status, 404);
+    for path in ["/api/notifications", "/api/notifications/test"] {
+        let (status, _) = request(display_addr, "POST", path, "{}").await;
+        assert_eq!(status, 404);
+    }
     let (status, _) = request(display_addr, "POST", "/api/settings", "{}").await;
     assert_eq!(status, 404);
     let (status, _) = request(display_addr, "POST", "/api/settings/sdr-wide-gamut", "{}").await;
