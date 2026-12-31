@@ -30,7 +30,7 @@ impl Part {
 impl RecordingWriter {
     // Run on a blocking worker. Only include parts actually created by this writer.
     pub(crate) fn archive(mut self) -> io::Result<PathBuf> {
-        self.file.flush()?;
+        self.flush()?;
         drop(self.file);
         self.closed_sizes.push(self.current_bytes);
         let parts = self

@@ -28,6 +28,7 @@ use crate::hub::{ControlCommand, UiHub};
 use crate::launcher;
 use crate::telemetry::meta_json;
 use publish::{FLUSH_TICK_INTERVAL, HEARTBEAT_INTERVAL};
+use recording::RECORDING_FLUSH_INTERVAL;
 use replay::{ReplayRuntime, REPLAY_TICK_INTERVAL};
 use source::{spawn_stream_source, telemetry_address, ActiveStream, MockEndpoint, SourceEvent};
 use status::{idle_status_json, measured_fps, meta_with_runtime, status_json};
@@ -240,6 +241,8 @@ impl Service {
         let mut flush_tick = tokio::time::interval(FLUSH_TICK_INTERVAL);
         flush_tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
         flush_tick.tick().await;
+        let mut recording_tick = tokio::time::interval(RECORDING_FLUSH_INTERVAL);
+        recording_tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
         let mut replay_tick = tokio::time::interval(REPLAY_TICK_INTERVAL);
         replay_tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
         replay_tick.tick().await;
@@ -321,10 +324,15 @@ impl Service {
                         command @ (ControlCommand::StartRecording { .. }
                             | ControlCommand::StopRecording) => {
                             self.handle_recording_command(command).await;
+                            recording_tick.reset();
                         }
                     }
                     self.last_runtime_broadcast = Instant::now();
                     self.sync_runtime().await;
+                }
+                // Flush even if the game stops sending frames mid-batch.
+                _ = recording_tick.tick(), if self.recorder.is_some() => {
+                    self.flush_recording().await;
                 }
                 event = self.source_rx.recv() => {
                     let Some(event) = event else {

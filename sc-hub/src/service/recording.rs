@@ -1,4 +1,4 @@
-use std::{io, path::PathBuf};
+use std::{io, path::PathBuf, time::Duration};
 
 use sc_telemetry_proto::v1::{TelemetryStreamResponse, TriggerableAction};
 use serde_json::{json, Value};
@@ -9,7 +9,39 @@ use super::Service;
 use crate::capture::RecordingWriter;
 use crate::hub::ControlCommand;
 
+pub(super) const RECORDING_FLUSH_INTERVAL: Duration = Duration::from_millis(500);
+
 impl Service {
+    pub(super) async fn flush_recording(&mut self) {
+        let Some(mut writer) = self.recorder.take() else {
+            return;
+        };
+        // Keep disk I/O off the async worker. The service processes the next
+        // command or frame only after this batch has finished.
+        let flushed = tokio::task::spawn_blocking(move || {
+            writer.flush()?;
+            Ok::<_, io::Error>(writer)
+        })
+        .await
+        .unwrap_or_else(|error| Err(io::Error::other(error)));
+        match flushed {
+            Ok(writer) => self.recorder = Some(writer),
+            Err(error) => self.recording_failed(error).await,
+        }
+    }
+
+    async fn recording_failed(&mut self, error: io::Error) {
+        self.recorder = None;
+        self.recording_status = json!({
+            "active": false,
+            "error": error.to_string(),
+            "current_file": self.recording_status["current_file"],
+        });
+        self.last_error = Some(format!("录制写入失败：{error}"));
+        eprintln!("录制写入失败：{error}");
+        self.sync_runtime().await;
+    }
+
     pub(super) fn stop_recording(&mut self) {
         let Some(writer) = self.recorder.take() else {
             return;
@@ -90,6 +122,9 @@ impl Service {
     }
 
     pub(super) async fn record_actions(&mut self, actions: &[TriggerableAction]) {
+        if self.recorder.is_none() {
+            return;
+        }
         let entries: Vec<Value> = actions
             .iter()
             .map(|action| {
@@ -100,41 +135,29 @@ impl Service {
                 })
             })
             .collect();
-        let source = self.mode.clone();
-        let Some(writer) = self.recorder.as_mut() else {
-            return;
-        };
         let value = json!({
             "capture_version": 1,
             "sdk_version": "sc-5.0.4",
-            "source": source,
+            "source": self.mode,
             "record_type": "triggerable_actions",
             "received_at_unix_ms": unix_ms(),
             "actions": entries,
         });
-        match writer.write_value(&value) {
+        self.write_recording_value(&value).await;
+    }
+
+    async fn write_recording_value(&mut self, value: &Value) {
+        let Some(writer) = self.recorder.as_mut() else {
+            return;
+        };
+        match writer.write_value(value) {
             Ok(outcome) => {
                 self.recording_status = writer.status();
                 if outcome.rotated {
                     self.sync_runtime().await;
                 }
             }
-            Err(error) => {
-                let last_file = writer
-                    .status()
-                    .get("current_file")
-                    .cloned()
-                    .unwrap_or(Value::Null);
-                self.recorder = None;
-                self.recording_status = json!({
-                    "active": false,
-                    "error": error.to_string(),
-                    "current_file": last_file,
-                });
-                self.last_error = Some(format!("录制写入失败: {error}"));
-                eprintln!("Recording failed: {error}");
-                self.sync_runtime().await;
-            }
+            Err(error) => self.recording_failed(error).await,
         }
     }
 
@@ -142,34 +165,8 @@ impl Service {
         if self.recorder.is_none() {
             return;
         }
-        let source = self.mode.clone();
-        let encoded = crate::capture::frame_json(frame, &source);
-        let writer = self.recorder.as_mut().expect("checked above");
-        match encoded {
-            Ok(value) => match writer.write_value(&value) {
-                Ok(outcome) => {
-                    self.recording_status = writer.status();
-                    if outcome.rotated {
-                        self.sync_runtime().await;
-                    }
-                }
-                Err(error) => {
-                    let last_file = writer
-                        .status()
-                        .get("current_file")
-                        .cloned()
-                        .unwrap_or(Value::Null);
-                    self.recorder = None;
-                    self.recording_status = json!({
-                        "active": false,
-                        "error": error.to_string(),
-                        "current_file": last_file,
-                    });
-                    self.last_error = Some(format!("录制写入失败: {error}"));
-                    eprintln!("Recording failed: {error}");
-                    self.sync_runtime().await;
-                }
-            },
+        match crate::capture::frame_json(frame, &self.mode) {
+            Ok(value) => self.write_recording_value(&value).await,
             Err(error) => {
                 self.last_error = Some(format!("录制编码失败: {error}"));
                 eprintln!("Recording encode failed: {error}");

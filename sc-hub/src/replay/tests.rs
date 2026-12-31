@@ -350,6 +350,7 @@ fn recording_zip_roundtrip_keeps_only_this_flight_and_its_timeline() {
             .write_value(&serde_json::from_str(&line).unwrap())
             .unwrap();
     }
+    writer.flush().unwrap();
     let raw = load_recording(&base).unwrap();
     std::fs::write(part(3), b"unrelated file").unwrap();
     let path = writer.archive().unwrap();
