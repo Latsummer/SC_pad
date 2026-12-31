@@ -58,7 +58,7 @@ async fn serve(listener: TcpListener, hub: UiHub, surface: Surface) {
 
 async fn handle_connection(mut stream: TcpStream, hub: UiHub, surface: Surface) -> io::Result<()> {
     let _ = stream.set_nodelay(true);
-    let request = http::read_request(&mut stream).await?;
+    let mut request = http::read_request(&mut stream).await?;
     let method = request.method.as_str();
     let path = request.path.as_str();
 
@@ -88,10 +88,10 @@ async fn handle_connection(mut stream: TcpStream, hub: UiHub, surface: Surface) 
     if control::try_handle(&mut stream, &hub, surface, method, &request).await? {
         return Ok(());
     }
-    if recordings::try_handle(&mut stream, &hub, surface, method, &request).await? {
+    if recordings::try_handle(&mut stream, &hub, surface, &mut request).await? {
         return Ok(());
     }
-    if path == "/favicon.ico" {
+    if request.path == "/favicon.ico" {
         return write_response(&mut stream, "204 No Content", "image/x-icon", &[], false).await;
     }
     write_response(

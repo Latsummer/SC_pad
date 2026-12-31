@@ -1,3 +1,5 @@
+mod archive;
+
 use std::fs::{self, File};
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -12,6 +14,8 @@ pub const MIN_SEGMENT_MB: u64 = 50;
 pub const MAX_SEGMENT_MB: u64 = 80;
 pub const DEFAULT_SEGMENT_MB: u64 = 64;
 const BYTES_PER_MB: u64 = 1024 * 1024;
+// Keep several typical 20 Hz batches in memory. Larger bursts may flush early.
+const RECORDING_BUFFER_BYTES: usize = 64 * 1024;
 
 #[derive(Debug)]
 pub struct WriteOutcome {
@@ -25,7 +29,7 @@ pub struct RecordingWriter {
     file: BufWriter<File>,
     current_path: PathBuf,
     current_bytes: u64,
-    segment_index: u32,
+    closed_sizes: Vec<u64>,
     frames: u64,
     lines: u64,
 }
@@ -36,7 +40,7 @@ impl RecordingWriter {
     }
 
     #[cfg(test)]
-    fn create_with_limit(path: &Path, max_bytes: u64) -> io::Result<Self> {
+    pub(crate) fn create_with_limit(path: &Path, max_bytes: u64) -> io::Result<Self> {
         Self::create_internal(path, 1, max_bytes)
     }
 
@@ -47,18 +51,22 @@ impl RecordingWriter {
         {
             fs::create_dir_all(parent)?;
         }
-        let file = File::create(path)?;
+        let (base_path, file) = create_recording_file(path)?;
         Ok(Self {
-            base_path: path.to_path_buf(),
+            current_path: base_path.clone(),
+            base_path,
             segment_mb,
             max_bytes: max_bytes.max(1),
-            file: BufWriter::new(file),
-            current_path: path.to_path_buf(),
+            file: BufWriter::with_capacity(RECORDING_BUFFER_BYTES, file),
             current_bytes: 0,
-            segment_index: 1,
+            closed_sizes: Vec::new(),
             frames: 0,
             lines: 0,
         })
+    }
+
+    pub fn base_path(&self) -> &Path {
+        &self.base_path
     }
 
     pub fn write_value(&mut self, value: &Value) -> io::Result<WriteOutcome> {
@@ -75,7 +83,6 @@ impl RecordingWriter {
         }
 
         self.file.write_all(&line)?;
-        self.file.flush()?;
         self.current_bytes = self.current_bytes.saturating_add(line.len() as u64);
         self.lines = self.lines.saturating_add(1);
         if value.get("record_type").is_none() {
@@ -84,12 +91,17 @@ impl RecordingWriter {
         Ok(WriteOutcome { rotated })
     }
 
+    pub(crate) fn flush(&mut self) -> io::Result<()> {
+        self.file.flush()
+    }
+
     fn rotate(&mut self) -> io::Result<()> {
-        self.file.flush()?;
-        self.segment_index = self.segment_index.saturating_add(1);
-        let next_path = segmented_path(&self.base_path, self.segment_index);
-        let file = File::create(&next_path)?;
-        self.file = BufWriter::new(file);
+        self.flush()?;
+        let next_index = self.closed_sizes.len() as u32 + 2;
+        let next_path = segmented_path(&self.base_path, next_index);
+        let file = File::create_new(&next_path)?;
+        self.closed_sizes.push(self.current_bytes);
+        self.file = BufWriter::with_capacity(RECORDING_BUFFER_BYTES, file);
         self.current_path = next_path;
         self.current_bytes = 0;
         Ok(())
@@ -102,10 +114,35 @@ impl RecordingWriter {
             "current_file": self.current_path,
             "segment_mb": self.segment_mb,
             "current_bytes": self.current_bytes,
-            "segment_index": self.segment_index,
+            "segment_index": self.closed_sizes.len() + 1,
             "frames": self.frames,
             "lines": self.lines,
         })
+    }
+}
+
+fn create_recording_file(path: &Path) -> io::Result<(PathBuf, File)> {
+    let mut candidate = path.to_path_buf();
+    let mut suffix = 2;
+    loop {
+        // A leftover second part would be joined to the new recording on replay.
+        if !candidate.with_extension("zip").try_exists()?
+            && !segmented_path(&candidate, 2).try_exists()?
+        {
+            match File::create_new(&candidate) {
+                Ok(file) => return Ok((candidate, file)),
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+                Err(error) => return Err(error),
+            }
+        }
+        let mut name = path.file_stem().unwrap_or_default().to_owned();
+        name.push(format!("-{suffix}"));
+        if let Some(extension) = path.extension() {
+            name.push(".");
+            name.push(extension);
+        }
+        candidate = path.with_file_name(name);
+        suffix += 1;
     }
 }
 
@@ -202,6 +239,74 @@ mod tests {
     }
 
     #[test]
+    fn batches_frames_and_actions_until_flush_and_drains_before_rotation() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path().join("buffered.jsonl");
+        let mut writer = RecordingWriter::create_with_limit(&base, 64).unwrap();
+        writer.write_value(&json!(1)).unwrap();
+        writer
+            .write_value(&json!({"record_type":"triggerable_actions"}))
+            .unwrap();
+        assert_eq!(writer.status()["frames"], 1);
+        assert_eq!(writer.status()["lines"], 2);
+        assert_eq!(fs::metadata(&base).unwrap().len(), 0);
+        writer.flush().unwrap();
+        assert_eq!(
+            fs::read(&base).unwrap(),
+            b"1\n{\"record_type\":\"triggerable_actions\"}\n"
+        );
+
+        writer.write_value(&json!(2)).unwrap();
+        assert!(writer.write_value(&json!("a".repeat(32))).unwrap().rotated);
+        assert!(fs::read(&base).unwrap().ends_with(b"2\n"));
+        assert_eq!(fs::metadata(segmented_path(&base, 2)).unwrap().len(), 0);
+        writer.flush().unwrap();
+        assert_eq!(fs::metadata(segmented_path(&base, 2)).unwrap().len(), 35);
+    }
+
+    #[test]
+    fn repeated_starts_keep_previous_recordings_and_use_distinct_segments() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("2026-1231-123045.jsonl");
+        fs::write(&path, b"first").unwrap();
+        fs::write(segmented_path(&path, 2), b"first part 2").unwrap();
+        let mut second = RecordingWriter::create_with_limit(&path, 1).unwrap();
+        let second_path = dir.path().join("2026-1231-123045-2.jsonl");
+        assert_eq!(second.status()["base_path"], json!(second_path));
+        second.write_value(&json!(1)).unwrap();
+        second.write_value(&json!(2)).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"first");
+        assert_eq!(fs::read(segmented_path(&path, 2)).unwrap(), b"first part 2");
+        second.flush().unwrap();
+        assert_eq!(fs::read(segmented_path(&second_path, 2)).unwrap(), b"2\n");
+        let third = RecordingWriter::create(&path, 64).unwrap();
+        assert_eq!(
+            third.base_path(),
+            dir.path().join("2026-1231-123045-3.jsonl")
+        );
+        assert_eq!(
+            crate::replay::recording_groups(dir.path()).unwrap().len(),
+            3
+        );
+    }
+
+    #[test]
+    fn skips_orphaned_segments_and_never_overwrites_a_late_conflict() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("试飞.v1.jsonl");
+        fs::write(segmented_path(&path, 2), b"old").unwrap();
+        let mut writer = RecordingWriter::create_with_limit(&path, 1).unwrap();
+        assert_eq!(writer.base_path(), dir.path().join("试飞.v1-2.jsonl"));
+        writer.write_value(&json!(1)).unwrap();
+        let conflict = segmented_path(writer.base_path(), 2);
+        fs::write(&conflict, b"existing").unwrap();
+        let error = writer.write_value(&json!(2)).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read(conflict).unwrap(), b"existing");
+        assert_eq!(writer.status()["segment_index"], 1);
+    }
+
+    #[test]
     fn rotates_before_a_line_would_exceed_the_limit() {
         let path = temp_path("rotate").join("flight.jsonl");
         let mut writer = RecordingWriter::create_with_limit(&path, 220).expect("writer");
@@ -215,6 +320,7 @@ mod tests {
         assert!(segmented_path(&path, 2).is_file());
         assert!(writer.current_bytes <= 220);
 
+        drop(writer);
         fs::remove_dir_all(path.parent().expect("parent")).expect("cleanup");
     }
 

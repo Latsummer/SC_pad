@@ -28,7 +28,7 @@ use crate::hub::{ControlCommand, UiHub};
 use crate::launcher;
 use crate::telemetry::meta_json;
 use publish::{FLUSH_TICK_INTERVAL, HEARTBEAT_INTERVAL};
-use recording::stop_recording;
+use recording::RECORDING_FLUSH_INTERVAL;
 use replay::{ReplayRuntime, REPLAY_TICK_INTERVAL};
 use source::{spawn_stream_source, telemetry_address, ActiveStream, MockEndpoint, SourceEvent};
 use status::{idle_status_json, measured_fps, meta_with_runtime, status_json};
@@ -55,6 +55,8 @@ pub struct Service {
     replay: Option<ReplayRuntime>,
     recorder: Option<RecordingWriter>,
     recording_status: Value,
+    archive_jobs: tokio::task::JoinSet<std::io::Result<PathBuf>>,
+    archive_status: Value,
     mode: String,
     source_label: String,
     current_status: Value,
@@ -196,6 +198,8 @@ impl Service {
             replay: None,
             recorder: None,
             recording_status: json!({ "active": false }),
+            archive_jobs: tokio::task::JoinSet::new(),
+            archive_status: json!({"completed": 0}),
             mode,
             source_label,
             current_status,
@@ -218,12 +222,27 @@ impl Service {
         mut self,
         stop: Option<tokio::sync::oneshot::Receiver<()>>,
     ) -> Result<(), Box<dyn Error>> {
+        let result = self.run_loop(stop).await;
+        if let Some(stream) = self.active.take() {
+            stream.abort();
+        }
+        self.stop_recording();
+        self.finish_archives().await;
+        result
+    }
+
+    async fn run_loop(
+        &mut self,
+        stop: Option<tokio::sync::oneshot::Receiver<()>>,
+    ) -> Result<(), Box<dyn Error>> {
         self.sync_runtime().await;
 
         let mut discovery_tick = tokio::time::interval(Duration::from_secs(1));
         let mut flush_tick = tokio::time::interval(FLUSH_TICK_INTERVAL);
         flush_tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
         flush_tick.tick().await;
+        let mut recording_tick = tokio::time::interval(RECORDING_FLUSH_INTERVAL);
+        recording_tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
         let mut replay_tick = tokio::time::interval(REPLAY_TICK_INTERVAL);
         replay_tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
         replay_tick.tick().await;
@@ -251,6 +270,10 @@ impl Service {
                 }
                 _ = &mut shutdown => {
                     break;
+                }
+                Some(result) = self.archive_jobs.join_next(), if !self.archive_jobs.is_empty() => {
+                    self.archive_finished(result);
+                    self.sync_runtime().await;
                 }
                 command = self.controls.recv() => {
                     let Some(command) = command else {
@@ -301,10 +324,15 @@ impl Service {
                         command @ (ControlCommand::StartRecording { .. }
                             | ControlCommand::StopRecording) => {
                             self.handle_recording_command(command).await;
+                            recording_tick.reset();
                         }
                     }
                     self.last_runtime_broadcast = Instant::now();
                     self.sync_runtime().await;
+                }
+                // Flush even if the game stops sending frames mid-batch.
+                _ = recording_tick.tick(), if self.recorder.is_some() => {
+                    self.flush_recording().await;
                 }
                 event = self.source_rx.recv() => {
                     let Some(event) = event else {
@@ -344,10 +372,6 @@ impl Service {
             }
         }
 
-        stop_recording(&mut self.recorder, &mut self.recording_status);
-        if let Some(stream) = self.active.take() {
-            stream.abort();
-        }
         Ok(())
     }
 }

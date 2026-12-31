@@ -334,3 +334,64 @@ fn loads_raw_recording_and_detects_replay_stages() {
 
     std::fs::remove_file(path).expect("cleanup");
 }
+
+#[test]
+fn recording_zip_roundtrip_keeps_only_this_flight_and_its_timeline() {
+    let dir = tempfile::tempdir().unwrap();
+    let base = dir.path().join("试飞.v1.jsonl");
+    let part = |i| crate::capture::segmented_path(&base, i);
+    let mut writer = crate::capture::RecordingWriter::create_with_limit(&base, 1).unwrap();
+    for (time, state) in [
+        (1000, QuantumTravelState::Traveling),
+        (1100, QuantumTravelState::Cooldown),
+    ] {
+        let line = record(&frame(ActorLocomotionState::Seated, state), time);
+        writer
+            .write_value(&serde_json::from_str(&line).unwrap())
+            .unwrap();
+    }
+    writer.flush().unwrap();
+    let raw = load_recording(&base).unwrap();
+    std::fs::write(part(3), b"unrelated file").unwrap();
+    let path = writer.archive().unwrap();
+    assert_eq!(path, dir.path().join("试飞.v1.zip"));
+    assert!(!base.exists() && !part(2).exists());
+    assert_eq!(std::fs::read(part(3)).unwrap(), b"unrelated file");
+    let replay = load_recording(&path).unwrap();
+    assert_eq!(replay.path, path);
+    assert_eq!(replay.summary(1, false, 1.0, false)["segment_count"], 2);
+    assert_eq!(replay.frames.len(), raw.frames.len());
+    assert_eq!(replay.duration_ms, raw.duration_ms);
+    assert_eq!(replay.stages[1].kind, "quantum-travel-end");
+    assert_eq!(replay.stages[1].index, 1);
+    assert_eq!(load_recording(&base).unwrap().path, path);
+    assert!(!base.exists() && !part(2).exists());
+    let next = crate::capture::RecordingWriter::create(&base, 64).unwrap();
+    assert_eq!(next.base_path(), dir.path().join("试飞.v1-2.jsonl"));
+}
+
+#[test]
+fn zip_replay_orders_entries_and_rejects_missing_or_mixed_parts() {
+    use zip::{write::SimpleFileOptions, ZipWriter};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("renamed.ZIP");
+    let make_zip = |last: &str| {
+        let mut zip = ZipWriter::new(File::create(&path).unwrap());
+        for (name, time) in [(last, 1500), ("flight.jsonl", 1000)] {
+            zip.start_file(name, SimpleFileOptions::default()).unwrap();
+            let line = record(
+                &frame(ActorLocomotionState::Seated, QuantumTravelState::Traveling),
+                time,
+            );
+            writeln!(zip, "{line}").unwrap();
+        }
+        zip.finish().unwrap();
+    };
+    make_zip("flight.part0002.jsonl");
+    assert_eq!(load_recording(&path).unwrap().duration_ms, 500);
+    for invalid in ["flight.part0003.jsonl", "other.jsonl", "../escape.jsonl"] {
+        make_zip(invalid);
+        assert!(load_recording(&path).is_err());
+    }
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+}

@@ -4,7 +4,6 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 
 use super::publish::{flush_pending, RECENT_EVENT_LIMIT};
-use super::recording::stop_recording;
 use super::status::{idle_status_json, meta_with_runtime, replay_status_json};
 use super::Service;
 use crate::hub::ControlCommand;
@@ -93,7 +92,7 @@ impl Service {
                 if let Some(stream) = self.active.take() {
                     stream.abort();
                 }
-                stop_recording(&mut self.recorder, &mut self.recording_status);
+                self.stop_recording();
                 self.generation = self.generation.wrapping_add(1);
                 self.pending_snapshot = None;
                 self.last_publish_at = None;
@@ -110,6 +109,8 @@ impl Service {
                 self.source_label = "正在载入回放".to_string();
                 self.current_status = json!({"code": "loading"});
                 self.sync_runtime().await;
+                // A selected JSONL may be replaced by its ZIP as recording stops.
+                self.finish_archives().await;
                 let input = path.clone();
                 let loaded = tokio::task::spawn_blocking(move || replay::load_recording(&input))
                     .await

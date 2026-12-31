@@ -24,6 +24,8 @@ pub(super) fn create(
     creation: &eframe::CreationContext<'_>,
     shutdown: Weak<Shutdown>,
 ) -> Result<Tray, Box<dyn std::error::Error>> {
+    #[cfg(windows)]
+    let window = windows_window(creation).ok_or("无法取得主窗口句柄")?;
     let labels = if cjk {
         ["显示主窗口", "打开控制面板", "检查更新", "退出程序"]
     } else {
@@ -57,7 +59,7 @@ pub(super) fn create(
         ctx: creation.egui_ctx.clone(),
         shutdown,
         #[cfg(windows)]
-        window: windows_window(creation),
+        window: Some(window),
     };
     let menu_dispatch = dispatch.clone();
     MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
@@ -91,18 +93,17 @@ impl TrayDispatch {
         let Some(shutdown) = self.shutdown.upgrade() else {
             return;
         };
-        if shutdown.requested() {
-            return;
-        }
-        // A hidden window may not render a frame to drain the action queue.
-        // Signal shutdown immediately, before posting the native close event.
         if matches!(action, Action::Quit) {
+            // Stop the service once, but let another Quit retry the native close.
             shutdown.request();
             #[cfg(windows)]
             if let Some(window) = self.window {
                 close_windows_window(window);
             }
         } else {
+            if shutdown.requested() {
+                return;
+            }
             #[cfg(windows)]
             let restore = matches!(action, Action::Show | Action::Update);
             if self.send.send(action).is_err() {
@@ -144,6 +145,63 @@ mod tests {
         dispatch.handle(Action::Quit);
         dispatch.handle(Action::Show);
         assert!(matches!(actions.try_recv(), Err(mpsc::TryRecvError::Empty)));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn quit_wakes_hidden_window_and_retries_close_when_minimized() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DestroyWindow, IsIconic, IsWindowVisible, PeekMessageW, ShowWindow,
+            PM_REMOVE, SW_SHOWMINNOACTIVE, WM_CLOSE, WS_EX_TOOLWINDOW, WS_POPUP,
+        };
+
+        // Use a real HWND owned by this test thread, without a GPU or Explorer.
+        let class = "STATIC\0".encode_utf16().collect::<Vec<_>>();
+        let window = unsafe {
+            CreateWindowExW(
+                WS_EX_TOOLWINDOW,
+                class.as_ptr(),
+                std::ptr::null(),
+                WS_POPUP,
+                -32000,
+                -32000,
+                1,
+                1,
+                0,
+                0,
+                0,
+                std::ptr::null(),
+            )
+        };
+        assert_ne!(window, 0);
+        let (stop, mut stopped) = tokio::sync::oneshot::channel();
+        let shutdown = std::sync::Arc::new(Shutdown::new(stop));
+        let (send, _actions) = mpsc::channel();
+        let dispatch = TrayDispatch {
+            send,
+            ctx: egui::Context::default(),
+            shutdown: std::sync::Arc::downgrade(&shutdown),
+            window: Some(window),
+        };
+        let check_close = || {
+            dispatch.handle(Action::Quit);
+            unsafe {
+                assert_ne!(IsWindowVisible(window), 0);
+                assert_eq!(IsIconic(window), 0);
+                let mut message = std::mem::zeroed();
+                assert_ne!(
+                    PeekMessageW(&mut message, window, WM_CLOSE, WM_CLOSE, PM_REMOVE),
+                    0
+                );
+            }
+        };
+        assert_eq!(unsafe { IsWindowVisible(window) }, 0);
+        check_close();
+        assert_eq!(stopped.try_recv(), Ok(()));
+        unsafe { ShowWindow(window, SW_SHOWMINNOACTIVE) };
+        assert_ne!(unsafe { IsIconic(window) }, 0);
+        check_close();
+        unsafe { DestroyWindow(window) };
     }
 
     #[test]
@@ -207,11 +265,19 @@ fn windows_window(creation: &eframe::CreationContext<'_>) -> Option<isize> {
 
 #[cfg(windows)]
 fn close_windows_window(window: isize) {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
-    // Defer closing until the tray menu callback has returned. The main
-    // thread joins the service thread after eframe exits.
-    if unsafe { PostMessageW(window, WM_CLOSE, 0, 0) } == 0 {
-        eprintln!("发送窗口关闭消息失败：{}", std::io::Error::last_os_error());
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        IsIconic, IsWindowVisible, PostMessageW, ShowWindow, SW_SHOWNOACTIVATE, WM_CLOSE,
+    };
+    // winit translates WM_CLOSE into a cancellable request. eframe decides
+    // whether to exit on the next paint, which a hidden window may never get.
+    // The tray callback runs on the window thread. Don't take focus from the game.
+    unsafe {
+        if IsIconic(window) != 0 || IsWindowVisible(window) == 0 {
+            ShowWindow(window, SW_SHOWNOACTIVATE);
+        }
+        if PostMessageW(window, WM_CLOSE, 0, 0) == 0 {
+            eprintln!("发送窗口关闭消息失败：{}", std::io::Error::last_os_error());
+        }
     }
 }
 

@@ -1778,6 +1778,30 @@ function getControlVisual(key) {
   };
 }
 
+const CONTROL_ACCESSORIES = [
+  {
+    key: 'door-lock', label: '舱门锁定', button: document.querySelector('[data-lock-toggle]'),
+    on: 'v_lock_all_doors', off: 'v_unlock_all_doors', toggle: 'v_toggle_all_doorlocks',
+    read(vehicle) {
+      const state = vehicle?.doors?.lock_state?.toUpperCase();
+      if (state === 'LOCKED') return true;
+      if (state === 'UNLOCKED') return false;
+      return null;
+    },
+  },
+  {
+    key: 'light-amp', label: '灯光增强', button: document.querySelector('[data-light-amp-toggle]'),
+    on: 'v_light_amplification_on', off: 'v_light_amplification_off', toggle: 'v_light_amplification_toggle',
+    read: vehicle => vehicle?.flight?.settings?.flight_light_amplification,
+  },
+  {
+    key: 'cruise', label: '定速巡航', button: document.querySelector('[data-cruise-toggle]'),
+    on: 'v_ifcs_throttle_set_sticky', off: 'v_ifcs_throttle_set_normal', toggle: 'v_ifcs_throttle_swap_mode',
+    // Live recordings report enabled=false even when cruise can be turned on.
+    read: vehicle => vehicle?.flight?.settings?.ifcs_cruise_mode?.active,
+  },
+];
+
 function renderControls() {
   document.querySelectorAll('[data-control]').forEach((card) => {
     const key = card.dataset.control;
@@ -1796,31 +1820,18 @@ function renderControls() {
     }
   });
 
-  const lockToggle = document.querySelector('[data-lock-toggle]');
-  if (lockToggle) {
-    const locked = Boolean(dashboardState.controls['door-lock']);
-    lockToggle.classList.toggle('is-locked', locked);
-    lockToggle.setAttribute('aria-pressed', String(locked));
-  }
-
-  const lightAmpToggle = document.querySelector('[data-light-amp-toggle]');
-  if (lightAmpToggle) {
-    const enabled = Boolean(dashboardState.controls['light-amp']);
-    lightAmpToggle.classList.toggle('is-on', enabled);
-    lightAmpToggle.setAttribute('aria-checked', String(enabled));
-  }
-
-  const cruiseToggle = document.querySelector('[data-cruise-toggle]');
-  if (cruiseToggle) {
-    const enabled = dashboardState.controls.cruise;
-    const pending = dashboardState.controlPending.has('cruise');
-    cruiseToggle.classList.toggle('is-on', enabled);
-    cruiseToggle.disabled = liveTelemetry && (pending || !cruiseAction());
-    cruiseToggle.title = pending ? '等待定速巡航遥测确认'
-      : cruiseToggle.disabled ? '定速巡航（仅显示状态）' : '定速巡航';
-    cruiseToggle.setAttribute('aria-busy', String(pending));
-    cruiseToggle.setAttribute('aria-checked', String(enabled));
-    cruiseToggle.setAttribute('aria-disabled', String(cruiseToggle.disabled));
+  for (const accessory of CONTROL_ACCESSORIES) {
+    const { key, label, button } = accessory;
+    const enabled = dashboardState.controls[key];
+    const pending = dashboardState.controlPending.has(key);
+    const isLock = key === 'door-lock';
+    button.classList.toggle(isLock ? 'is-locked' : 'is-on', enabled);
+    button.disabled = liveTelemetry && (pending || !accessoryAction(accessory));
+    button.title = pending ? `等待${label}遥测确认`
+      : button.disabled ? `${label}（仅显示状态）` : label;
+    button.setAttribute('aria-busy', String(pending));
+    button.setAttribute(isLock ? 'aria-pressed' : 'aria-checked', String(enabled));
+    button.setAttribute('aria-disabled', String(button.disabled));
   }
 }
 
@@ -2986,42 +2997,22 @@ function initializeDashboard() {
   document.querySelectorAll('[data-control-action]').forEach((button) => {
     button.addEventListener('click', () => handleControlAction(button.dataset.controlAction));
   });
-  document.querySelector('[data-lock-toggle]').addEventListener('click', () => {
-    if (liveTelemetry) {
-      triggerTelemetryActionFromCandidates([
-        'v_toggle_all_door_locks',
-        'v_toggle_all_doors_lock',
-        'v_toggle_door_locks',
-        'v_toggle_door_lock',
-      ]);
-      return;
-    }
-    dashboardState.controls['door-lock'] = !dashboardState.controls['door-lock'];
-    renderControls();
-  });
-  document.querySelector('[data-light-amp-toggle]').addEventListener('click', () => {
-    if (liveTelemetry) {
-      triggerTelemetryActionFromCandidates([
-        'v_toggle_light_amplification',
-        'v_toggle_flight_light_amplification',
-        'v_lights_amplification',
-      ]);
-      return;
-    }
-    dashboardState.controls['light-amp'] = !dashboardState.controls['light-amp'];
-    renderControls();
-  });
-  document.querySelector('[data-cruise-toggle]').addEventListener('click', () => {
-    if (liveTelemetry) {
-      void switchCruise();
-      return;
-    }
-    dashboardState.controls.coupled = true;
-    dashboardState.controls.cruise = !dashboardState.controls.cruise;
-    renderControls();
-    renderAlerts();
-    updateTopMetrics();
-  });
+  for (const accessory of CONTROL_ACCESSORIES) {
+    const { key, button } = accessory;
+    button.addEventListener('click', () => {
+      if (liveTelemetry) {
+        void switchAccessory(accessory);
+        return;
+      }
+      if (key === 'cruise') dashboardState.controls.coupled = true;
+      dashboardState.controls[key] = !dashboardState.controls[key];
+      renderControls();
+      if (key === 'cruise') {
+        renderAlerts();
+        updateTopMetrics();
+      }
+    });
+  }
   document.querySelector('#reset-demo').addEventListener('click', resetDemo);
   document.querySelector('#simulate-damage').addEventListener('click', simulateDamage);
   renderDashboard();
@@ -3197,32 +3188,34 @@ async function switchFlightMode(key) {
   confirmFlightMode();
 }
 
-function cruiseAction() {
+function accessoryAction({ key, read, on, off, toggle }) {
   if (!actionSource || walkState.occupancy !== 'ship') return null;
-  const settings = transportState.vehicle?.flight?.settings;
-  // Live recordings report enabled=false even when cruise can be turned on.
-  const active = settings?.ifcs_cruise_mode?.active;
-  if (typeof active !== 'boolean' || active !== dashboardState.controls.cruise) return null;
-  if (!active && settings.ifcs_coupled?.active !== true) return null;
-  const action = active ? 'v_ifcs_throttle_set_normal' : 'v_ifcs_throttle_set_sticky';
+  // A patch may have arrived since the last render. Never invert a stale or unknown state.
+  const active = read(transportState.vehicle);
+  if (typeof active !== 'boolean' || active !== dashboardState.controls[key]) return null;
+  if (key === 'cruise' && !active && transportState.vehicle.flight.settings.ifcs_coupled?.active !== true) {
+    return null;
+  }
+  const action = active ? off : on;
   if (actionSource.names.has(action)) return action;
-  return actionSource.names.has('v_ifcs_throttle_swap_mode') ? 'v_ifcs_throttle_swap_mode' : null;
+  return actionSource.names.has(toggle) ? toggle : null;
 }
 
-async function switchCruise() {
-  const action = cruiseAction();
-  if (!action || dashboardState.controlPending.has('cruise')) return;
-  dashboardState.controlPending.set('cruise', !dashboardState.controls.cruise);
+async function switchAccessory(accessory) {
+  const { key, label } = accessory;
+  const action = accessoryAction(accessory);
+  if (!action || dashboardState.controlPending.has(key)) return;
+  dashboardState.controlPending.set(key, !dashboardState.controls[key]);
   const timer = setTimeout(() => {
-    clearTelemetryPending('cruise');
-    showTelemetryFeedback('遥测未确认定速巡航切换');
+    clearTelemetryPending(key);
+    showTelemetryFeedback(`遥测未确认${label}切换`);
     scheduleTelemetryRender();
   }, 2500);
-  dashboardState.controlTimers.set('cruise', timer);
+  dashboardState.controlTimers.set(key, timer);
   scheduleTelemetryRender();
   const accepted = await triggerTelemetryAction(action);
-  if (!accepted && dashboardState.controlTimers.get('cruise') === timer) {
-    clearTelemetryPending('cruise');
+  if (!accepted && dashboardState.controlTimers.get(key) === timer) {
+    clearTelemetryPending(key);
     scheduleTelemetryRender();
   }
 }
@@ -3233,7 +3226,7 @@ function syncAllowedActions(retry = false) {
   const mode = telemetrySourceCommandable() && telemetryRuntime.source.connected
     ? telemetryRuntime.source.mode : null;
   if (mode !== (actionSource?.mode ?? null)) {
-    clearTelemetryPending('cruise');
+    for (const { key } of CONTROL_ACCESSORIES) clearTelemetryPending(key);
     actionSource = mode ? { mode, names: new Set() } : null;
     scheduleTelemetryRender();
   } else if (!retry) {
@@ -3424,12 +3417,11 @@ function mapTelemetryVehicle(vehicle) {
     dashboardState.controls.doors = desired;
     reconcileTelemetryTransition('doors', desired, true);
   }
-  dashboardState.controls['door-lock'] = String(vehicle.doors?.lock_state).toUpperCase() === 'LOCKED';
-  const settings = vehicle.flight?.settings;
-  const active = entry => (entry?.active ?? entry?.enabled) === true;
-  dashboardState.controls.coupled = active(settings?.ifcs_coupled);
-  dashboardState.controls.cruise = settings?.ifcs_cruise_mode?.active === true;
-  dashboardState.controls['light-amp'] = settings?.flight_light_amplification === true;
+  for (const { key, read } of CONTROL_ACCESSORIES) {
+    dashboardState.controls[key] = read(vehicle) === true;
+  }
+  const coupled = vehicle.flight?.settings?.ifcs_coupled;
+  dashboardState.controls.coupled = (coupled?.active ?? coupled?.enabled) === true;
   dashboardState.controls.lights = vehicle.lights_enabled === true;
   dashboardState.telemetryAnnunciators = vehicle.annunciators ?? null;
 }
@@ -3695,8 +3687,14 @@ function applyTelemetryState() {
     dashboardState.atcState = 'idle';
   }
   if (actor) mapTelemetryActor(actor);
-  const cruise = cruiseAction();
-  reconcileTelemetryTransition('cruise', dashboardState.controls.cruise, !cruise || sourceChanged);
+  const accessoryActions = CONTROL_ACCESSORIES.map(accessory => {
+    const { key } = accessory;
+    const action = accessoryAction(accessory);
+    if (dashboardState.controlPending.has(key)) {
+      reconcileTelemetryTransition(key, dashboardState.controls[key], sourceChanged || !action);
+    }
+    return action;
+  });
   if (vehicle && vehicleHasIdentity(vehicle)) {
     shipIdentityKnown = true;
   } else if (walkState.occupancy === 'ship' && previous !== 'ship') {
@@ -3737,7 +3735,7 @@ function applyTelemetryState() {
   renderChanged(renderQuantum, ship.quantumCooling, ship.quantumThermalPhase, ship.quantumThermalProgress,
     ship.quantumCalibrationActive, ship.quantumCalibrationProgress, ship.quantumRoute,
     telemetrySourceCommandable());
-  renderChanged(renderControls, ship.controls, ship.operatorMode, ship.atcState, cruise,
+  renderChanged(renderControls, ship.controls, ship.operatorMode, ship.atcState, accessoryActions,
     [...ship.controlPending], [...ship.telemetryIntermediate]);
   renderChanged(renderFuels, ship.hydrogenFuel, ship.quantumFuel);
 }

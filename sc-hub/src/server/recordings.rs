@@ -2,7 +2,7 @@ use std::{
     fs,
     io::{self, Write as _},
     path::{Path, PathBuf},
-    time::{SystemTime, UNIX_EPOCH},
+    time::UNIX_EPOCH,
 };
 
 use serde_json::{json, Value};
@@ -15,15 +15,15 @@ use super::{
 use crate::hub::{ControlCommand, UiHub};
 
 const MAX_SEGMENT_LIST: usize = 200;
+const MAX_UPLOAD_UNCOMPRESSED_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 
 pub(super) async fn try_handle(
     stream: &mut TcpStream,
     hub: &UiHub,
     surface: Surface,
-    method: &str,
-    request: &HttpRequest,
+    request: &mut HttpRequest,
 ) -> io::Result<bool> {
-    if surface != Surface::Control || method != "POST" {
+    if surface != Surface::Control || request.method != "POST" {
         return Ok(false);
     }
 
@@ -43,7 +43,8 @@ pub(super) async fn try_handle(
                         .map(PathBuf::from)
                 })
                 .unwrap_or_else(|| PathBuf::from("recordings"));
-            match list_recordings(&requested) {
+            let directory = requested.clone();
+            match tokio::task::spawn_blocking(move || list_recordings(&directory)).await? {
                 Ok(files) => {
                     send_json(
                         stream,
@@ -91,7 +92,11 @@ pub(super) async fn try_handle(
                 .await?;
                 return Ok(true);
             };
-            if name.contains('/') || name.contains('\\') || name.contains("..") {
+            if name.contains([':', '\0'])
+                || name.contains('/')
+                || name.contains('\\')
+                || name.contains("..")
+            {
                 send_json(
                     stream,
                     "400 Bad Request",
@@ -109,8 +114,16 @@ pub(super) async fn try_handle(
                 .await?;
                 return Ok(true);
             }
-            let file_name = if name.ends_with(".jsonl") {
-                name.to_string()
+            let name = if crate::replay::is_zip(Path::new(name)) {
+                &name[..name.len() - 4]
+            } else {
+                name
+            };
+            let file_name = if Path::new(name)
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("jsonl"))
+            {
+                name.to_owned()
             } else {
                 format!("{name}.jsonl")
             };
@@ -139,7 +152,13 @@ pub(super) async fn try_handle(
                         .map(PathBuf::from)
                 })
                 .unwrap_or_else(|| PathBuf::from("recordings"));
-            match store_uploaded_recording(&requested_directory, &filename, &request.body) {
+            let body = std::mem::take(&mut request.body);
+            let upload_name = filename.clone();
+            match tokio::task::spawn_blocking(move || {
+                store_uploaded_recording(&requested_directory, &upload_name, &body)
+            })
+            .await?
+            {
                 Ok((path, size_bytes)) => {
                     send_json(
                         stream,
@@ -200,18 +219,26 @@ fn store_uploaded_recording(
     if filename.is_empty()
         || filename.trim() != filename
         || filename.len() > 240
-        || filename.contains('/')
+        || filename.contains(['/', ':'])
         || filename.contains('\\')
         || filename.contains("..")
         || filename.contains('\0')
     {
         return Err(UploadError::Invalid(
-            "录制文件名无效，请选择 .jsonl 文件".to_string(),
+            "录制文件名无效，请选择 ZIP 或 JSONL 文件".to_string(),
         ));
     }
-    if !filename.to_ascii_lowercase().ends_with(".jsonl") {
+    if crate::replay::is_zip(Path::new(filename)) {
+        let (_, bytes) =
+            crate::replay::archive_info(io::Cursor::new(body)).map_err(UploadError::Invalid)?;
+        if bytes > MAX_UPLOAD_UNCOMPRESSED_BYTES {
+            return Err(UploadError::Invalid(
+                "ZIP 内的录制超过 2 GB，请将 ZIP 直接放入保存目录后刷新列表".into(),
+            ));
+        }
+    } else if !filename.to_ascii_lowercase().ends_with(".jsonl") {
         return Err(UploadError::Invalid(
-            "只能上传 .jsonl 格式的遥测录制文件".to_string(),
+            "只能上传 ZIP 或 JSONL 格式的遥测录制文件".to_string(),
         ));
     }
     if body.is_empty() {
@@ -228,34 +255,19 @@ fn store_uploaded_recording(
     fs::create_dir_all(&resolved)
         .map_err(|error| UploadError::Io(format!("{}: {error}", resolved.display())))?;
     let target = resolved.join(filename);
-    if target.exists() {
-        return Err(UploadError::Conflict(format!(
-            "录制目录中已有同名文件：{filename}"
-        )));
-    }
-
-    let nonce = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos();
-    let temp_path = resolved.join(format!(
-        ".{filename}.upload-{}-{nonce}.tmp",
-        std::process::id()
-    ));
-    let write_result = (|| -> std::io::Result<()> {
-        let mut file = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temp_path)?;
-        file.write_all(body)?;
-        file.sync_all()
-    })();
-    if let Err(error) = write_result {
-        let _ = fs::remove_file(&temp_path);
-        return Err(UploadError::Io(format!("保存上传文件失败: {error}")));
-    }
-    if let Err(error) = fs::rename(&temp_path, &target) {
-        let _ = fs::remove_file(&temp_path);
+    let save = || -> io::Result<()> {
+        let mut temp = tempfile::NamedTempFile::new_in(&resolved)?;
+        temp.write_all(body)?;
+        temp.as_file().sync_all()?;
+        temp.persist_noclobber(&target).map_err(|err| err.error)?;
+        Ok(())
+    };
+    if let Err(error) = save() {
+        if error.kind() == io::ErrorKind::AlreadyExists {
+            return Err(UploadError::Conflict(format!(
+                "录制目录中已有同名文件：{filename}"
+            )));
+        }
         return Err(UploadError::Io(format!("保存上传文件失败: {error}")));
     }
     Ok((target, body.len() as u64))
@@ -270,14 +282,28 @@ fn list_recordings(directory: &Path) -> Result<Vec<Value>, String> {
             .join(directory)
     };
     let mut files = Vec::new();
-    for group in crate::replay::recording_groups(&resolved)? {
+    'groups: for group in crate::replay::recording_groups(&resolved)? {
         let path = &group.paths[0];
+        let part_count = if crate::replay::is_zip(path) {
+            // Ignore unrelated ZIP files in a shared recordings directory.
+            let Some((count, _)) = fs::File::open(path)
+                .ok()
+                .and_then(|file| crate::replay::archive_info(file).ok())
+            else {
+                continue;
+            };
+            count
+        } else {
+            group.paths.len()
+        };
         let mut size = 0;
         let mut modified_at_ms = 0;
         for part in &group.paths {
-            let metadata = part
-                .metadata()
-                .map_err(|error| format!("{}: {error}", part.display()))?;
+            let metadata = match part.metadata() {
+                Ok(metadata) => metadata,
+                Err(error) if error.kind() == io::ErrorKind::NotFound => continue 'groups,
+                Err(error) => return Err(format!("{}: {error}", part.display())),
+            };
             size += metadata.len();
             if let Some(time) = metadata
                 .modified()
@@ -291,6 +317,7 @@ fn list_recordings(directory: &Path) -> Result<Vec<Value>, String> {
             "name": path.file_name().unwrap_or_default().to_string_lossy(),
             "path": path,
             "parts": group.paths,
+            "part_count": part_count,
             "incomplete": group.incomplete,
             "size_bytes": size,
             "modified_at_ms": modified_at_ms,
@@ -303,4 +330,54 @@ fn list_recordings(directory: &Path) -> Result<Vec<Value>, String> {
     });
     files.truncate(MAX_SEGMENT_LIST);
     Ok(files)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn uploaded_zip_stays_packed_and_lists_its_parts_without_overwriting() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut writer =
+            crate::capture::RecordingWriter::create_with_limit(&dir.path().join("flight.jsonl"), 1)
+                .unwrap();
+        for time in [1000, 1100] {
+            writer
+                .write_value(&json!({
+                    "received_at_unix_ms": time,
+                    "protobuf_base64": "",
+                }))
+                .unwrap();
+        }
+        let bytes = fs::read(writer.archive().unwrap()).unwrap();
+        let upload = dir.path().join("upload");
+        let name = "试飞.ZIP";
+        assert!(store_uploaded_recording(&upload, name, &bytes).is_ok());
+        let files = list_recordings(&upload).unwrap();
+        assert_eq!(files.len(), 1);
+        assert_eq!(files[0]["name"], name);
+        assert_eq!(files[0]["part_count"], 2);
+        assert_eq!(files[0]["size_bytes"], bytes.len());
+        assert_eq!(
+            crate::replay::load_recording(&upload.join(name))
+                .unwrap()
+                .duration_ms,
+            100
+        );
+        assert!(matches!(
+            store_uploaded_recording(&upload, name, &bytes),
+            Err(UploadError::Conflict(_))
+        ));
+        assert!(matches!(
+            store_uploaded_recording(&upload, "bad.zip", b"invalid"),
+            Err(UploadError::Invalid(_))
+        ));
+        assert!(matches!(
+            store_uploaded_recording(&upload, "../escape.zip", &bytes),
+            Err(UploadError::Invalid(_))
+        ));
+        assert_eq!(fs::read(upload.join(name)).unwrap(), bytes);
+        assert_eq!(fs::read_dir(upload).unwrap().count(), 1);
+    }
 }

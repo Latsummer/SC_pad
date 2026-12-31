@@ -21,6 +21,26 @@ fn segment_key(path: &Path) -> (PathBuf, u32) {
     (path.to_path_buf(), 1)
 }
 
+pub(crate) fn is_zip(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
+}
+
+// A user can select the raw file just before its ZIP replaces it.
+pub(crate) fn resolve_recording_path(path: &Path) -> PathBuf {
+    if path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("jsonl"))
+        && !path.exists()
+    {
+        let archive = segment_key(path).0.with_extension("zip");
+        if archive.is_file() {
+            return archive;
+        }
+    }
+    path.to_path_buf()
+}
+
 pub struct SegmentGroup {
     pub paths: Vec<PathBuf>,
     pub incomplete: bool,
@@ -33,19 +53,28 @@ pub fn recording_groups(directory: &Path) -> Result<Vec<SegmentGroup>, String> {
         Err(error) => return Err(format!("{}: {error}", directory.display())),
     };
     let mut families = std::collections::BTreeMap::<_, Vec<_>>::new();
+    let mut groups = Vec::new();
     for entry in entries.flatten() {
         let path = entry.path();
+        if !entry.file_type().is_ok_and(|kind| kind.is_file()) {
+            continue;
+        }
+        if is_zip(&path) {
+            groups.push(SegmentGroup {
+                paths: vec![path],
+                incomplete: false,
+            });
+            continue;
+        }
         if !path
             .extension()
             .is_some_and(|ext| ext.eq_ignore_ascii_case("jsonl"))
-            || !entry.file_type().is_ok_and(|kind| kind.is_file())
         {
             continue;
         }
         let (base, index) = segment_key(&path);
         families.entry(base).or_default().push((index, path));
     }
-    let mut groups = Vec::new();
     for mut parts in families.into_values() {
         parts.sort_by_key(|(index, _)| *index);
         let incomplete = parts

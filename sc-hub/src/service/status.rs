@@ -149,6 +149,7 @@ impl Service {
                 "status": &self.current_status,
             },
             "recording": &self.recording_status,
+            "archive": &self.archive_status,
             "replay": &replay_summary,
             "presentation": {
                 "sdr_wide_gamut": self.settings.sdr_wide_gamut,
@@ -166,6 +167,7 @@ impl Service {
             "display": &display_status,
             "error": self.last_error.as_deref(),
         });
+        runtime["archive"]["pending"] = json!(self.archive_jobs.len());
         runtime["passphrase_saved"] = json!(self.saved.is_some());
         runtime["config_error"] = json!(self.config_error);
         self.hub.set_runtime(runtime).await;
