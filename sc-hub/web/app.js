@@ -217,7 +217,8 @@ const SHIELD_SIDE_BULGE = 0.1;
 const SHIELD_CORNER_RADIUS = 0.028;
 const SHIELD_CORNER_STEPS = 4;
 const SHIELD_MAX_SPAN = 70;
-const SHIELD_MAX_PITCH = 0.36;
+const SHIELD_BASE_PITCH = 0.36;
+const SHIELD_FORWARD_COMPENSATION = 0.24; // extra forward tilt in radians at full pitch
 const SHIELD_MAX_ROLL = 0.24;
 const SHIELD_MAX_TURN = Math.PI / 4;
 const SHIELD_FULL_TURN_RATE = 45; // degrees per second
@@ -261,6 +262,7 @@ let quantumShieldDrainTimer = null;
 const shieldDynamics = {
   pitch: 0,
   lateral: 0,
+  vibration: 0,
 };
 
 const shieldSegments = new Map();
@@ -1081,6 +1083,7 @@ function drawImpactFrame(now) {
 
 const shieldEngraving = document.querySelector('.shield-engraving');
 let lastMotionFrame = null;
+let shieldVibration = 0;
 function renderShieldFrame(now) {
   if (!shieldRenderer) return;
   shieldRenderPending = false;
@@ -1096,9 +1099,17 @@ function renderShieldFrame(now) {
   }
   const { pitch, lateral } = shieldDynamics;
   const rotation = shipGroup.rotation;
-  rotation.x = approach(rotation.x, -pitch * SHIELD_MAX_PITCH);
+  // Forward tilt first cancels the camera elevation. Ease in the correction
+  // from neutral so small movements stay smooth in both flight modes.
+  const forward = Math.max(0, pitch);
+  const correction = SHIELD_FORWARD_COMPENSATION * forward * (2 - forward);
+  rotation.x = approach(rotation.x, -pitch * SHIELD_BASE_PITCH - correction);
   rotation.y = approach(rotation.y, -lateral * SHIELD_MAX_ROLL);
   rotation.z = approach(rotation.z, -lateral * SHIELD_MAX_TURN);
+  // Animate between telemetry packets, then stop drawing once the load settles.
+  shieldVibration = approach(shieldVibration, shieldDynamics.vibration);
+  shipGroup.position.y = shieldVibration * (.014 * Math.sin(now * .048) + .006 * Math.sin(now * .079));
+  if (shieldVibration) needsAnotherFrame = true;
   // SVG uses a downward Y axis. Keep its ticks aligned with the rotating shield.
   shieldEngraving.style.transform = rotation.z ? `rotate(${-rotation.z}rad)` : '';
   // Labels follow their quadrant, but remain readable in a hard turn.
@@ -1126,9 +1137,10 @@ function requestShieldRender() {
   requestAnimationFrame(renderShieldFrame);
 }
 
-function updateShieldDynamics({ pitch = 0, lateral = 0 } = {}) {
+function updateShieldDynamics({ pitch = 0, lateral = 0, vibration = 0 } = {}) {
   shieldDynamics.pitch = clamp(pitch, -1, 1);
   shieldDynamics.lateral = clamp(lateral, -1, 1);
+  shieldDynamics.vibration = clamp(vibration, 0, 1);
   requestShieldRender();
 }
 
@@ -1137,16 +1149,25 @@ let shieldIdleTimer;
 function resetShieldMotion() {
   lastShieldSample = null;
   clearTimeout(shieldIdleTimer);
-  if (shieldDynamics.pitch || shieldDynamics.lateral) {
+  if (shieldDynamics.pitch || shieldDynamics.lateral || shieldDynamics.vibration) {
     updateShieldDynamics();
   }
 }
 
-// Only flight-path cues are available. Never integrate them into an absolute attitude.
-function sampleShieldMotion({ time, source, ship, heading, speed, climb }) {
+// Speed is unsigned. Use changes as an inertial cue, never as a direction of travel.
+function inertialPitch(speed, previousSpeed, dt, gain) {
+  if (speed == null || previousSpeed == null || dt > .3) return 0;
+  const acceleration = (speed - previousSpeed) / dt;
+  // Ignore tiny fluctuations and discontinuities such as a jump in replay time.
+  if (Math.abs(acceleration) > 150) return 0;
+  const strength = Math.max(0, Math.abs(acceleration) - 1.5) / 45;
+  return -Math.sign(acceleration) * Math.min(strength, .65) * gain;
+}
+
+function sampleShieldMotion({ time, source, ship, heading, speed, climb, space = false, gLoad, boost }) {
   const previous = lastShieldSample;
   const dt = previous ? (time - previous.time) / 1000 : 0;
-  const continuous = previous && previous.source === source && previous.ship === ship &&
+  const continuous = previous && previous.source === source && previous.ship === ship && previous.space === space &&
     dt >= 0 && dt <= (source === 'demo' ? 1.2 : .55);
   // Accumulate short intervals instead of differentiating noisy individual packets.
   if (continuous && dt < .085) return;
@@ -1160,13 +1181,16 @@ function sampleShieldMotion({ time, source, ship, heading, speed, climb }) {
   const turnRate = continuous && dt < .25
     ? clamp(rate, Math.min(priorRate, previous.priorRate), Math.max(priorRate, previous.priorRate))
     : rate;
-  lastShieldSample = { time, source, ship, heading, rate, priorRate };
+  lastShieldSample = { time, source, ship, space, speed, heading, rate, priorRate };
   clearTimeout(shieldIdleTimer);
   shieldIdleTimer = setTimeout(resetShieldMotion, source === 'demo' ? 1450 : 600);
 
-  // Speed is unsigned. It only normalizes climb, never infers forward thrust.
   const deadBand = (v, threshold) => Math.sign(v) * Math.max(0, Math.abs(v) - threshold);
-  const pitch = clamp(deadBand(climb, .65) / Math.max(24, speed ?? 0), -1, 1);
+  const gain = boost ? 1.45 : 1;
+  const pitch = space
+    ? inertialPitch(speed, continuous ? previous.speed : null, dt, gain)
+    : clamp(deadBand(climb, .65) / Math.max(24, speed ?? 0), -1, 1);
+  const vibration = space && gLoad > 3 && gLoad <= 15 ? Math.min(1, (gLoad - 3) * gain / 4) : 0;
   const lateral = clamp(deadBand(turnRate, .65) / (SHIELD_FULL_TURN_RATE - .65), -1, 1);
   const weight = -Math.expm1(-(continuous ? dt : .1) / .17);
   const filter = (current, target) => {
@@ -1176,8 +1200,9 @@ function sampleShieldMotion({ time, source, ship, heading, speed, climb }) {
   };
   const nextPitch = filter(shieldDynamics.pitch, pitch);
   const nextTurn = filter(shieldDynamics.lateral, lateral);
-  if (nextPitch !== shieldDynamics.pitch || nextTurn !== shieldDynamics.lateral) {
-    updateShieldDynamics({ pitch: nextPitch, lateral: nextTurn });
+  if (nextPitch !== shieldDynamics.pitch || nextTurn !== shieldDynamics.lateral ||
+      vibration !== shieldDynamics.vibration) {
+    updateShieldDynamics({ pitch: nextPitch, lateral: nextTurn, vibration });
   }
 }
 
@@ -1188,13 +1213,15 @@ function trackShieldMotion(vehicle) {
     resetShieldMotion();
     return;
   }
-  const heading = instrumentNumber(instruments.heading);
+  const { radarAltitude, heading } = dashboardState.flight;
   sampleShieldMotion({
     time: finiteNumber(transportMeta.received_at_unix_ms) ?? performance.now(),
     source: transportMeta.source, ship: vehicle.class_name,
-    heading: heading >= 0 && heading <= 360 ? heading : null,
+    heading, space: radarAltitude == null,
     speed: instrumentNumber(instruments.speed),
     climb: instrumentNumber(instruments.vertical_speed_indicator) ?? 0,
+    gLoad: instrumentNumber(instruments.g_meter?.current),
+    boost: instruments.boost?.engaged === true,
   });
 }
 
@@ -2139,13 +2166,14 @@ function renderFlight() {
       ? `${verticalSign}${Math.abs(verticalSpeed).toFixed(1)}`
       : '—');
   setInstrumentText('#flight-g', numberText(gLoad, 1));
+  const bearing = document.querySelector('#flight-heading');
+  bearing.nextElementSibling.hidden = roundedHeading == null;
   if (document.documentElement.dataset.theme === 'gatac') {
-    const bearing = document.querySelector('#flight-heading');
     if (roundedHeading == null) bearing.style.removeProperty('--bearing');
     else bearing.style.setProperty('--bearing', roundedHeading + 'deg');
   }
   setInstrumentText('#flight-heading', roundedHeading == null
-      ? '—'
+      ? '---'
       : String(roundedHeading < 0 ? roundedHeading + 360 : roundedHeading).padStart(3, '0'));
 }
 
@@ -3317,23 +3345,21 @@ function mapTelemetryVehicle(vehicle) {
   if (vehicle.health != null) state.hull = ratio01(vehicle.health, state.hull);
 
   const instruments = vehicle.flight?.instruments;
+  // The SDK can keep reporting the last compass reading long after radar is lost.
+  const radarAltitude = instrumentNumber(instruments?.radar_altitude);
+  const heading = instrumentNumber(instruments?.heading);
+  dashboardState.flight.radarAltitude = radarAltitude;
+  dashboardState.flight.heading = radarAltitude != null && heading != null && heading >= 0 && heading <= 360
+    ? heading % 360 : null;
   if (isObject(instruments)) {
     const speed = finiteNumber(instruments.speed);
-    const altitudeSource = instruments.radar_altitude !== undefined
-      ? instruments.radar_altitude
-      : instruments.altitude;
-    const altitude = instrumentNumber(altitudeSource);
     const vertical = finiteNumber(instruments.vertical_speed_indicator);
     const gRaw = finiteNumber(instruments.g_meter?.current);
-    const heading = finiteNumber(instruments.heading);
     if (speed != null) dashboardState.flight.speed = speed;
-    // Keep a visible gap for invalid or absent radar altitude instead of a stale reading.
-    dashboardState.flight.radarAltitude = altitude;
     if (vertical != null) dashboardState.flight.verticalSpeed = vertical;
     if (gRaw != null) {
       dashboardState.flight.gLoad = gRaw > 15 ? dashboardState.flight.gLoad : Math.max(0, gRaw);
     }
-    if (heading != null) dashboardState.flight.heading = ((heading % 360) + 360) % 360;
     if (instruments.hydrogen_fuel != null) {
       dashboardState.hydrogenFuel = ratio01(instruments.hydrogen_fuel, dashboardState.hydrogenFuel);
     }
