@@ -1,10 +1,11 @@
+mod archive;
 mod segments;
 mod stages;
 #[cfg(test)]
 mod tests;
 
 use std::fs::File;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -16,7 +17,8 @@ use serde_json::{json, Value};
 
 use crate::telemetry::snapshot_json;
 
-pub use segments::recording_groups;
+pub(crate) use archive::archive_info;
+pub(crate) use segments::{is_zip, recording_groups, resolve_recording_path};
 use stages::StageDetector;
 
 #[derive(Clone)]
@@ -83,6 +85,14 @@ impl ReplayRecording {
 }
 
 pub fn load_recording(path: &Path) -> Result<ReplayRecording, String> {
+    let path = resolve_recording_path(path);
+    let mut builder = ReplayBuilder::default();
+    let open =
+        |part: &Path| File::open(part).map_err(|error| format!("{}: {error}", part.display()));
+    if is_zip(&path) {
+        builder.append_archive(open(&path)?)?;
+        return builder.finish(path);
+    }
     let directory = path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -96,16 +106,34 @@ pub fn load_recording(path: &Path) -> Result<ReplayRecording, String> {
                 .any(|part| part.file_name() == path.file_name())
         })
         .map(|group| group.paths)
-        .unwrap_or_else(|| vec![path.to_path_buf()]);
-    let mut frames: Vec<ReplayFrame> = Vec::new();
-    let mut latch = ContractLatch::default();
-    let mut stages = StageDetector::default();
-    let mut segment_starts = Vec::new();
-    for path in &paths {
-        let input = File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        .unwrap_or_else(|| vec![path]);
+    for part in &paths {
+        builder.append(part, open(part)?)?;
+    }
+    builder.finish(paths[0].clone())
+}
+
+#[derive(Default)]
+struct ReplayBuilder {
+    frames: Vec<ReplayFrame>,
+    latch: ContractLatch,
+    stages: StageDetector,
+    segment_starts: Vec<usize>,
+}
+
+impl ReplayBuilder {
+    fn append(&mut self, path: &Path, input: impl Read) -> Result<(), String> {
+        let Self {
+            frames,
+            latch,
+            stages,
+            segment_starts,
+        } = self;
+        let mut saw_line = false;
         let start = frames.len();
         segment_starts.push(start);
         for (line_index, line) in BufReader::new(input).lines().enumerate() {
+            saw_line = true;
             let line =
                 line.map_err(|error| format!("{}:{}: {error}", path.display(), line_index + 1))?;
             if line.trim().is_empty() {
@@ -167,23 +195,33 @@ pub fn load_recording(path: &Path) -> Result<ReplayRecording, String> {
             });
         }
 
-        if frames.len() == start && path.metadata().is_ok_and(|meta| meta.len() == 0) {
+        if !saw_line {
             return Err(format!("{} 是空分片", path.display()));
         }
+        Ok(())
     }
-    if frames.is_empty() {
-        return Err(format!("{} 中没有可回放的遥测帧", path.display()));
+
+    fn finish(self, path: PathBuf) -> Result<ReplayRecording, String> {
+        let Self {
+            frames,
+            stages,
+            segment_starts,
+            ..
+        } = self;
+        if frames.is_empty() {
+            return Err(format!("{} 中没有可回放的遥测帧", path.display()));
+        }
+        let base_time = frames[0].received_at_unix_ms;
+        let duration_ms = frames
+            .last()
+            .map(|frame| frame.received_at_unix_ms.saturating_sub(base_time))
+            .unwrap_or(0);
+        Ok(ReplayRecording {
+            path,
+            segment_starts,
+            frames,
+            stages: stages.finish(),
+            duration_ms,
+        })
     }
-    let base_time = frames[0].received_at_unix_ms;
-    let duration_ms = frames
-        .last()
-        .map(|frame| frame.received_at_unix_ms.saturating_sub(base_time))
-        .unwrap_or(0);
-    Ok(ReplayRecording {
-        path: paths[0].clone(),
-        segment_starts,
-        frames,
-        stages: stages.finish(),
-        duration_ms,
-    })
 }

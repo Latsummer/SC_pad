@@ -20,6 +20,7 @@ let scrubTimer = null;
 let settingsDirty = false;
 let notificationsDirty = false;
 let settingsFeedbackTimer = null;
+let recordingsRequest = 0;
 
 function isObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -40,6 +41,12 @@ function defaultRecordingName() {
   const day = `${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
   const time = `${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
   return `${date.getFullYear()}-${day}-${time}`;
+}
+
+function recordingSize(bytes = 0) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 function showFeedback(message) {
@@ -104,7 +111,7 @@ function renderConnection() {
   $('#disconnect-source').disabled = source.mode === 'idle';
   $('#forget-passphrase').hidden = !runtime.passphrase_saved;
   $('#passphrase-input').placeholder = runtime.passphrase_saved ? '已保存，留空重连或输入新口令' : '输入游戏遥测口令';
-  const error = runtime.config_error || runtime.error || runtime.recording?.error || '';
+  const error = runtime.config_error || runtime.error || runtime.recording?.error || runtime.archive?.error || '';
   $('#telemetry-error').hidden = !error;
   $('#telemetry-error').textContent = error;
 }
@@ -115,8 +122,7 @@ function renderRecording() {
   if (recording.active) {
     name.disabled = true;
     name.value = recording.base_path.split(/[\\/]/).pop();
-    const megabytes = (Number(recording.current_bytes || 0) / 1024 / 1024).toFixed(1);
-    $('#recording-status').textContent = `录制中 · ${megabytes} MB · 第 ${recording.segment_index || 1} 段`;
+    $('#recording-status').textContent = `录制中 · ${recordingSize(recording.current_bytes)} · 第 ${recording.segment_index || 1} 段`;
   } else {
     // Only suggest a name on first load or when a recording ends.
     if (name.disabled || !name.defaultValue) {
@@ -124,8 +130,10 @@ function renderRecording() {
       name.defaultValue = defaultRecordingName();
       name.value = name.defaultValue;
     }
+    const status = runtime.archive?.pending ? '正在打包 ZIP'
+      : runtime.archive?.path ? 'ZIP 已保存' : '已停止';
     $('#recording-status').textContent = recording.stopped
-      ? `已停止 · ${recording.frames || 0} 帧` : '未录制';
+      ? `${status} · ${recording.frames || 0} 帧` : '未录制';
   }
   const mode = runtime.source?.mode;
   $('#recording-start').disabled = !['live', 'mock'].includes(mode) || Boolean(recording.active);
@@ -387,6 +395,7 @@ function render() {
 }
 
 async function refreshRecordings(preferredPath = '') {
+  const request = ++recordingsRequest;
   const select = $('#replay-file-select');
   const previous = select.value;
   const wanted = preferredPath || previous;
@@ -394,6 +403,7 @@ async function refreshRecordings(preferredPath = '') {
     const data = await postJson('/api/recordings', {
       directory: $('#record-directory').value.trim(),
     });
+    if (request !== recordingsRequest) return;
     select.replaceChildren();
     if (!data.files?.length) {
       const option = document.createElement('option');
@@ -404,16 +414,16 @@ async function refreshRecordings(preferredPath = '') {
       data.files.forEach((file) => {
         const option = document.createElement('option');
         option.value = file.path;
-        const megabytes = Math.max(0, Number(file.size_bytes || 0) / 1024 / 1024);
-        const parts = file.parts?.length > 1 ? ` · ${file.parts.length} 片` : '';
+        const parts = file.part_count > 1 ? ` · ${file.part_count} 片` : '';
         const warning = file.incomplete ? ' · 缺片' : '';
-        option.textContent = `${file.name}${parts}${warning} · ${megabytes.toFixed(1)} MB`;
+        option.textContent = `${file.name}${parts}${warning} · ${recordingSize(file.size_bytes)}`;
         select.append(option);
       });
       const match = data.files.find(file => file.path === wanted || file.parts?.includes(wanted));
       if (match) select.value = match.path;
     }
   } catch (error) {
+    if (request !== recordingsRequest) return;
     const option = document.createElement('option');
     option.value = '';
     option.textContent = error.message || '读取录制目录失败';
@@ -569,8 +579,6 @@ function bindControls() {
   $('#recording-stop').addEventListener('click', async () => {
     try {
       await postJson('/api/recordings/stop');
-      await refreshRecordings();
-      showFeedback('录制已停止');
     } catch (error) {
       showFeedback(error.message);
     }
@@ -584,9 +592,9 @@ function bindControls() {
     const files = Array.from(uploadInput.files || []);
     uploadInput.value = '';
     if (!files.length) return;
-    const invalid = files.find((file) => !file.name.toLowerCase().endsWith('.jsonl'));
+    const invalid = files.find((file) => !/\.(zip|jsonl)$/i.test(file.name));
     if (invalid) {
-      showFeedback(`只能上传 .jsonl 文件：${invalid.name}`);
+      showFeedback(`只能上传 ZIP 或 JSONL 文件：${invalid.name}`);
       return;
     }
     const oversized = files.find((file) => file.size === 0 || file.size > MAX_UPLOAD_BYTES);
@@ -676,8 +684,13 @@ function connectEvents() {
   const events = new EventSource('/events');
   events.addEventListener('runtime', (event) => {
     try {
+      const completed = runtime.archive?.completed;
       runtime = JSON.parse(event.data);
       render();
+      if (runtime.archive?.completed && runtime.archive.completed !== completed) {
+        void refreshRecordings(runtime.archive.path);
+        showFeedback(runtime.archive.error || `已保存 ${runtime.archive.path.split(/[\\/]/).pop()}`);
+      }
     } catch (error) {
       console.warn('Invalid runtime event', error);
     }

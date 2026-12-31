@@ -111,7 +111,7 @@
           <button class="primary-button" id="recording-start" type="button">开始录制</button>
           <button id="recording-stop" type="button">停止录制</button>
         </div>
-        <p class="panel-note">达到单片上限前自动切到下一文件，范围 50–80 MB。</p>
+        <p class="panel-note">每片 50–80 MB。停止录制或退出程序时，本次录制的所有分片会自动打包为一个 ZIP。</p>
       </section>
 
       <section class="control-panel replay-panel">
@@ -128,13 +128,13 @@
             <option value="">目录中没有录制文件</option>
           </select>
         </label>
-        <input id="replay-upload-input" type="file" accept=".jsonl,application/x-ndjson" multiple hidden>
+        <input id="replay-upload-input" type="file" accept=".zip,.jsonl,application/zip,application/x-ndjson" multiple hidden>
         <div class="button-row">
           <button id="replay-upload" type="button">上传文件</button>
           <button class="primary-button" id="replay-load" type="button">载入回放</button>
           <button id="replay-exit" type="button" disabled>退出回放</button>
         </div>
-        <p class="panel-note">同一目录下的原始 .jsonl 和连续的 .part0002、.part0003 等分片自动合并回放。缺片时分开列出。载入回放会断开当前遥测并停止录制，退出后需重新连接。</p>
+        <p class="panel-note">ZIP 可直接回放，无需解压。原始 JSONL 按连续分片合并，缺片时分开列出。载入回放会断开遥测并停止录制，退出后需重新连接。</p>
       </section>
 
       <section class="control-panel transport-panel" id="transport-panel">

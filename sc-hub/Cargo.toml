@@ -20,6 +20,7 @@ sc-telemetry-mock = { git = "https://github.com/cig-oss/starcitizen-sdk", tag = 
 sc-telemetry-proto = { git = "https://github.com/cig-oss/starcitizen-sdk", tag = "sc-5.0.4" }
 serde_json = "1"
 tempfile = "3"
+zip = { version = "~9.7.3", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]

@@ -1,4 +1,4 @@
-use std::{io, path::PathBuf, time::Duration};
+use std::{io, path::Path, time::Duration};
 
 use serde_json::{json, Value};
 use tokio::{net::TcpStream, time::timeout};
@@ -238,7 +238,7 @@ pub(super) async fn try_handle(
                         .await?;
                         return Ok(true);
                     }
-                    let path = PathBuf::from(path);
+                    let path = crate::replay::resolve_recording_path(Path::new(path));
                     if !path.is_file() {
                         send_json(
                             stream,

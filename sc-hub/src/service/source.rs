@@ -11,7 +11,6 @@ use serde_json::json;
 use tokio::sync::mpsc;
 
 use super::publish::{append_recent_events, flush_pending};
-use super::recording::stop_recording;
 use super::status::{
     idle_status_json, measured_fps, meta_with_runtime, prune_frame_times, status_json, unix_ms,
 };
@@ -211,7 +210,7 @@ impl Service {
                     stream.abort();
                 }
                 self.replay = None;
-                stop_recording(&mut self.recorder, &mut self.recording_status);
+                self.stop_recording();
                 self.generation = self.generation.wrapping_add(1);
                 self.reset_frame_state();
                 let mut stream = spawn_stream_source(
@@ -245,7 +244,7 @@ impl Service {
                         stream.abort();
                     }
                     self.replay = None;
-                    stop_recording(&mut self.recorder, &mut self.recording_status);
+                    self.stop_recording();
                     self.generation = self.generation.wrapping_add(1);
                     self.reset_frame_state();
                     self.active = Some(spawn_stream_source(
@@ -277,7 +276,7 @@ impl Service {
                     stream.abort();
                 }
                 self.replay = None;
-                stop_recording(&mut self.recorder, &mut self.recording_status);
+                self.stop_recording();
                 self.generation = self.generation.wrapping_add(1);
                 let demo = matches!(command, ControlCommand::Demo);
                 self.mode = String::from(if demo { "demo" } else { "idle" });

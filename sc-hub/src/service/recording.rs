@@ -1,23 +1,47 @@
+use std::{io, path::PathBuf};
+
 use sc_telemetry_proto::v1::{TelemetryStreamResponse, TriggerableAction};
 use serde_json::{json, Value};
+use tokio::task::JoinError;
 
 use super::status::unix_ms;
 use super::Service;
 use crate::capture::RecordingWriter;
 use crate::hub::ControlCommand;
 
-pub(super) fn stop_recording(recorder: &mut Option<RecordingWriter>, status: &mut Value) {
-    if let Some(writer) = recorder.take() {
-        let mut stopped = writer.status();
-        if let Some(map) = stopped.as_object_mut() {
-            map.insert("active".into(), json!(false));
-            map.insert("stopped".into(), json!(true));
-        }
-        *status = stopped;
-    }
-}
-
 impl Service {
+    pub(super) fn stop_recording(&mut self) {
+        let Some(writer) = self.recorder.take() else {
+            return;
+        };
+        self.recording_status = writer.status();
+        self.recording_status["active"] = json!(false);
+        self.recording_status["stopped"] = json!(true);
+        self.archive_jobs.spawn_blocking(move || writer.archive());
+    }
+
+    pub(super) fn archive_finished(&mut self, result: Result<io::Result<PathBuf>, JoinError>) {
+        let completed = self.archive_status["completed"].as_u64().unwrap_or(0) + 1;
+        self.archive_status = match result.unwrap_or_else(|e| Err(io::Error::other(e))) {
+            Ok(path) => {
+                let path = std::path::absolute(&path).unwrap_or(path);
+                eprintln!("录制已打包：{}", path.display());
+                json!({"completed": completed, "path": path})
+            }
+            Err(error) => {
+                let message = format!("录制打包失败，已保留原始文件：{error}");
+                eprintln!("{message}");
+                json!({"completed": completed, "error": message})
+            }
+        };
+    }
+
+    pub(super) async fn finish_archives(&mut self) {
+        while let Some(result) = self.archive_jobs.join_next().await {
+            self.archive_finished(result);
+        }
+    }
+
     pub(super) async fn handle_recording_command(&mut self, command: ControlCommand) {
         match command {
             ControlCommand::StartRecording { path, segment_mb } => {
@@ -25,7 +49,7 @@ impl Service {
                     self.last_error = Some("只能在实时或模拟遥测连接时录制".to_string());
                     return;
                 }
-                stop_recording(&mut self.recorder, &mut self.recording_status);
+                self.stop_recording();
                 match RecordingWriter::create(&path, segment_mb) {
                     Ok(writer) => {
                         eprintln!("Recording telemetry to {}.", writer.base_path().display());
@@ -59,7 +83,7 @@ impl Service {
                 }
             }
             ControlCommand::StopRecording => {
-                stop_recording(&mut self.recorder, &mut self.recording_status);
+                self.stop_recording();
             }
             _ => {}
         }

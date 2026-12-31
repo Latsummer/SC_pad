@@ -1,3 +1,5 @@
+mod archive;
+
 use std::fs::{self, File};
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -25,7 +27,7 @@ pub struct RecordingWriter {
     file: BufWriter<File>,
     current_path: PathBuf,
     current_bytes: u64,
-    segment_index: u32,
+    closed_sizes: Vec<u64>,
     frames: u64,
     lines: u64,
 }
@@ -36,7 +38,7 @@ impl RecordingWriter {
     }
 
     #[cfg(test)]
-    fn create_with_limit(path: &Path, max_bytes: u64) -> io::Result<Self> {
+    pub(crate) fn create_with_limit(path: &Path, max_bytes: u64) -> io::Result<Self> {
         Self::create_internal(path, 1, max_bytes)
     }
 
@@ -55,7 +57,7 @@ impl RecordingWriter {
             max_bytes: max_bytes.max(1),
             file: BufWriter::new(file),
             current_bytes: 0,
-            segment_index: 1,
+            closed_sizes: Vec::new(),
             frames: 0,
             lines: 0,
         })
@@ -90,10 +92,10 @@ impl RecordingWriter {
 
     fn rotate(&mut self) -> io::Result<()> {
         self.file.flush()?;
-        let next_index = self.segment_index.saturating_add(1);
+        let next_index = self.closed_sizes.len() as u32 + 2;
         let next_path = segmented_path(&self.base_path, next_index);
         let file = File::create_new(&next_path)?;
-        self.segment_index = next_index;
+        self.closed_sizes.push(self.current_bytes);
         self.file = BufWriter::new(file);
         self.current_path = next_path;
         self.current_bytes = 0;
@@ -107,7 +109,7 @@ impl RecordingWriter {
             "current_file": self.current_path,
             "segment_mb": self.segment_mb,
             "current_bytes": self.current_bytes,
-            "segment_index": self.segment_index,
+            "segment_index": self.closed_sizes.len() + 1,
             "frames": self.frames,
             "lines": self.lines,
         })
@@ -119,7 +121,9 @@ fn create_recording_file(path: &Path) -> io::Result<(PathBuf, File)> {
     let mut suffix = 2;
     loop {
         // A leftover second part would be joined to the new recording on replay.
-        if !segmented_path(&candidate, 2).try_exists()? {
+        if !candidate.with_extension("zip").try_exists()?
+            && !segmented_path(&candidate, 2).try_exists()?
+        {
             match File::create_new(&candidate) {
                 Ok(file) => return Ok((candidate, file)),
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}

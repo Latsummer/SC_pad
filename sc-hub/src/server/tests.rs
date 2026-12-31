@@ -49,6 +49,7 @@ async fn display_runtime_hides_local_control_details() {
     hub.set_runtime(json!({
         "source": { "mode": "mock", "label": "模拟遥测", "connected": true },
         "recording": { "active": true, "current_file": "/private/recordings/flight.jsonl" },
+        "archive": { "pending": 0, "path": "/private/recordings/flight.zip" },
         "replay": { "active": false },
         "notifications": {"address_saved":true},
         "presentation": { "sdr_wide_gamut": true },
@@ -71,9 +72,11 @@ async fn display_runtime_hides_local_control_details() {
 
     let control_message = control_events.recv().await.expect("control runtime event");
     assert!(control_message.contains("/private/recordings"));
+    assert!(control_message.contains("flight.zip"));
     assert!(control_message.contains("local-only error"));
 
     let public = hub.public_runtime().await;
+    assert!(public.get("archive").is_none());
     assert!(
         public.get("defaults").is_none(),
         "display must not receive local defaults"
